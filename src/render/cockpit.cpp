@@ -307,11 +307,11 @@ void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const 
   for(uint32_t i{0}; i < scenery.parameters.size(); ++i) {
     scenery.parameters[i] = values.get<int16_t>(0x462c88 + i * 2);
   }
-  point const origin{-head_x, head_y};
-  for(int i{0}; i < 5; ++i) {
-    image(target, images.at(std::format("sw{:02}.img", i)), origin);
-  }
-  auto const widget{[&](std::vector<command> list, point const position, rectangle const bounds, bool const clipped = false){
+  for(uint32_t i{0}; i < scenery.parameters.size(); ++i) { scenery.parameters[i] = values.get<int16_t>(0x462c88 + i * 2); }
+  point const offset{target.width/2-320,target.height/2-240};
+  point const origin{-head_x+offset[0],head_y+offset[1]};
+  for(int i{0}; i < 5; ++i) { image(target, images.at(std::format("sw{:02}.img", i)), origin); }
+  auto const widget{[&](std::vector<command> list, point const position, rectangle const bounds, bool const clipped = false) {
     point const at{origin[0] + position[0], origin[1] + position[1]};
     if(at[0] + bounds[2] < 0 || at[1] + bounds[3] < 0 || at[0] + bounds[0] >= target.width || at[1] + bounds[1] >= target.height) {
       return;
@@ -330,12 +330,10 @@ void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const 
   }};
   auto const calibrated{[&](point position, rectangle clip, dial_definition definition){widget(dial(definition, values, data.trigonometry), position, clip);}};
   commands(target, hud(data.cockpit_resources.at("hsu27hud.dat"), data.cockpit_resources.at("hrdist.dat"), values, data.trigonometry, atans, {1, 2}), {319 + origin[0], 176 + origin[1]});
-  values.put<int16_t>(0x47e2a2, origin[0]);
-  values.put<int16_t>(0x47e2a4, origin[1]);
-  commands(target, mini_hud(values, data.trigonometry), {0, 0});
-  widget(view_direction(values), {575, 68}, {-18, -6, 18, 6}, true);
-  scenery.terrain_only = false;
-  scenery.material_selector(0x47bac8);
+  values.put<int16_t>(0x47e2a2,-head_x); values.put<int16_t>(0x47e2a4,head_y);
+  commands(target,mini_hud(values,data.trigonometry),offset);
+  widget(view_direction(values),{575,68},{-18,-6,18,6},true);
+  scenery.terrain_only = false; scenery.material_selector(0x47bac8);
   if(values.get<uint8_t>(0x4645d0) & 2) {
     scenery.clouds.create(p.cloud_type, p.cloud_base, p.weather_seed);
     model_transform aircraft;

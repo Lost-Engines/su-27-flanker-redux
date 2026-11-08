@@ -1,17 +1,21 @@
-# Su-27 Flanker C++
+# Su-27 Flanker Redux
 
-A C++26 reconstruction of Su-27 Flanker, based on Squadron Commander's Edition
-1.5. Missions now run with aircraft, ground units, weapons, sensors, damage,
-live cockpit instruments, sound and IPv4 multiplayer. Both the flat software
-renderer and the smooth OpenGL renderer are available. This is an experimental
-reconstruction; the comparison coverage and known limits are recorded below.
+An enhanced version of [Su-27 Flanker C++](https://github.com/Lost-Engines/su-27-flanker-cpp),
+our reconstruction of Squadron Commander's Edition 1.5. Redux keeps its flight
+and combat simulation while adding modern display options.
 
 The game resources and missions are included. No separate installation is needed.
+
+## Improvements
+
+- Render the world at your window's resolution, including 4K and widescreen.
+- Resize the window while playing, or choose a fixed rendering resolution.
+- Set the field of view to suit your display.
 
 ## Getting started
 
 Download a package for your system from the
-[latest release](https://github.com/Lost-Engines/su-27-flanker-cpp/releases/latest),
+[latest release](https://github.com/Lost-Engines/su-27-flanker-redux/releases/latest),
 extract the whole package and run `flanker` (`flanker.exe` on Windows), then
 select a mission. Keep the accompanying `assets` folder beside the application.
 
@@ -36,10 +40,32 @@ with an empty mission-planning workspace. The folder selector includes the SCE
 bonus missions, your own missions, saved situations, recordings and debriefings.
 Reopen the dialog with **File → Open Mission** (Ctrl+O).
 
-`--mission FILE` launches directly; `--replay FILE` plays a supplied demo or saved
-recording. The display uses nearest-neighbour integer
-scaling and square pixels. `--scale N` chooses the window scale;
-`--no-sound` disables audio output.
+`--mission FILE` launches directly; `--no-sound` disables audio output.
+
+## Resolution and field of view
+
+By default the 3D view uses every pixel of the window, follows resizing and
+accounts for desktop display scaling. Wider windows show more scenery at the
+sides, preserving the original vertical field of view (about 60° horizontally
+at 4:3).
+
+Choose a fixed rendering resolution and an explicit horizontal field of view:
+
+```sh
+./build/flanker --resolution 3840x2160 --fov 90
+```
+
+`--resolution auto` restores window-sized rendering. Fixed resolutions support
+320–8192 pixels per dimension and scale to fit the window with square pixels;
+black bars appear when the aspect ratios differ. `--fov` accepts 30–150 degrees.
+`--scale N` sets the initial window size as a multiple of the fixed resolution,
+or of 640×480 in automatic mode; the default fits the desktop.
+
+Cockpit artwork and instruments keep their original bitmap detail, scaled
+proportionally with the view. Very wide fields of view can reveal the edges of
+the original cockpit artwork. Menus and the tactical map retain their original
+layout, centred and scaled to fit. Both Flat and Smooth render the outside world
+at the selected resolution.
 
 **File → Program Setup → Preferences** controls sound, mirrors, ground detail,
 rendering mode and the editor's units and colours. Flat software rendering is
@@ -55,8 +81,8 @@ controller, then centre the stick and press **Centre**.
 Rudder and thrust can remain on the keyboard. If the selected device is
 unplugged, flight falls back to the keyboard.
 
-Settings live in `~/.config/flanker-cpp/settings` (or under `XDG_CONFIG_HOME`),
-and `%APPDATA%/Lost Engines/flanker-cpp/settings` on Windows.
+Settings live in `~/.config/flanker-redux/settings` (or under `XDG_CONFIG_HOME`),
+and `%APPDATA%/Lost Engines/flanker-redux/settings` on Windows.
 
 ## Creating and editing missions
 
@@ -208,8 +234,8 @@ Page Up/Down to change model and S to toggle shadows. Escape closes the inspecto
 
 ## Verification
 
-The reconstruction retains the original integer arithmetic and indexed-colour
-software renderer at 640×480. Selected original x86 routines run in isolated
+The simulation retains the original integer arithmetic. Redux extends the
+indexed-colour software renderer to the selected resolution. Selected original x86 routines run in isolated
 emulation for comparison with the C++ implementation. Component tests and
 retained mission comparisons are documented in [validation](docs/validation.md),
 including what each check leaves untested.
@@ -229,10 +255,9 @@ The frontend uses the recovered SCE menus, dialog layouts, artwork and
 shortcuts. Windows printing, WinHelp, bundled AVI playback, video editing and
 IPX transport remain unavailable. The original flight interrupt dialog provides Save, Recover, Quit and Cancel. See [frontend coverage](docs/frontend.md) for
 the remaining interface differences. The separate legacy graphics wrapper
-is not reproduced. Physical joystick and
-original Windows-peer interoperability still need testing.
+is not reproduced. Original Windows-peer interoperability still needs testing.
 
 [Lost Engines](https://lostengines.com/) ·
-[Source](https://github.com/Lost-Engines/su-27-flanker-cpp)
+[Source](https://github.com/Lost-Engines/su-27-flanker-redux)
 
 Game content and third-party code are credited in [NOTICE.md](NOTICE.md).

@@ -172,19 +172,19 @@ jobs:
         run: cmake --build build-release --target flanker --parallel
       - name: Package and check installed executable
         run: |
-          cmake --install build-release --prefix "$PWD/package/su-27-flanker-cpp" --component Runtime
+          cmake --install build-release --prefix "$PWD/package/su-27-flanker-redux" --component Runtime
           if [[ "$RUNNER_OS" == Windows ]]; then
             # Verify that the executable needs only Windows system DLLs.
-            PATH="$(cygpath "$WINDIR")/System32:$(cygpath "$WINDIR")" package/su-27-flanker-cpp/flanker.exe --check-data
+            PATH="$(cygpath "$WINDIR")/System32:$(cygpath "$WINDIR")" package/su-27-flanker-redux/flanker.exe --check-data
           else
-            package/su-27-flanker-cpp/flanker --check-data
+            package/su-27-flanker-redux/flanker --check-data
           fi
           cmake -DPACKAGE_ROOT="$PWD/package" -DOUTPUT_DIR="$PWD/dist" \
             -DPLATFORM=${{ matrix.platform }} -P cmake/package.cmake
       - name: Upload package
         uses: actions/upload-artifact@v7
         with:
-          name: su-27-flanker-cpp-${{ matrix.platform }}-Release
+          name: su-27-flanker-redux-${{ matrix.platform }}-Release
           path: dist/*
           if-no-files-found: error
           compression-level: 0
@@ -214,7 +214,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
-          pattern: su-27-flanker-cpp-*-Release
+          pattern: su-27-flanker-redux-*-Release
           path: dist
           merge-multiple: true
       - name: Publish the tested packages
@@ -239,7 +239,7 @@ jobs:
           (cd dist && sha256sum -- *.tar.gz *.zip > SHA256SUMS)
           if ! gh release view "$tag" >/dev/null 2>&1; then
             gh release create "$tag" --draft --target "$GITHUB_SHA" \
-              --title "Su-27 Flanker ${GITHUB_SHA:0:7}" \
+              --title "Su-27 Flanker Redux ${GITHUB_SHA:0:7}" \
               --notes 'Automated Release builds for Linux x86-64, Windows x86-64 and macOS Apple Silicon. Includes the SCE 1.5 game resources: extract and run. Debug tests passed on all three platforms; the installed Release packages passed their bundled-data smoke checks. See the repository README for controls.'
           fi
           gh release upload "$tag" "${packages[@]}" dist/SHA256SUMS --clobber

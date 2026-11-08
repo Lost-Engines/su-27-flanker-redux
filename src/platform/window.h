@@ -7,6 +7,7 @@
 #include <vector>
 #include <GLFW/glfw3.h>
 #include "resources/image.h"
+#include "render/types.h"
 
 namespace flanker {
 
@@ -27,12 +28,13 @@ struct key_event {
 
 class window {
 public:
-  explicit window(int scale = 0);
+  explicit window(int scale = 0, std::optional<point2s> fixed_size = {});
   ~window();
   window(window const &) = delete;
   window &operator=(window const &) = delete;
   bool poll();
-  void present(std::span<uint32_t const> pixels);
+  void present(std::span<uint32_t const> pixels, point2s size = {640,480});
+  point2s resolution() const;
   void title(std::string const &text);
   void capture(bool enabled);
   bool held(int key) const;
@@ -50,8 +52,9 @@ private:
   glfw_runtime runtime;
   std::unique_ptr<GLFWwindow, decltype(&glfwDestroyWindow)> handle{nullptr, glfwDestroyWindow};
   GLuint texture{0};
+  point2s texture_size{640,480};
   std::array<bool, GLFW_KEY_LAST + 1> presses{};
-  std::array<int, 4> viewport() const;
+  std::array<int,4> viewport(point2s source = {640,480}) const;
   bool captured{false};
   bool previous_cursor_valid{false};
   std::array<double, 2> previous_cursor{};

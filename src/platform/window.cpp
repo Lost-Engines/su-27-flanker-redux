@@ -144,26 +144,27 @@ glfw_runtime::~glfw_runtime() {
   glfwTerminate();
 }
 
-window::window(int const scale) {
-  /// Present the software image with square pixels, following the other Lost Engines ports.
+window::window(int const scale, std::optional<point2s> const fixed_size) {
   glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 2);
   glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
   glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
-  int fit{scale > 0 ? scale : 1};
-  if(scale == 0) {
-    if(auto *monitor{glfwGetPrimaryMonitor()}) {
-      int x{0};
-      int y{0};
-      int width{0};
-      int height{0};
-      glfwGetMonitorWorkarea(monitor, &x, &y, &width, &height);
-      fit = std::max(1, std::min(width / 640, (height - 48) / 480));
-    }
+  int available_width{1280},available_height{960};
+  if(auto *monitor{glfwGetPrimaryMonitor()}) {
+    int x{},y{}; glfwGetMonitorWorkarea(monitor,&x,&y,&available_width,&available_height);
+    available_width = std::max(320,available_width-64); available_height = std::max(320,available_height-96);
   }
-  handle.reset(glfwCreateWindow(640 * fit, 480 * fit, "Su-27 Flanker C++", nullptr, nullptr));
+  auto const initial{fixed_size.value_or(point2s{640,480})};
+  int width{scale > 0 ? initial[0]*scale : fixed_size ? initial[0] : available_width};
+  int height{scale > 0 ? initial[1]*scale : fixed_size ? initial[1] : available_height};
+  if(scale == 0 && fixed_size) {
+    double const fit{std::min({1.,double(available_width)/width,double(available_height)/height})};
+    width = static_cast<int>(width*fit); height = static_cast<int>(height*fit);
+  }
+  handle.reset(glfwCreateWindow(width,height,"Su-27 Flanker Redux",nullptr,nullptr));
   if(!handle) {
     throw std::runtime_error{"cannot create the Flanker window"};
   }
+  glfwSetWindowSizeLimits(handle.get(),320,320,GLFW_DONT_CARE,GLFW_DONT_CARE);
   glfwSetWindowUserPointer(handle.get(), this);
   glfwSetKeyCallback(handle.get(), [](GLFWwindow *const target, int const key, int, int const action, int const mods){
     // Compositors usually handle this, but some pass Alt+F4 to the client.
@@ -244,9 +245,9 @@ bool window::poll() {
   return !glfwWindowShouldClose(handle.get());
 }
 
-void window::present(std::span<uint32_t const> const pixels) {
-  if(pixels.size() != 640 * 480) {
-    throw std::invalid_argument{"display image is not 640 by 480"};
+void window::present(std::span<uint32_t const> const pixels, point2s const size) {
+  if(size[0] < 1 || size[1] < 1 || pixels.size() != static_cast<size_t>(size[0])*static_cast<size_t>(size[1])) {
+    throw std::invalid_argument{"display image dimensions do not match"};
   }
   int width{0};
   int height{0};
@@ -254,13 +255,18 @@ void window::present(std::span<uint32_t const> const pixels) {
   if(width <= 0 || height <= 0) {
     return;
   }
-  auto const area{viewport()};
+  auto const area{viewport(size)};
   glViewport(0, 0, width, height);
   glClearColor(0, 0, 0, 1);
   glClear(GL_COLOR_BUFFER_BIT);
   glViewport(area[0], area[1], area[2], area[3]);
   glBindTexture(GL_TEXTURE_2D, texture);
-  glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 640, 480, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+  if(size != texture_size) {
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,size[0],size[1],0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);
+    if(glGetError() != GL_NO_ERROR) { throw std::runtime_error{"cannot allocate display texture"}; }
+    texture_size = size;
+  }
+  glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, size[0], size[1], GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
   glBegin(GL_TRIANGLE_STRIP);
   glTexCoord2f(0, 0);
   glVertex2f(-1, 1);
@@ -278,40 +284,34 @@ void window::present(std::span<uint32_t const> const pixels) {
   glfwSwapBuffers(handle.get());
 }
 
-std::array<int, 4> window::viewport() const {
-  int width{0};
-  int height{0};
-  glfwGetFramebufferSize(handle.get(), &width, &height);
-  double const available{std::min(width / 640.0, height / 480.0)};
-  double const fit{available >= 1 ? std::floor(available) : available};
-  int const w{std::max(1, static_cast<int>(640 * fit))};
-  int const h{std::max(1, static_cast<int>(480 * fit))};
-  return {(width - w) / 2, (height - h) / 2, w, h};
+point2s window::resolution() const {
+  int width{},height{}; glfwGetFramebufferSize(handle.get(),&width,&height);
+  if(width <= 0 || height <= 0) { return texture_size; }
+  if(width > 8192 || height > 8192) { throw std::runtime_error{"window framebuffer exceeds 8192 pixels per dimension"}; }
+  return {static_cast<int16_t>(width),static_cast<int16_t>(height)};
 }
 
-std::optional<std::array<int, 2>> window::pointer() const {
-  if(captured) {
-    return {};
-  }
-  int width{0};
-  int height{0};
-  int pixels_x{0};
-  int pixels_y{0};
-  glfwGetWindowSize(handle.get(), &width, &height);
-  glfwGetFramebufferSize(handle.get(), &pixels_x, &pixels_y);
-  if(width <= 0 || height <= 0 || pixels_x <= 0 || pixels_y <= 0) {
-    return {};
-  }
-  double x{0};
-  double y{0};
-  glfwGetCursorPos(handle.get(), &x, &y);
-  auto const area{viewport()};
-  x = x * pixels_x / width - area[0];
-  y = y * pixels_y / height - (pixels_y - area[1] - area[3]);
-  if(x < 0 || y < 0 || x >= area[2] || y >= area[3]) {
-    return {};
-  }
-  return std::array<int, 2>{static_cast<int>(x * 640 / area[2]), static_cast<int>(y * 480 / area[3])};
+std::array<int,4> window::viewport(point2s const source) const {
+  int width{},height{}; glfwGetFramebufferSize(handle.get(),&width,&height);
+  double const fit{std::min(double(width)/source[0],double(height)/source[1])};
+  int const w{std::max(1,static_cast<int>(source[0]*fit))},h{std::max(1,static_cast<int>(source[1]*fit))};
+  return {(width-w)/2,(height-h)/2,w,h};
+}
+
+std::optional<std::array<int,2>> window::pointer() const {
+  if(captured) { return {}; }
+  int width{0},height{0},pixels_x{0},pixels_y{0};
+  glfwGetWindowSize(handle.get(), &width, &height); glfwGetFramebufferSize(handle.get(), &pixels_x, &pixels_y);
+  if(width <= 0 || height <= 0 || pixels_x <= 0 || pixels_y <= 0) { return {}; }
+  double x{0},y{0}; glfwGetCursorPos(handle.get(), &x, &y);
+  auto const area{viewport(texture_size)};
+  x = (x*pixels_x/width-area[0])*texture_size[0]/area[2];
+  y = (y*pixels_y/height-(pixels_y-area[1]-area[3]))*texture_size[1]/area[3];
+  double const fit{std::min(texture_size[0]/640.,texture_size[1]/480.)};
+  x = (x-(texture_size[0]-640*fit)/2)/fit;
+  y = (y-(texture_size[1]-480*fit)/2)/fit;
+  if(x < 0 || y < 0 || x >= 640 || y >= 480) { return {}; }
+  return std::array<int,2>{static_cast<int>(x),static_cast<int>(y)};
 }
 
 void window::title(std::string const &text) {

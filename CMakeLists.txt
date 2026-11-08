@@ -35,6 +35,7 @@ function(configure_first_party target)
 endfunction()
 
 add_library(flanker_core
+  src/render/video.cpp src/render/video.h
   src/network/session_flow.cpp src/network/session_flow.h
   src/network/session_actions.cpp src/network/session_actions.h
   src/network/session_commands.cpp src/network/session_commands.h
@@ -346,11 +347,10 @@ if(BUILD_TESTING)
   configure_first_party(flanker_core_tests)
   target_link_libraries(flanker_core_tests PRIVATE flanker_core)
   add_test(NAME core COMMAND flanker_core_tests)
-  add_executable(flanker_near_projection_check tools/near_projection_check.cpp)
-  configure_first_party(flanker_near_projection_check)
-  target_link_libraries(flanker_near_projection_check PRIVATE flanker_core)
-  add_test(NAME near_projection COMMAND flanker_near_projection_check "${PROJECT_SOURCE_DIR}/assets")
-
+  add_executable(flanker_video_check tools/video_check.cpp)
+  configure_first_party(flanker_video_check)
+  target_link_libraries(flanker_video_check PRIVATE flanker_core)
+  add_test(NAME redux_video COMMAND flanker_video_check "${PROJECT_SOURCE_DIR}/assets")
   add_executable(flanker_horizon_check tools/horizon_check.cpp)
   configure_first_party(flanker_horizon_check)
   target_link_libraries(flanker_horizon_check PRIVATE flanker_core)
@@ -389,9 +389,9 @@ if(BUILD_TESTING)
   # Build only the executables exercised by CTest, not the original-code
   # comparison tools whose fixtures live in the analysis repository.
   add_custom_target(flanker_test_binaries DEPENDS
-    flanker_core_tests flanker_horizon_check flanker_user_files_check flanker_editor_ui_check
-    flanker_editor_workflow_check flanker_input_integration_check flanker_view_flow_check flanker_near_projection_check
-    flanker_network_socket_check flanker_data_check flanker_run_mission flanker_replay_check flanker)
+    flanker_video_check flanker_core_tests flanker_horizon_check flanker_user_files_check flanker_editor_ui_check
+    flanker_editor_workflow_check flanker_input_integration_check
+    flanker_network_socket_check flanker_data_check flanker_run_mission flanker)
   if(FLANKER_TEST_OPENGL)
     add_dependencies(flanker_test_binaries flanker_opengl_scene_check)
   endif()

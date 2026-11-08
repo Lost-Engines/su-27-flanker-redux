@@ -112,13 +112,10 @@ void set_projection(view_context &view, point2s const viewport, vector3s const f
   if(viewport[0] <= 0 || viewport[1] <= 0 || frustum[0] <= 0 || frustum[1] <= 0 || frustum[2] <= 0) {
     throw std::invalid_argument{"projection dimensions must be positive"};
   }
-  int32_t const near{std::min(frustum[0], frustum[1]) * 16384};
-  view.viewport_size = viewport;
-  view.frustum = frustum;
-  view.centre = {narrow16(viewport[0] / 2 + 1), narrow16(viewport[1] / 2 + 1)};
-  for(size_t i{0}; i < 3; ++i) {
-    view.scales[i] = narrow16(divide(near, frustum[i]));
-  }
+  int32_t const near{std::min({frustum[0],frustum[1],frustum[2]}) * 16384};
+  view.viewport_size = viewport; view.frustum = frustum;
+  view.centre = {narrow16(viewport[0] / 2 + 1),narrow16(viewport[1] / 2 + 1)};
+  for(size_t i{0}; i < 3; ++i) { view.scales[i] = narrow16(divide(near,frustum[i])); }
 }
 
 prepared_model prepare(model_transform const &model, view_context const &view, int16_t const coordinate_shift) {

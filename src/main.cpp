@@ -20,6 +20,7 @@
 #include "platform/user_files.h"
 #include "platform/window.h"
 #include "render/flight_view.h"
+#include "render/video.h"
 #include "render/models.h"
 #include "render/raster.h"
 #include "render/world.h"
@@ -30,15 +31,9 @@
 int main(int const argc, char const *const *const argv) try {
   std::string capture;
   std::string selected{"su27"};
-  int scale{0};
-  int frame_limit{0};
-  bool check_data{false};
-  bool model_view{false};
-  bool flight_mode{true};
-  bool no_sound{false};
-  bool direct_mission{false};
-  bool mirrors{false};
-  bool replay{false};
+  int scale{0}, frame_limit{0};
+  flanker::video_options video;
+  bool check_data{false}, model_view{false}, flight_mode{true}, sound{true}, direct_mission{false}, mirrors{false}, replay{false};
   std::string mission_name{"t_freef.mis"};
   std::optional<bool> smooth;
   std::optional<flanker::peer_options> command_network;
@@ -92,22 +87,51 @@ int main(int const argc, char const *const *const argv) try {
     ("renderer", boost::program_options::value<std::string>()->value_name("MODE")->notifier([&](std::string const &name){
       if(name != "flat" && name != "smooth") throw std::invalid_argument{"renderer must be flat or smooth"};
       smooth = name == "smooth";
-    }), "Use flat (software, default) or smooth (OpenGL) shading")
-    ("scale", boost::program_options::value<int>(&scale)->value_name("N")->notifier([](int n){
-      if(n < 0 || n > 8) throw std::invalid_argument{"scale must be 0 through 8"};
-    }), "Initial window scale, 0 fits the desktop (default)")
-    ("frames", boost::program_options::value<int>(&frame_limit)->value_name("N")->notifier([](int n){
-      if(n < 1) throw std::invalid_argument{"frames must be positive"};
-    }), "Exit after N rendered frames")
-    ("capture", boost::program_options::value<std::string>(&capture)->value_name("FILE"), "Write the last frame as PPM")
-    ("mirrors", boost::program_options::bool_switch(&mirrors), "Enable cockpit rear-view mirrors")
-    ("no-sound", boost::program_options::bool_switch(&no_sound), "Disable audio output");
-  flanker::parse_command_line(argc, argv, cli);
-  if(help) {
-    std::cout << "Su-27 Flanker C++ — reconstruction in progress\n"
-      << "Choose a mission and read its briefing before flight.\n" << cli
-      << "WASD/QE move camera, drag/arrows look, M switches model/scene, PgUp/PgDn change model, Esc exits\n";
-    return EXIT_SUCCESS;
+    } else if(option == "--resolution") { video.resolution = flanker::parse_resolution(value());
+    } else if(option == "--fov") { video.horizontal_fov = flanker::parse_fov(value());
+    } else if(option == "--scale") {
+      scale = std::stoi(value());
+      if(scale < 0 || scale > 8) {
+        throw std::invalid_argument{"scale must be 0 through 8"};
+      }
+    } else if(option == "--frames") {
+      frame_limit = std::stoi(value());
+      if(frame_limit < 1) {
+        throw std::invalid_argument{"frames must be positive"};
+      }
+    } else if(option == "--capture") {
+      capture = value();
+    } else if(option == "--mirrors") {
+      mirrors = true;
+    } else if(option == "--no-sound") {
+      sound = false;
+    } else if(option == "--help") {
+      std::cout << "Su-27 Flanker Redux — enhanced reconstruction\n"
+        << "Choose a mission and read its briefing before flight.\n"
+        << "--check-data     Validate the bundled game resources without opening a window\n"
+        << "--mission FILE   Launch a mission directly (skips the briefing browser)\n"
+        << "--host           Host the selected mission over IPv4 UDP\n"
+        << "--join ADDRESS   Join a host with the selected local mission\n"
+        << "--port N         Host UDP port (default 10325)\n"
+        << "--bind-address A Bind only this local IPv4 interface\n"
+        << "--local-port N   Local UDP port (default 10325; 0 selects a free port)\n"
+        << "--replay FILE    Watch a saved recording\n"
+        << "--flight         Fly the selected mission with live cockpit instruments\n"
+        << "--inspect        Browse the scenery without simulation\n"
+        << "--model NAME     Open the model inspector instead\n"
+        << "--renderer MODE  flat (software, default) or smooth (OpenGL)\n"
+        << "--resolution WxH Render at a fixed resolution, or auto for window pixels (default)\n"
+        << "--fov DEGREES    Horizontal FOV, 30..150; default preserves original vertical FOV\n"
+        << "--scale N        Initial window scale; 0 fits the desktop (default)\n"
+        << "--frames N       Exit after N rendered frames\n"
+        << "--capture FILE   Write the last frame as PPM\n"
+        << "--mirrors        Enable cockpit rear-view mirrors\n"
+        << "--no-sound       Disable audio output\n"
+        << "WASD/QE: move camera; drag/arrows: look; M: model/scene; PgUp/PgDn: model; Esc: exit\n";
+      return 0;
+    } else {
+      throw std::invalid_argument{"unknown option: " + option};
+    }
   }
   if(command_network) {
     if(replay || !flight_mode) {
@@ -140,10 +164,10 @@ int main(int const argc, char const *const *const argv) try {
     names.push_back(name);
   }
   auto index{static_cast<size_t>(std::find(names.begin(), names.end(), selected) - names.begin())};
-  flanker::window display{scale};
+  flanker::window display{scale,video.resolution};
   std::unique_ptr<flanker::opengl_scene> smooth_scene;
-  flanker::framebuffer frame;
-  auto const configure_rendering{[&](bool legacy){
+  flanker::framebuffer frame, scene_frame;
+  auto const configure_rendering{[&](bool legacy) {
     if(settings.smooth && !smooth_scene) {
       try {
         smooth_scene = std::make_unique<flanker::opengl_scene>();
@@ -211,9 +235,9 @@ int main(int const argc, char const *const *const argv) try {
   std::unique_ptr<flanker::simulation::mission_runtime> runtime;
   std::unique_ptr<flanker::flight_view> flight;
   if(flight_mode) {
-    runtime = std::make_unique<flanker::simulation::mission_runtime>(data, launch_mission(replay), replay, static_cast<uint8_t>(settings.detail));
-    flight = std::make_unique<flanker::flight_view>(data);
-    runtime->presentation_state().put<uint8_t>(0x4645d0, mirrors ? 3 : 0);
+    runtime = std::make_unique<flanker::simulation::mission_runtime>(data,launch_mission(replay),replay,static_cast<uint8_t>(settings.detail));
+    flight = std::make_unique<flanker::flight_view>(data); flight->horizontal_fov = video.horizontal_fov;
+    runtime->presentation_state().put<uint8_t>(0x4645d0,mirrors ? 3 : 0);
   }
   std::unique_ptr<flanker::audio_output> audio;
   auto const start_audio{[&]{
@@ -242,13 +266,11 @@ int main(int const argc, char const *const *const argv) try {
   auto const launch_network{[&](flanker::peer_options const &o){
     auto connection{std::make_unique<flanker::network_peer>(o)};
     disconnect();
-    audio.reset();
-    configure_rendering(false);
-    peer = std::move(connection);
-    network_ended = false;
-    browsing = false;
-    join_request_time = -10;
-    flight_notice.clear();
+    audio.reset(); flight.reset(); runtime.reset(); network_ended = false; browsing = false;
+    configure_rendering(replaying && mission.format == "FM10");
+    runtime = std::make_unique<flanker::simulation::mission_runtime>(data,launch_mission(replaying),replaying,static_cast<uint8_t>(settings.detail));
+    runtime->presentation_state().put<uint8_t>(0x4645d0,settings.mirrors ? 3 : 0);
+    flight = std::make_unique<flanker::flight_view>(data); flight->horizontal_fov = video.horizontal_fov; flight_notice.clear(); start_audio();
   }};
   auto const launch{[&](bool replaying){
     auto const loading{flanker::decode_image(data.cockpit_resources.at("loading.img"))};
@@ -312,8 +334,10 @@ int main(int const argc, char const *const *const argv) try {
     if(!flight_mode && display.pressed(GLFW_KEY_ESCAPE)) {
       break;
     }
-    double const now{glfwGetTime()};
-    double const elapsed{std::min(.1, now - previous)};
+    auto const resolution{video.resolution ? *video.resolution : display.resolution()};
+    scene_frame.resize(resolution[0],resolution[1]); scene_frame.inherit_backend(frame);
+    bool high_resolution{false};
+    double const now{glfwGetTime()}, elapsed{std::min(.1, now - previous)};
     previous = now;
     if(peer) {
       try {
@@ -322,10 +346,9 @@ int main(int const argc, char const *const *const argv) try {
           throw flanker::format_error{"The multiplayer connection has ended."};
         }
         if(peer->ready() && !network_runtime) {
-          runtime = std::make_unique<flanker::simulation::mission_runtime>(data, launch_mission(false), false, static_cast<uint8_t>(settings.detail), peer->mission_connection());
-          runtime->presentation_state().put<uint8_t>(0x4645d0, settings.mirrors ? 3 : 0);
-          flight = std::make_unique<flanker::flight_view>(data);
-          network_runtime = true;
+          runtime = std::make_unique<flanker::simulation::mission_runtime>(data,launch_mission(false),false,static_cast<uint8_t>(settings.detail),peer->mission_connection());
+          runtime->presentation_state().put<uint8_t>(0x4645d0,settings.mirrors ? 3 : 0);
+          flight = std::make_unique<flanker::flight_view>(data); flight->horizontal_fov = video.horizontal_fov; network_runtime = true;
         }
         if(network_runtime) {
           for(auto const &p : peer->take_packets()) {
@@ -364,30 +387,11 @@ int main(int const argc, char const *const *const argv) try {
         network_options.reset();
         continue;
       }
-      if(action == flanker::network_menu::action::connect) {
-        try {
-          launch_network(network_options->value());
-          network_options.reset();
-          exit_menu = false;
-          continue;
-        }
-        catch(std::exception const &error) {
-          network_options->notice = error.what();
-        }
-      }
-      editor->draw(frame);
-      network_options->draw(frame);
-      display.title("Su-27 Flanker C++ — Multiplayer");
+      editor->draw(frame); network_options->draw(frame); display.title("Su-27 Flanker Redux — Multiplayer");
     } else if(peer && (!network_runtime || !runtime->network_ready())) {
-      if(display.pressed(GLFW_KEY_ESCAPE)) {
-        disconnect();
-        browsing = true;
-        continue;
-      }
-      frame.clear(24);
-      font.draw(frame, 64, 192, network_runtime ? "SYNCHRONISING THE MISSION..." : "CONNECTING TO HOST...", 15);
-      font.draw(frame, 64, 224, "ESC: CANCEL", 15);
-      display.title("Su-27 Flanker C++ — Connecting");
+      if(display.pressed(GLFW_KEY_ESCAPE)) { disconnect(); browsing = true; continue; }
+      frame.clear(24); font.draw(frame,64,192,network_runtime ? "SYNCHRONISING THE MISSION..." : "CONNECTING TO HOST...",15);
+      font.draw(frame,64,224,"ESC: CANCEL",15); display.title("Su-27 Flanker Redux — Connecting");
     } else if(options) {
       auto const action{options->update(display)};
       if(action != flanker::settings_menu::action::none) {
@@ -408,8 +412,7 @@ int main(int const argc, char const *const *const argv) try {
         previous = glfwGetTime();
         continue;
       }
-      options->draw(frame);
-      display.title("Su-27 Flanker C++ — Flight options");
+      options->draw(frame); display.title("Su-27 Flanker Redux — Flight options");
     } else if(browsing) {
       editor->debrief_available = runtime && !runtime->debrief().events.empty();
       auto const action{editor->update(display)};
@@ -438,46 +441,11 @@ int main(int const argc, char const *const *const argv) try {
       editor->draw(frame);
       display.title(editor->filename() + " - Flanker");
     } else if(debrief) {
-      if(debrief->update(display)) {
-        debrief.reset();
-        if(debrief_from_planner) {
-          browsing = true;
-          debrief_from_planner = false;
-        }
-        accumulated = 0;
-        previous = glfwGetTime();
-        continue;
-      }
-      editor->draw(frame);
-      debrief->draw(frame);
-      display.title("Su-27 Flanker C++ — Mission debrief");
+      if(debrief->update(display)) { debrief.reset(); if(debrief_from_planner) { browsing = true; debrief_from_planner = false; } accumulated = 0; previous = glfwGetTime(); continue; }
+      editor->draw(frame); debrief->draw(frame); display.title("Su-27 Flanker Redux — Mission debrief");
     } else if(flight_mode) {
-      if(runtime->player_crashed() && display.pressed(GLFW_KEY_ESCAPE)) {
-        disconnect();
-        browsing = true;
-        exit_menu = false;
-        audio.reset();
-        display.capture(false);
-        continue;
-      }
-      if(exit_menu && takeover_prompt) {
-        auto const control{takeover_dialog.update(flanker::gui::input::read(display))};
-        if(control.activated == 1 || display.pressed(GLFW_KEY_Y)) {
-          runtime->take_control();
-          takeover_prompt = exit_menu = false;
-          accumulated = 0;
-          previous = glfwGetTime();
-          continue;
-        }
-        if(control.activated == 2 || display.pressed(GLFW_KEY_N)) {
-          runtime->resume();
-          takeover_prompt = exit_menu = false;
-          accumulated = 0;
-          previous = glfwGetTime();
-          continue;
-        }
-        accumulated = 0;
-      } else if(exit_menu) {
+      auto &frame{scene_frame}; high_resolution = true;
+      if(exit_menu) {
         interrupt_dialog.get(1026).enabled = !runtime->replaying() && !peer && !network_ended;
         interrupt_dialog.get(1015).enabled = runtime->can_recover() && !peer;
         interrupt_dialog.get(2).enabled = !network_ended && !runtime->replay_finished();
@@ -620,28 +588,15 @@ int main(int const argc, char const *const *const argv) try {
       flight->draw(frame, *runtime);
       if(exit_menu) {
         // Keep the flight palette intact; only the dialog rectangle uses UI colours.
-        flanker::framebuffer overlay;
-        flanker::gui::painter paint{overlay};
-        auto const &dialog{takeover_prompt ? takeover_dialog : interrupt_dialog};
-        dialog.draw(paint);
-        auto const colours{flanker::gui::palette(data.palette)};
-        auto const pixels{overlay.rgba(colours)};
-        frame.colour_pixels.resize(frame.pixels.size());
-        frame.colour_coverage.resize(frame.pixels.size());
-        auto const box{dialog.area};
-        for(int y{box.y}; y < box.y + box.height; ++y) {
-          for(int x{box.x}; x < box.x + box.width; ++x) {
-            size_t const at{static_cast<size_t>(y * 640 + x)};
-            frame.colour_pixels[at] = pixels[at];
-            frame.colour_coverage[at] = 1;
-          }
-        }
-        if(!flight_notice.empty()) {
-          font.draw(frame, 8, 464, flight_notice, 15);
-        }
+        flanker::framebuffer overlay; overlay.coverage.resize(overlay.pixels.size());
+        flanker::gui::painter paint{overlay}; interrupt_dialog.draw(paint);
+        if(!flight_notice.empty()) { font.draw(overlay,8,464,flight_notice,15); }
+        overlay.colour_pixels = overlay.rgba(flanker::gui::palette(data.palette)); overlay.colour_coverage = overlay.coverage;
+        frame.fit(overlay);
       }
-      display.title(std::string{"Su-27 Flanker C++ — "} + (runtime->replaying() ? "Recording: " : "") + mission.title + (!peer && (exit_menu || !runtime->speed()) ? " [paused]" : peer ? " [multiplayer]" : ""));
+      display.title(std::string{"Su-27 Flanker Redux — "} + (runtime->replaying() ? "Recording: " : "") + mission.title + (!peer && (exit_menu || !runtime->speed()) ? " [paused]" : peer ? " [multiplayer]" : ""));
     } else {
+      auto &frame{scene_frame}; high_resolution = true;
       if(display.pressed(GLFW_KEY_PAGE_DOWN)) {
         index = (index + 1) % names.size();
       }
@@ -672,20 +627,17 @@ int main(int const argc, char const *const *const argv) try {
         renderer.reset();
         renderer.flags = shadows;
         renderer.light_distance = radius / 2;
+        flanker::perspective(renderer.view,resolution,video.horizontal_fov);
         renderer.view.shadows = shadows;
         renderer.view.smooth = frame.backend != nullptr;
         renderer.view.shadow_basis = {{{16384, 0, 0}, {-6000, 0, -4000}, {0, 0, 16384}}};
         renderer.view.shadow_position = {0, -std::max(100, radius / 4), 0};
         renderer.draw_preview(selected, transform, static_cast<uint32_t>(now * 16));
         frame.clear(8);
-        if(frame.backend) {
-          frame.backend->draw(frame, renderer.commands);
-        } else {
-          frame.draw(renderer.commands);
-        }
-        display.title("Su-27 Flanker C++ — model preview: " + selected + " | Drag: rotate, wheel: zoom, PgUp/PgDn: model, S: shadow");
+        if(frame.backend) { frame.backend->draw(frame,renderer.commands); } else { frame.draw(renderer.commands); }
+        display.title("Su-27 Flanker Redux — model preview: " + selected + " | Drag: rotate, wheel: zoom, PgUp/PgDn: model, S: shadow");
         font.draw(frame, 8, 8, "MODEL INSPECTOR: " + selected, 15);
-        font.draw(frame, 8, 464, "DRAG: ROTATE  WHEEL: ZOOM  PGUP/DN: MODEL  M: SCENE", 15);
+        font.draw(frame, 8, frame.height-16, "DRAG: ROTATE  WHEEL: ZOOM  PGUP/DN: MODEL  M: SCENE", 15);
       } else {
         camera_pitch += display.mouse_delta[1] * 6 + (display.held(GLFW_KEY_DOWN) - display.held(GLFW_KEY_UP)) * elapsed * 1600;
         camera_pitch = std::clamp(camera_pitch, -4000.0, 4000.0);
@@ -700,24 +652,25 @@ int main(int const argc, char const *const *const argv) try {
           camera_position[i] = flanker::narrow32(int64_t{camera_position[i]} + static_cast<int64_t>(speed * (basis[2][i] * forward + basis[0][i] * right) / 16384));
         }
         camera_position[1] = std::max(32, flanker::narrow32(int64_t{camera_position[1]} + static_cast<int64_t>(speed * (display.held(GLFW_KEY_E) - display.held(GLFW_KEY_Q)))));
-        flanker::view_context view;
+        flanker::view_context view; flanker::perspective(view,resolution,video.horizontal_fov);
         view.flags |= 0x200;
         auto const camera{flanker::camera_transform(view, camera_position, basis, {4000, 14000, -6000})};
         frame.clear(8);
         world.draw(view, camera, frame);
         font.draw(frame, 8, 8, "SCENE INSPECTOR: " + mission.title, 15);
-        font.draw(frame, 8, 464, "WASD/QE: MOVE  DRAG/ARROWS: LOOK  SHIFT: FAST  M: MODELS", 15);
-        display.title("Su-27 Flanker C++ — scene inspection: " + mission.title);
+        font.draw(frame, 8, frame.height-16, "WASD/QE: MOVE  DRAG/ARROWS: LOOK  SHIFT: FAST  M: MODELS", 15);
+        display.title("Su-27 Flanker Redux — scene inspection: " + mission.title);
       }
     }
-    display.present(frame.rgba(options ? options->palette() : (browsing || debrief || network_options) && editor ? editor->palette() : flight && !browsing && !debrief && !options && !network_options && (!peer || (network_runtime && runtime->network_ready())) ? flight->palette() : data.palette));
+    if(!high_resolution) { scene_frame.clear(0); scene_frame.fit(frame); }
+    display.present(scene_frame.rgba(options ? options->palette() : (browsing || debrief || network_options) && editor ? editor->palette() : flight && !browsing && !debrief && !options && !network_options && (!peer || (network_runtime && runtime->network_ready())) ? flight->palette() : data.palette),resolution);
     ++frames;
     if(frame_limit > 0 && frames >= static_cast<size_t>(frame_limit)) {
       break;
     }
   }
   if(!capture.empty() && frames > 0) {
-    frame.save_ppm(capture, options ? options->palette() : (browsing || debrief || network_options) && editor ? editor->palette() : flight && !browsing && !debrief && !options && !network_options && (!peer || (network_runtime && runtime->network_ready())) ? flight->palette() : data.palette);
+    scene_frame.save_ppm(capture, options ? options->palette() : (browsing || debrief || network_options) && editor ? editor->palette() : flight && !browsing && !debrief && !options && !network_options && (!peer || (network_runtime && runtime->network_ready())) ? flight->palette() : data.palette);
   }
   disconnect();
   return EXIT_SUCCESS;

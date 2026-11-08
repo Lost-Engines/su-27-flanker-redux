@@ -722,10 +722,8 @@ void world_renderer::sky(view_context const &view) {
   int const upper{table.read<int16_t>(0)};
   int const lower{table.read<int16_t>(2)};
   struct band {
-    int16_t level{0};
-    uint8_t colour{0};
-    uint8_t background{0};
-    uint8_t pattern{0};
+    int32_t level{0};
+    uint8_t colour{0}, background{0}, pattern{0};
   };
   std::vector<band> rows;
   for(int i{0}; i < upper + lower; ++i) {
@@ -734,28 +732,25 @@ void world_renderer::sky(view_context const &view) {
   }
   int32_t const height{view.camera_position[1]};
   int32_t level{-(height >> 1)};
-  rows.back().level = narrow16(0x8201);
+  rows.back().level = -0x10000000;
   for(int i{upper + lower - 2}; i >= upper; --i) {
     rows[static_cast<size_t>(i)].level = level >= -16384 ? narrow16(level) : narrow16(0x8201);
     level -= level >> 2;
   }
   auto const &basis{view.camera_basis};
-  int16_t const base{narrow16(divide(narrow16(integer_sqrt(static_cast<uint32_t>(height >> 5))) * 16384, 1500) + basis[2][1])};
-  int16_t const vertical{narrow16(divide(int32_t{view.frustum[1]} * basis[1][1], view.frustum[2]))};
-  int16_t const horizontal{narrow16(divide(int32_t{view.frustum[0]} * basis[0][1], view.frustum[2]))};
-  std::array<int16_t, 4> const levels{narrow16(base - vertical - horizontal), narrow16(base - vertical + horizontal), narrow16(base + vertical + horizontal), narrow16(base + vertical - horizontal)};
+  int32_t const base{divide(narrow16(integer_sqrt(static_cast<uint32_t>(height >> 5))) * 16384, 1500) + basis[2][1]};
+  int32_t const vertical{divide(int32_t{view.frustum[1]} * basis[1][1], view.frustum[2])};
+  int32_t const horizontal{divide(int32_t{view.frustum[0]} * basis[0][1], view.frustum[2])};
+  std::array<int32_t, 4> const levels{base - vertical - horizontal, base - vertical + horizontal, base + vertical + horizontal, base + vertical - horizontal};
   auto const highest{std::max_element(levels.begin(), levels.end())};
-  int16_t const high{*highest};
-  int16_t const low{*std::min_element(levels.begin(), levels.end())};
+  int32_t const high{*highest}, low{*std::min_element(levels.begin(), levels.end())};
   size_t const best{static_cast<size_t>(highest - levels.begin())};
   int16_t const w{narrow16(view.viewport_size[0] / 2 + 1)};
   int16_t const h{narrow16(view.viewport_size[1] / 2 + 1)};
   std::array<point2s, 4> const points{{{narrow16(-w), narrow16(-h)}, {w, narrow16(-h)}, {w, h}, {narrow16(-w), h}}};
   size_t index{0};
-  while(high <= rows.at(index).level) {
-    ++index;
-  }
-  auto const emit{[&](std::vector<point2s> xy, int16_t const depth, bool const flat = false){
+  while(index+1 < rows.size() && high <= rows.at(index).level) { ++index; }
+  auto const emit{[&](std::vector<point2s> xy, int16_t const depth, bool const flat = false) {
     auto const &row{rows.at(index)};
     polygon(std::move(xy), depth, view.smooth ? 0 : 1, row.colour, row.background, 255, row.pattern);
     if(view.smooth && !flat && (row.level >= 0 || (index + 1 < rows.size() && rows[index + 1].colour))) {
@@ -769,27 +764,20 @@ void world_renderer::sky(view_context const &view) {
     emit({points.begin(), points.end()}, 0x7ffe, true);
     return;
   }
-  int16_t current{narrow16(high + 1)};
-  int16_t depth{0x7fe1};
-  size_t left{best};
-  size_t right{best};
-  size_t next_left{(best + 3) & 3};
-  size_t next_right{(best + 1) & 3};
+  int32_t current{high + 1}; int16_t depth{0x7fe1};
+  size_t left{best}, right{best}, next_left{(best + 3) & 3}, next_right{(best + 1) & 3};
   std::vector<point2s> cap{points[best]};
-  auto const crossing{[&](size_t const start, size_t const end, int16_t const threshold){
-    auto const numerator{narrow16(threshold - levels[start])};
-    auto const denominator{narrow16(levels[end] - levels[start])};
+  auto const crossing{[&](size_t const start, size_t const end, int32_t const threshold) {
+    auto const numerator{threshold - levels[start]}, denominator{levels[end] - levels[start]};
     point2s result;
     for(size_t i{0}; i < 2; ++i) {
-      result[i] = narrow16(points[start][i] + divide((points[end][i] - points[start][i]) * numerator, denominator));
+      result[i] = narrow16(points[start][i] + divide(int64_t{points[end][i] - points[start][i]} * numerator, denominator));
     }
     return result;
   }};
   while(low < current) {
     if(rows.at(index).level < 0) {
-      while(current - rows.at(index).level < 512) {
-        ++index;
-      }
+      while(index+1 < rows.size() && current - rows.at(index).level < 512) { ++index; }
     }
     current = std::max(rows.at(index).level, low);
     auto xy{cap};

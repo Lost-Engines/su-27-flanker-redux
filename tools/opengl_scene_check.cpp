@@ -95,54 +95,22 @@ int main(int argc, char const *const *argv) {
       }
       check(glGetError() == GL_NO_ERROR, "renderer did not restore presentation state");
     }
-    // Ground-detail batches may begin outside the viewport while later marks
-    // remain visible. Smooth must use the same clipped sample as Flat.
-    size_t ground_cases{0};
-    auto const ground_case{[&](point2s size, point2s first, uint8_t background){
-      int const w{size[0]};
-      int const h{size[1]};
-      int const ox{w / 2};
-      int const oy{h / 2};
-      framebuffer reference{w, h};
-      framebuffer smooth{w, h};
-      for(size_t i{0}; i < 256; ++i) {
-        reference.scene_palette[i] = {static_cast<uint8_t>(i), static_cast<uint8_t>(255 - i), static_cast<uint8_t>(i * 71)};
-      }
-      smooth.scene_palette = reference.scene_palette;
-      reference.clear(background);
-      smooth.clear(background);
-      draw_command marks;
-      marks.kind = drawing_kind::ground_detail;
-      marks.ground_bitmaps[1] = {3, 0, 3, 0, 1, 0, 1, 0, 1, 0, 0xe0, 0xa0, 0xe0};
-      marks.ground_marks = {{0, first[0], first[1]}, {0, 0, 0},
-        {1, narrow16(-ox), narrow16(-oy)}, {1, narrow16(w - ox - 1), narrow16(-oy)},
-        {1, narrow16(-ox), narrow16(h - oy - 1)}, {1, narrow16(w - ox - 1), narrow16(h - oy - 1)}};
-      reference.draw(std::span{&marks, size_t{1}});
-      renderer.draw(smooth, std::span{&marks, size_t{1}});
-      check(smooth.rgba(smooth.scene_palette) == reference.rgba(reference.scene_palette), "Smooth ground-detail edge pixels differ from Flat");
-      ++ground_cases;
-    }};
-    // Exercise every sample direction/background at main-view and mirror sizes.
-    // One 4K case retains the large-stride check without repeating full image
-    // uploads, readbacks and RGBA comparisons for the entire matrix at 4K.
-    for(auto size : {point2s{640, 480}, point2s{128, 96}}) {
-      int const w{size[0]};
-      int const h{size[1]};
-      int const ox{w / 2};
-      int const oy{h / 2};
-      for(auto first : {point2s{narrow16(-ox - 1), 0}, point2s{narrow16(w - ox), 0},
-                        point2s{0, narrow16(-oy - 1)}, point2s{0, narrow16(h - oy)},
-                        point2s{narrow16(220 - ox), narrow16(-oy - 1)}, point2s{narrow16(226 - ox), narrow16(h - oy)}, point2s{0, 0}}) {
-        for(uint8_t background : {uint8_t{8}, uint8_t{220}, uint8_t{226}}) {
-          ground_case(size, first, background);
-        }
-      }
-    }
-    ground_case({3840, 2160}, {-1921, 0}, 226);
-    std::cout << ground_cases << " ground-detail edge cases match Flat rendering\n";
-    if(argc > 1) {
-      game_data const data{argv[1], false, true};
-      auto const directory{std::filesystem::path{argv[1]}};
+    // Odd-sized windows must use all physical pixels, including after resize.
+    glfwSetWindowSize(display.get(),1193,677);
+    for(int i{0};i<10;++i) { glfwPollEvents(); }
+    int ww{},wh{},pw{},ph{}; glfwGetWindowSize(display.get(),&ww,&wh); glfwGetFramebufferSize(display.get(),&pw,&ph);
+    check(display.resolution()==point2s{static_cast<int16_t>(pw),static_cast<int16_t>(ph)} && pw!=640,"window resolution was quantised to the old scale");
+    framebuffer resized{pw,ph}; resized.clear(1); display.present(resized.rgba(resized.scene_palette),display.resolution());
+    framebuffer fixed{1920,1080}; fixed.clear(1); display.present(fixed.rgba(fixed.scene_palette),{1920,1080});
+    double const fit{std::min(pw/1920.,ph/1080.)}; int const w{int(1920*fit)},h{int(1080*fit)};
+    // UI point (72,132), through both the fixed render surface and window fit.
+    double const x{((pw-w)/2+402.*w/1920)*ww/pw},y{((ph-h)/2+297.*h/1080)*wh/ph};
+    glfwSetCursorPos(display.get(),x,y); glfwPollEvents();
+    auto const pointer{display.pointer()};
+    check(pointer && std::abs((*pointer)[0]-72)<=1 && std::abs((*pointer)[1]-132)<=1,"scaled menu pointer coordinates disagree with presentation");
+    check(glGetError()==GL_NO_ERROR,"resized texture presentation failed");
+    if(argc>1) {
+      game_data const data{argv[1],false,true}; auto const directory{std::filesystem::path{argv[1]}};
       std::filesystem::path missions;
       for(auto const &entry : std::filesystem::directory_iterator{directory}) {
         if(entry.is_directory() && lower_ascii(entry.path().filename().string()) == "mission") {

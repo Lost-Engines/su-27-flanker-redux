@@ -1,6 +1,6 @@
 #include "flight_view.h"
 #include <algorithm>
-#include <format>
+#include <cmath>
 #include <set>
 #include "math/attitude.h"
 #include "render/actor_animation.h"
@@ -357,22 +357,15 @@ void flight_view::draw(framebuffer &target, flight::player_telemetry const &p, i
 
 void flight_view::draw(framebuffer &target, simulation::mission_runtime &mission) {
   mission.prepare_frame();
-  auto const requested{mission.world().get<uint32_t>(0x465970)};
-  if(requested == 0x484dc0 && camera_mode == flight_camera::cockpit) {
-    select(flight_camera::outside);
-  }
   if(camera_mode == flight_camera::tactical_map) {
-    map.draw(target, mission);
-    colours = detail::map_palette(data);
-    light_initialised = false;
-    return;
+    overlay.resize(640,480); overlay.inherit_backend(target); overlay.coverage.clear(); map.draw(overlay,mission);
+    target.clear(0); target.fit(overlay); colours = detail::map_palette(data); light_initialised = false; return;
   }
-  if(camera_mode == flight_camera::launch_clock || (!mission.player_present() && !mission.world().get<uint32_t>(0x51ae7c))) {
-    target.clear(0);
-    colours = detail::map_palette(data);
-    clock.draw(target, static_cast<uint32_t>(mission.telemetry().mission_time), true);
-    light_initialised = false;
-    return;
+  if(camera_mode == flight_camera::launch_clock || !mission.player_present()) {
+    target.clear(0); colours = detail::map_palette(data);
+    overlay.resize(640,480); overlay.coverage.clear(); overlay.clear(0);
+    clock.draw(overlay,static_cast<uint32_t>(mission.telemetry().mission_time),true); target.fit(overlay);
+    light_initialised = false; return;
   }
   if(camera_mode == flight_camera::cockpit) {
     mission.prepare_cockpit();
@@ -382,14 +375,12 @@ void flight_view::draw(framebuffer &target, simulation::mission_runtime &mission
   draw_scene(target, mission.telemetry(), mission.world().get(0x462b70), mission.substep(), &mission);
 }
 
-view_context flight_view::projection() const {
+view_context flight_view::projection(point2s const size) const {
   view_context view;
   // 0x425402: 60-degree flight view, with square pixels in the 640x480 mode.
   // Sky bands and terrain must use this same frustum and derived scale.
-  set_projection(view, {640, 480}, {10000, 7500, 17320});
-  view.flags = static_cast<uint16_t>(0x3200 | lighting.view_flags);
-  view.ambient = lighting.ambient;
-  view.diffuse = lighting.diffuse;
+  perspective(view,size,horizontal_fov);
+  view.flags = static_cast<uint16_t>(0x3200 | lighting.view_flags); view.ambient = lighting.ambient; view.diffuse = lighting.diffuse;
   return view;
 }
 
@@ -513,7 +504,7 @@ void flight_view::draw_scene(framebuffer &target, flight::player_telemetry const
     mission->presentation_state().set_basis(0x51af71, basis);
     mission->presentation_state().set_vector(0x51af83, position);
   }
-  auto view{projection()};
+  auto view{projection({narrow16(target.width),narrow16(target.height)})};
   std::vector<actor_view> actors;
   if(camera_mode != flight_camera::cockpit) {
     position = cameras.vector<int32_t>(0x51aed0 + 0xb3);
@@ -554,10 +545,28 @@ void flight_view::draw_scene(framebuffer &target, flight::player_telemetry const
   }
   auto const camera{camera_transform(view, position, basis, lighting.direction)};
   target.scene_palette = display_palette(lighting.palette);
-  target.clear(8);
-  world.draw(view, camera, target, true, actors, {}, mission ? &scene : nullptr, camera_mode == flight_camera::cockpit ? subject_address : 0);
+  target.clear(8); world.draw(view,camera,target,true,actors,{},mission ? &scene : nullptr,camera_mode == flight_camera::cockpit ? subject_address : 0);
   if(camera_mode == flight_camera::cockpit && !unobstructed) {
-    cockpit.draw(target, p, tick, head_x, head_y, mission ? &mission->presentation_state() : nullptr, mission ? &scene : nullptr, view, lighting.direction);
+    if(target.width == 640 && target.height == 480 && !horizontal_fov) {
+      cockpit.draw(target,p,tick,head_x,head_y,mission ? &mission->presentation_state() : nullptr,mission ? &scene : nullptr,view,lighting.direction);
+    } else {
+      // The panoramic artwork and its HUD share the original projection. Scale
+      // both by focal length, so changing FOV also keeps the sight aligned.
+      double const native_focal{321.*12288./7094.};
+      double const scale{(double(view.centre[0])*view.scales[0]/view.scales[2])/native_focal};
+      auto const extent{[&](int n) { return std::clamp(static_cast<int>(std::ceil(n/scale/2))*2,2,8192); }};
+      overlay.resize(extent(target.width),extent(target.height)); overlay.inherit_backend(target);
+      overlay.coverage.resize(overlay.pixels.size()); overlay.clear(0);
+      cockpit.draw(overlay,p,tick,head_x,head_y,mission ? &mission->presentation_state() : nullptr,mission ? &scene : nullptr,view,lighting.direction);
+      target.composite(overlay,scale);
+    }
+  }
+  if(mission) {
+    auto const commands{instruments::control_position(mission->world())};
+    if(!commands.empty()) {
+      overlay.resize(640,480); overlay.coverage.resize(overlay.pixels.size()); overlay.clear(0);
+      cockpit.commands(overlay,commands,{320,240}); target.fit(overlay);
+    }
   }
   if(mission) {
     cockpit.commands(target, instruments::control_position(mission->world()), {target.origin[0], target.origin[1]});

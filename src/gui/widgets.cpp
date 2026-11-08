@@ -272,21 +272,17 @@ void painter::close_button(rectangle const r) {
     }
   }
 }
-void painter::arrow(rectangle const r, int const direction, bool const enabled) {
-  fill(r, face);
-  edge(r);
-  int const cx{r.x + r.width / 2};
-  int const cy{r.y + r.height / 2};
-  auto const colour{enabled ? black : shadow};
-  for(int j{0}; j < 4; ++j) {
-    if(direction < 2) {
-      int const y{cy + (direction ? 1 - j : j - 2)};
-      line(cx - j, y, cx + j, y, colour);
-    } else {
-      int const x{cx + (direction == 3 ? 1 - j : j - 2)};
-      line(x, cy - j, x, cy + j, colour);
-    }
-  }
+void painter::image(artwork const &a,int const x,int const y,int const source_x,int width) {
+  if(!width) { width = a.width-source_x; }
+  target.colour_pixels.resize(target.pixels.size()); target.colour_coverage.resize(target.pixels.size());
+  for(int row{0}; row < a.height; ++row) { for(int col{0}; col < width && col+source_x < a.width; ++col) {
+    if(x+col < 0 || x+col >= target.width || y+row < 0 || y+row >= target.height || col+source_x < 0) { continue; }
+    size_t const from{static_cast<size_t>(row*a.width+col+source_x)*3},to{static_cast<size_t>((y+row)*target.width+x+col)};
+    auto const r{a.pixels[from]},g{a.pixels[from+1]},b{a.pixels[from+2]};
+    if(r == 192 && g == 192 && b == 192) { continue; }
+    target.colour_pixels[to] = 0xff000000U | uint32_t{r} | (uint32_t{g}<<8) | (uint32_t{b}<<16); target.colour_coverage[to] = 1;
+    if(!target.coverage.empty()) { target.coverage[to] = 1; }
+  } }
 }
 void painter::image(artwork const &a, int const x, int const y, int const source_x, int width) {
   if(!width) {

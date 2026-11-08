@@ -1,6 +1,7 @@
 #include "raster.h"
 #include <algorithm>
 #include <cstdlib>
+#include <cmath>
 #include <fstream>
 #include <optional>
 #include <stdexcept>
@@ -70,38 +71,57 @@ framebuffer::framebuffer(int const width, int const height)
 }
 
 void framebuffer::clear(uint8_t const colour) {
-  std::fill(pixels.begin(), pixels.end(), colour);
-  colour_pixels.clear();
-  colour_coverage.clear();
+  std::fill(pixels.begin(), pixels.end(), colour); colour_pixels.clear(); colour_coverage.clear();
+  std::fill(coverage.begin(),coverage.end(),uint8_t{0});
 }
 
-void framebuffer::tint_colours(int32_t strength, std::array<int32_t, 3> const &colour) {
-  if(!strength) {
-    return;
-  }
-  for(size_t i{0}; i < colour_coverage.size(); ++i) {
-    if(colour_coverage[i]) {
-      auto pixel{std::bit_cast<std::array<uint8_t, 4>>(colour_pixels[i])};
-      for(size_t j{0}; j < 3; ++j) {
-        pixel[j] = static_cast<uint8_t>(pixel[j] - (narrow32(int64_t{pixel[j] - colour[j]} * strength) >> 14));
-      }
-      colour_pixels[i] = std::bit_cast<uint32_t>(pixel);
+void framebuffer::resize(int const new_width, int const new_height) {
+  if(width == new_width && height == new_height) { return; }
+  framebuffer replacement{new_width,new_height}; replacement.inherit_backend(*this);
+  *this = std::move(replacement);
+}
+
+void framebuffer::composite(framebuffer const &source, double const scale) {
+  if(!std::isfinite(scale) || scale <= 0) { throw std::invalid_argument{"invalid layer scale"}; }
+  if(!source.colour_coverage.empty() && colour_coverage.empty()) { colour_pixels.resize(pixels.size()); colour_coverage.resize(pixels.size()); }
+  double const left{width/2. - source.width*scale/2.},top{height/2. - source.height*scale/2.};
+  int const x0{std::max(0,static_cast<int>(std::ceil(left-.5)))},y0{std::max(0,static_cast<int>(std::ceil(top-.5)))};
+  int const x1{std::min(width,static_cast<int>(std::ceil(left+source.width*scale-.5)))},y1{std::min(height,static_cast<int>(std::ceil(top+source.height*scale-.5)))};
+  for(int y{y0}; y < y1; ++y) {
+    int const sy{std::clamp(static_cast<int>((y+.5-top)/scale),0,source.height-1)};
+    for(int x{x0}; x < x1; ++x) {
+      int const sx{std::clamp(static_cast<int>((x+.5-left)/scale),0,source.width-1)};
+      auto const from{static_cast<size_t>(sy*source.width+sx)},to{static_cast<size_t>(y*width+x)};
+      if(!source.coverage.empty() && !source.coverage[from]) { continue; }
+      write(to,source.pixels[from]);
+      if(!source.colour_coverage.empty() && source.colour_coverage[from]) { colour_pixels[to] = source.colour_pixels[from]; colour_coverage[to] = 1; }
     }
   }
 }
+void framebuffer::fit(framebuffer const &source) { composite(source,std::min(double(width)/source.width,double(height)/source.height)); }
 
-void framebuffer::fill(size_t at, size_t count, uint8_t colour) {
-  std::fill_n(pixels.begin() + static_cast<ptrdiff_t>(at), count, colour);
-  if(!colour_coverage.empty()) {
-    std::fill_n(colour_coverage.begin() + static_cast<ptrdiff_t>(at), count, uint8_t{0});
-  }
+void framebuffer::tint_colours(int32_t strength,std::array<int32_t,3> const &colour) {
+  if(!strength) { return; }
+  for(size_t i{0}; i<colour_coverage.size(); ++i) { if(colour_coverage[i]) {
+    auto pixel{std::bit_cast<std::array<uint8_t,4>>(colour_pixels[i])};
+    for(size_t j{0}; j<3; ++j) { pixel[j] = static_cast<uint8_t>(pixel[j]-(narrow32(int64_t{pixel[j]-colour[j]}*strength)>>14)); }
+    colour_pixels[i] = std::bit_cast<uint32_t>(pixel);
+  } }
 }
 
-void framebuffer::copy_span(size_t at, framebuffer const &source, size_t from, size_t count) {
-  if(at > pixels.size() || count > pixels.size() - at || from > source.pixels.size() || count > source.pixels.size() - from) {
-    throw format_error{"framebuffer copy outside surface"};
-  }
-  std::copy_n(source.pixels.begin() + static_cast<ptrdiff_t>(from), count, pixels.begin() + static_cast<ptrdiff_t>(at));
+void framebuffer::fill(size_t at,size_t count,uint8_t colour) {
+  std::fill_n(pixels.begin()+static_cast<ptrdiff_t>(at),count,colour);
+  if(!coverage.empty()) { std::fill_n(coverage.begin()+static_cast<ptrdiff_t>(at),count,uint8_t{1}); }
+  if(!colour_coverage.empty()) { std::fill_n(colour_coverage.begin()+static_cast<ptrdiff_t>(at),count,uint8_t{0}); }
+}
+
+void framebuffer::copy_span(size_t at,framebuffer const &source,size_t from,size_t count) {
+  if(at>pixels.size() || count>pixels.size()-at || from>source.pixels.size() || count>source.pixels.size()-from) { throw format_error{"framebuffer copy outside surface"}; }
+  std::copy_n(source.pixels.begin()+static_cast<ptrdiff_t>(from),count,pixels.begin()+static_cast<ptrdiff_t>(at));
+  if(!source.coverage.empty()) {
+    if(coverage.empty()) { coverage.resize(pixels.size(),1); }
+    std::copy_n(source.coverage.begin()+static_cast<ptrdiff_t>(from),count,coverage.begin()+static_cast<ptrdiff_t>(at));
+  } else if(!coverage.empty()) { std::fill_n(coverage.begin()+static_cast<ptrdiff_t>(at),count,uint8_t{1}); }
   if(!source.colour_coverage.empty()) {
     if(colour_coverage.empty()) {
       colour_coverage.resize(pixels.size(), 0);
@@ -264,7 +284,7 @@ void framebuffer::line(point2s a, point2s b, uint8_t const colour) {
   int const step{dx < 0 ? -1 : 1};
   dx = std::abs(dx);
   if(dy == 0) {
-    std::fill_n(pixels.data() + y * width + std::min(a[0], b[0]), dx + 1, colour);
+    fill(static_cast<size_t>(y * width + std::min(a[0], b[0])),static_cast<size_t>(dx + 1),colour);
   } else if(dx > dy) {
     int error{dx >> 1};
     for(int i{0}; i <= dx; ++i) {

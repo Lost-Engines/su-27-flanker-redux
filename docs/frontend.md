@@ -103,8 +103,8 @@ analysis index now use the correct stride.
 
 ## Remaining differences
 
-The application still presents a 640×480 framebuffer with square-pixel integer
-scaling. SCE's Windows editor instead resizes to the desktop, supports docking
+Redux renders the 3D view at the window or configured resolution. The editor
+retains its 640×480 layout and scales proportionally to fit. SCE's Windows editor instead resizes to the desktop, supports docking
 and uses Windows scrollbars and window decorations. The DOS toolbox is currently
 anchored at the upper left; dialogs can be moved.
 Text editing does not reproduce every original edit-control behaviour.

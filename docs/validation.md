@@ -2001,139 +2001,31 @@ The separate analysis suite reran 174 assembled cockpit frames and 27 outdoor
 frames with corrected setup; all indexed pixels match. These are controlled
 comparisons, not a claim of complete interactive visual parity.
 
-### Preview, external instruments and crash inspection
 
-The Preview dialog now follows the original SU27.EXE preview orbit and palette,
-starts stopped, and sorts the catalogue as the native list box does. DOSBox
-captures confirmed the initial A-50 view and the original SU27.PCX loading screen.
-The loading image is converted to indexed IMG when building the asset bundle.
+## Redux resolution and FOV
 
-External views now draw the FSIM 0x44b744 information strip, including the camera
-subject's speed, heading, altitude, climb and affiliation. Crash feedback also
-switches the keyboard controller, as 0x44be17 does, before retiring the player.
-F1 subsequently selects Outside. Escape returns to the editor after a crash.
-The Windows edition's absence of an automatic DOS return prompt is retained.
+Redux renders its primary world view into a framebuffer matching the window's
+physical pixels, or the explicit `--resolution`. `--fov` sets horizontal FOV;
+without it the original vertical FOV stays constant as the aspect ratio changes.
+The 640×480 default projection still passes the original horizon frame hashes.
 
-`flight_view_flow` now drives an actual ground collision, checks the initial
-crash subject, then exercises numpad orbit through and beyond the native camera
-hold period. This exposed a missing startup call to 0x41c8c0: every airport's
-approach record must be initialized before runway explosion damage can use it.
-All six records are now prepared during runtime initialization.
+The cockpit is a transparent bitmap layer scaled by the scene's focal length.
+Its panoramic artwork, instruments, mirrors and TV retain native bitmap detail.
+Palette index zero remains opaque when drawn; transparency is tracked separately.
+Menus and the tactical map use a centred, proportional 640×480 layout. Redux
+settings and user files use `flanker-redux`, separate from the faithful build.
 
-Validation: all twelve CTest checks pass under GCC, including the new crash
-sequence. The curated bundle reproduces all 1,994 files from SCE 1.5. A private
-Xvfb game run also checks external flight, a ground impact, orbit and Escape.
+`redux_video` checks strict option parsing, projection aspect and FOV at ordinary,
+odd, portrait, 4K and very wide dimensions, transparent/opaque-black compositing,
+and ten complete cockpit/external frames. It also renders steeply pitched views
+with a 150-degree FOV to exercise sky heights beyond the original 16-bit range.
+The display-dependent test checks framebuffer resizing, fixed-size presentation
+and pointer coordinates after resizing.
 
-### Close-scenery projection
-
-A close view of `otbojnik` reproduced `original fast projection overflow` at
-640x480. The fast path's distance check can admit vertices behind the near plane
-or with screen coordinates outside its signed 16-bit range. Projection now
-restarts the complete vertex batch in homogeneous coordinates in either case,
-and the caller clips its polygons before drawing. Safe fast projections retain
-their original arithmetic.
-
-`near_projection` exercises 6,720 blast-deflector, fence and Su-25 poses at
-640x480 and 3840x2160 with 90-, 60- and 30-degree fields of view, including
-30 near-plane raster draws. Core regressions cover zero/negative depth, screen
-coordinate overflow, a late invalid vertex after valid vertices, and retention
-of the visible polygon. All thirteen CTest checks pass, including the unchanged
-27 native horizon frame hashes and the crash-camera sequence.
-
-### Supplied demo recordings
-
-The curated bundle now includes the 118 `.trk` files distributed with SCE 1.5:
-22 main demonstration/training flights and 96 bonus recordings. Mission and
-recording extensions are both listed in the Open dialog, with the existing demo
-filter selecting files containing recorded inputs. Run/Start selects playback
-for a recording. Opening a track preserves its initial format, weather, seed and
-input stream; the earlier unconditional live-mission preparation discarded that
-stream. New user recordings use `.trk`; older `.mis` recordings remain readable.
-
-The existing `--replay FILE` option accepts a bundled filename such as
-`aeros_s.trk`, a path relative to the bundled mission folder, or an external file.
-A private Xvfb run launched `--replay AEROS_S.TRK` from outside the game directory
-and captured the flight cockpit. The converter reproduces all 2,112 selected
-resource files, with no changes to previously bundled resource bytes.
-
-All 115 intact `.trk` recordings play through to their exact end ticks in C++.
-The three remaining source files, `ME73S27.TRK`, `SPD_REC.TRK` and `WES'S.TRK`,
-are truncated. Their bytes are preserved, and the editor validates the input
-stream before entering playback so it can display a normal file-format error.
-
-The full replay sweep exposed two additional lifetime/input cases: the smoke
-switch could retain a handle after its trail expired, and a target-view key
-could arrive before a delayed launch had any followed aircraft. Destruction
-now clears the smoke handles; target selection waits for a valid subject.
-
-All sixteen CTest checks pass. Browser tests check both extensions, the demo
-filter and briefing, byte-identical track state through constructor/Open/Run,
-Play dispatch and rejection of all three truncated files. CTest includes full
-solo-aerobatic and smoke-toggle replays plus a bounded campaign replay through
-the pre-launch target-view input. The complete two-hour campaign tracks are
-checked separately from CI. Sweep results and window captures are local under
-`work/supplied-recordings/` in the analysis repository.
-
-### OpenGL CI test workload
-
-The Linux job for `8eb67cc` timed out `opengl_scene` at 30.02 seconds. The test
-had repeated its complete seven-position/three-background ground-detail matrix
-at 4K, converting and comparing both full framebuffers for each tiny batch of
-marks. It also rendered all 64 intermediate orbit frames from an interactive
-crash reproduction. These checks run in Debug with Mesa software rendering in CI.
-
-The complete matrix remains at native and mirror sizes, with one additional 4K
-case for the large-stride/off-screen-sample path: 43 full-image comparisons.
-The interpolation test counts colours inside the triangle instead of inserting
-the entire background into a set. Vsync is disabled for this test. Orbit coverage
-renders the offending pose (eleven left steps) and a following right step, with
-an assertion that the first pose includes an off-screen ground sample. The test
-flushes its existing progress output so a failure retains useful context.
-
-The 30-second test timeout is unchanged. Locally, with GCC Debug, two CPUs and
-Mesa software rendering (`LP_NUM_THREADS=2`), the revised C++ test passes in
-5.18 seconds; Release passes in 0.77 seconds. Debug builds, profiler timings and
-CI log excerpts are local intermediates under `work/opengl-ci/` in the analysis
-repository. Native image transfer, interpolation, painter ordering, clipped
-marks, subview copies, cockpit/TV modes and presentation checks are retained.
-
-
-## Legacy demo camera timing and taking control
-
-Sweep 2 exposed a presentation integration error: the R-77 drawing position
-updated at 16 Hz while its chase controller advanced on the 128 Hz clock.
-Within one coarse tick the displayed follow distance cycled between roughly
-2 and 67 metres. This exceeds fixed-point rounding by several orders of
-magnitude. The original compatibility timer (0x42adf2, 0x416b9a–0x416c16) uses
-a coarse camera clock with the same capped, 20 ms render-time extrapolation
-for the camera and subject. That timing is now connected to legacy recordings.
-
-The original chase target (0x42d050) obtains a simulation pose through virtual
-slot +0x48: ordinary actors return +0x13 (0x4017e0), and the player returns
-+0x21c (0x4080a0). The C++ controller had used the extrapolated drawing pose
-at +0x31. Its final fractional-frame velocity also needs the aircraft getter
-(+0x9b), rather than every actor's base velocity (+0x95). Both are corrected.
-The earlier synthetic camera comparisons supplied identical simulated/drawing
-poses and a common velocity getter, leaving those distinctions untested.
-
-Twenty-four consecutive R-77 camera transitions captured from Sweep 2 now
-match the original x86 controller byte-for-byte, including nonzero
-extrapolation. All 16,000 retained camera/tower/clock comparisons still pass.
-The existing view-flow test adds 148 actual R-77 chase samples and requires an
-identical relative camera/subject position within each coarse tick.
-
-Escape during playback follows 0x43827e: the original asks “Do you want to take
-control?” (0x424380, text at 0x464170). Yes closes playback through 0x437de0;
-No resumes the demo. The portable frontend now presents that question instead
-of the ordinary interrupt dialog. Ctrl+Q retains the interrupt menu. Takeover
-keeps the world, clock, camera, controls, terrain and recorded physics version.
-Network recordings are excluded. A new FM15 input stream cannot describe the
-already-played legacy segment, so recording export is disabled after takeover;
-tactical situation saving remains available.
-
-Regression checks exercise the prompt request, declining/resuming, takeover
-continuity, preserved throttle/version, live steering and tactical saving.
-A private Xvfb application test presses Escape/No, then Escape/Yes, checks the
-recording/paused window-title transitions, and closes cleanly. All sixteen
-CTest checks pass. Captures, exact state dumps and diagnostic programs are local
-intermediates under `work/sweep-visuals/` in the analysis repository.
+All 12 CTest checks pass in the GCC build. The high-resolution rendering test
+also passes with AddressSanitizer and UndefinedBehaviourSanitizer. Isolated X11
+application checks resize the live window to 1379×811, switch cockpit/external
+views, open and dismiss the exit menu, and return to the mission editor. Captures
+confirm that automatic rendering follows the resized window while a fixed
+1920×1080 surface stays at that resolution. Separate captures cover 4K, portrait,
+wide fields of view and the Smooth renderer.

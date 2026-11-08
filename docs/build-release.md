@@ -55,8 +55,8 @@ cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_CXX_COMPILER=g++ -DFLANKER_STATIC_RUNTIME=ON \
   -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF
 cmake --build build-release --target flanker --parallel
-cmake --install build-release --prefix "$PWD/package/su-27-flanker-cpp" --component Runtime
-package/su-27-flanker-cpp/flanker --check-data
+cmake --install build-release --prefix "$PWD/package/su-27-flanker-redux" --component Runtime
+package/su-27-flanker-redux/flanker --check-data
 cmake -DPACKAGE_ROOT="$PWD/package" -DOUTPUT_DIR="$PWD/dist" \
   -DPLATFORM=linux-x86_64 -P cmake/package.cmake
 ```
