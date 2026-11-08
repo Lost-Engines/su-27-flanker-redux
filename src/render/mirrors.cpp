@@ -60,12 +60,13 @@ bool mirror_geometry::visible(framebuffer const &target, std::array<int, 2> cons
   return x < target.width && y < target.height && x + width > 0 && y + height > 0;
 }
 
-void mirror_geometry::blit(framebuffer &target, framebuffer const &source, std::array<int, 2> const origin, std::array<int, 4> const clip) const {
-  if(source.width < width || source.height < height) {
-    throw format_error{"mirror source is too small"};
-  }
-  int const x{position[0] + origin[0]};
-  int const y{position[1] + origin[1]};
+void mirror_geometry::blit(framebuffer &target,framebuffer const &source,std::array<int,2> const origin) const {
+  blit(target,source,origin,{0,0,target.width-1,target.height-1});
+}
+
+void mirror_geometry::blit(framebuffer &target,framebuffer const &source,std::array<int,2> const origin,std::array<int,4> const clip) const {
+  if(source.width < width || source.height < height) { throw format_error{"mirror source is too small"}; }
+  int const x{position[0] + origin[0]},y{position[1] + origin[1]};
   for(auto const &span : spans) {
     int const row{y + span[0]};
     if(row < std::max(0, clip[1]) || row > std::min(target.height - 1, clip[3])) {

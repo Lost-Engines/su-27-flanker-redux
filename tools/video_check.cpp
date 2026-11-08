@@ -38,6 +38,21 @@ int main(int argc,char **argv) {
   auto scenario{decode_mission(read_file(std::filesystem::path{argv[1]}/"mission/t_freef.mis"))};
   simulation::mission_runtime run{data,scenario};
   for(int i{0};i<8;++i) { run.step(); }
+  // Translating the original cockpit into a larger logical canvas must not
+  // change any of its pixels, including mirrors beyond the old 640x480 clip.
+  for(auto head : {point2s{0,0},point2s{-256,192},point2s{256,192},point2s{0,256}}) {
+    cockpit_renderer native{data},panoramic{data};
+    framebuffer reference{640,480},wide{1280,960}; reference.clear(42); wide.clear(42);
+    auto native_state{run.presentation_state()},wide_state{native_state};
+    native_state.put<uint8_t>(0x4645d0,3); wide_state.put<uint8_t>(0x4645d0,3);
+    auto const p{run.telemetry()};
+    native.draw(reference,p,0,head[0],head[1],&native_state);
+    panoramic.draw(wide,p,0,head[0],head[1],&wide_state);
+    for(int y{0}; y<480; ++y) { for(int x{0}; x<640; ++x) {
+      check(reference.pixels[static_cast<size_t>(y*640+x)]==wide.pixels[static_cast<size_t>((y+240)*1280+x+320)],"panoramic cockpit differs from the original after translation");
+    } }
+    if(argc==3) { std::filesystem::create_directories(argv[2]); wide.save_ppm(std::filesystem::path{argv[2]}/("mirrors-"+std::to_string(head[0])+"-"+std::to_string(head[1])+".ppm"),data.palette); }
+  }
   flight_view flight{data};
   for(auto const camera : {flight_camera::cockpit,flight_camera::outside}) {
     flight.select(camera);
