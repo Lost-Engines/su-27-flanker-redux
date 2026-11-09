@@ -110,6 +110,10 @@ void framebuffer::tint_colours(int32_t strength,std::array<int32_t,3> const &col
 }
 
 void framebuffer::fill(size_t at,size_t count,uint8_t colour) {
+  if(active_shadow == shadow_layer::shadow) { for(size_t i{at};i<at+count;++i) { write(i,colour); } return; }
+  if(!shadow_receivers.empty() && (active_shadow == shadow_layer::receiver || active_shadow == shadow_layer::occluder)) {
+    std::fill_n(shadow_receivers.begin()+static_cast<ptrdiff_t>(at),count,static_cast<uint8_t>(active_shadow == shadow_layer::receiver));
+  }
   std::fill_n(pixels.begin()+static_cast<ptrdiff_t>(at),count,colour);
   if(!coverage.empty()) { std::fill_n(coverage.begin()+static_cast<ptrdiff_t>(at),count,uint8_t{1}); }
   if(!colour_coverage.empty()) { std::fill_n(colour_coverage.begin()+static_cast<ptrdiff_t>(at),count,uint8_t{0}); }
@@ -370,7 +374,9 @@ uint8_t framebuffer::ground_detail_colour(point2s const position) const {
 }
 
 void framebuffer::draw(std::span<draw_command const> const commands) {
+  if(std::ranges::any_of(commands,[](auto const &c) { return c.shadow == shadow_layer::shadow; })) { shadow_receivers.assign(pixels.size(),1); }
   for(auto const &command : commands) {
+    active_shadow = shadow_receivers.empty() ? shadow_layer::none : command.shadow;
     switch(command.kind) {
     case drawing_kind::image:
       if(command.image) {
@@ -415,6 +421,7 @@ void framebuffer::draw(std::span<draw_command const> const commands) {
       break;
     }
   }
+  active_shadow = shadow_layer::none; shadow_receivers.clear();
 }
 
 void framebuffer::save_ppm(std::filesystem::path const &path, std::array<rgb, 256> const &palette) const {

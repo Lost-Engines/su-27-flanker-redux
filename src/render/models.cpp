@@ -263,6 +263,7 @@ void model_renderer::shadow(std::string const &name, model_transform const &tran
       auto xy{coordinates(surface, projected, false, view.centre)};
       if(!xy.empty()) {
         command(drawing_kind::fill, std::move(xy), colours.base, view.smooth ? 6 : 2, 0x465ee8);
+        commands.back().shadow = shadow_layer::shadow;
       }
     } else if(surface.kind >= 16 && surface.kind <= 18) {
       flags |= 2;
@@ -325,6 +326,18 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
     throw format_error{"LOD count exceeds model tables"};
   }
   auto const projected{project_vertices(prepared, std::span{node.vertices}.first(vertex_count))};
+  std::vector<bool> ground(vertex_count,false);
+  if(view.shadows) {
+    double height{view.ground_plane[3]}; std::array<double,3> slope{};
+    for(size_t j{0};j<3;++j) {
+      height += view.ground_plane[j]*transform.position[j];
+      for(size_t k{0};k<3;++k) { slope[k] += view.ground_plane[j]*transform.basis[k][j]/16384; }
+    }
+    for(size_t i{0};i<vertex_count;++i) {
+      double h{height}; for(size_t j{0};j<3;++j) { h += slope[j]*node.vertices[i][j]*double(uint32_t{1} << (node.coordinate_shift&31)); }
+      ground[i] = std::abs(h) <= 8; // A quarter metre allows authored decals and transform rounding.
+    }
+  }
   std::vector<uint16_t> sequential(surface_count);
   std::iota(sequential.begin(), sequential.end(), uint16_t{0});
   std::span<uint16_t const> order{sequential};
@@ -358,6 +371,7 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
       child(name, transform, parameters, node, surface, depth);
       continue;
     }
+    auto const first_command{commands.size()};
     if(surface.kind == 0 || surface.kind == 1) {
       if(!(detail_flags & 2)) {
         continue;
@@ -461,6 +475,12 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
         uint32_t const address{distance_key > (light_distance >> 1) ? 0x465828U : distance_key > (light_distance >> 2) ? 0x465848U : 0x465868U};
         command(drawing_kind::sprite, std::move(xy), colour, 0, address);
       }
+    }
+    if(view.shadows) {
+      auto indices{std::span{surface.indices}};
+      if(view.smooth && surface.vertex_normals && !indices.empty()) { indices = indices.first(indices.size()-1); }
+      bool const receiver{!indices.empty() && std::ranges::all_of(indices,[&](auto i) { return i<ground.size() && ground[i]; })};
+      for(size_t i{first_command};i<commands.size();++i) { commands[i].shadow = receiver ? shadow_layer::receiver : shadow_layer::occluder; }
     }
   }
   flags = saved;

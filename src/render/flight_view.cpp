@@ -11,19 +11,8 @@
 
 namespace flanker {
 
-flight_view::flight_view(game_data const &data)
-  : data{data},
-    world{data},
-    map{data},
-    clock{data},
-    animation{data},
-    cameras{data},
-    catalogue{data.editor_image},
-    status_font{data.cockpit_resources.at("font8x16.fnt")},
-    cockpit{data},
-    time_of_day{data},
-    colours{data.palette} {
-  world.sun_enabled = true;
+flight_view::flight_view(game_data const &data) : data{data}, world{data}, map{data}, clock{data}, animation{data}, cameras{data}, catalogue{data.editor_image}, status_font{data.cockpit_resources.at("font8x16.fnt")}, cockpit{data}, time_of_day{data}, colours{data.palette} {
+  world.sun_enabled = true; cameras.inspect_crash = true;
   auto &c{cameras};
   c.blocks.emplace(0x462000, data.image.read(0x462000, 0x4000));
   for(auto const &[address, size] : std::array<std::pair<uint32_t, size_t>, 8>{{
@@ -447,14 +436,16 @@ void flight_view::status_strip(framebuffer &target, int32_t const tick) const {
     altitude = c.get(subject + 0x29) / 320 * 10;
     climb = c.get<int16_t>(subject + 0x97) >> 1;
   }
-  int const seconds{(tick >> 4) % 60};
-  int const minutes{(tick >> 4) / 60 % 60};
-  int const hours{(tick >> 4) / 3600 % 24};
-  auto const text{std::format("{:<8.8} {:<10.10} {:<6.6}  Spd: {:<5} Hdg: {:<4} Alt: {:<5} Clm: {:<4} {:02}:{:02}:{:02}", label, name, side, speed, heading, altitude, climb, hours, minutes, seconds)};
-  int const y{target.height - 17};
-  target.fill(static_cast<size_t>(y * target.width), static_cast<size_t>(target.width), 0);
-  target.fill(static_cast<size_t>((y + 1) * target.width), static_cast<size_t>(16 * target.width), 7);
-  status_font.draw(target, 10, y + 1, text, 0);
+  int const seconds{(tick >> 4)%60},minutes{(tick >> 4)/60%60},hours{(tick >> 4)/3600%24};
+  auto const text{std::format("{:<8.8} {:<10.10} {:<6.6}  Spd: {:<5} Hdg: {:<4} Alt: {:<5} Clm: {:<4} {:02}:{:02}:{:02}",label,name,side,speed,heading,altitude,climb,hours,minutes,seconds)};
+  framebuffer strip{640,17}; strip.clear(7); strip.fill(0,640,0); status_font.draw(strip,10,1,text,0);
+  double const scale{std::min(target.width/640.,target.height/480.)};
+  int const height{std::max(1,static_cast<int>(std::round(17*scale)))},width{std::min(target.width,static_cast<int>(std::round(640*scale)))};
+  int const left{(target.width-width)/2},top{target.height-height};
+  target.fill(static_cast<size_t>(top*target.width),static_cast<size_t>(height*target.width),7);
+  for(int y{0};y<height;++y) { for(int x{0};x<width;++x) {
+    target.write(static_cast<size_t>((top+y)*target.width+left+x),strip.pixels[static_cast<size_t>(std::min(16,y*17/height)*640+std::min(639,x*640/width))]);
+  } }
 }
 
 void flight_view::draw_scene(framebuffer &target, flight::player_telemetry const &p, int32_t const tick, unsigned const sub_tick, simulation::mission_runtime *mission) {

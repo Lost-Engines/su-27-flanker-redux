@@ -11,6 +11,7 @@ The game resources and missions are included. No separate installation is needed
 - Render the world at your window's resolution, including 4K and widescreen.
 - Resize the window while playing, or choose a fixed rendering resolution.
 - Set the field of view to suit your display.
+- Inspect a crash site with camera rotation and zoom; press Escape to return to the mission editor.
 - See aircraft and scenery farther away, with detailed models retained at six times the original distances.
 
 ## Getting started

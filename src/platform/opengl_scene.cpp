@@ -6,16 +6,11 @@
 
 namespace flanker {
 namespace {
-GLenum constexpr framebuffer_target{0x8d40}, colour_attachment{0x8ce0}, framebuffer_binding{0x8ca6}, framebuffer_complete{0x8cd5};
-template<typename T> T load(char const *name, char const *extension) {
-  auto fn{glfwGetProcAddress(name)};
-  if(!fn) {
-    fn = glfwGetProcAddress(extension);
-  }
-  if(!fn) {
-    throw format_error{"OpenGL framebuffer objects are unavailable"};
-  }
-  return reinterpret_cast<T>(fn);
+constexpr GLenum renderbuffer_target{0x8d41},stencil_attachment{0x8d20},depth_attachment{0x8d00},depth_stencil{0x88f0},renderbuffer_binding{0x8ca7};
+constexpr GLenum framebuffer_target{0x8d40},colour_attachment{0x8ce0},framebuffer_binding{0x8ca6},framebuffer_complete{0x8cd5};
+template<typename T> T load(char const *name,char const *extension) {
+  auto fn{glfwGetProcAddress(name)}; if(!fn) { fn = glfwGetProcAddress(extension); }
+  if(!fn) { throw format_error{"OpenGL framebuffer objects are unavailable"}; } return reinterpret_cast<T>(fn);
 }
 void colour(std::array<rgb, 256> const &palette, uint8_t index, uint8_t alpha = 255) {
   auto const &c{palette[index]};
@@ -44,23 +39,21 @@ struct opengl_scene::implementation {
   using bind = void (APIENTRY *)(GLenum, GLuint);
   using attach = void (APIENTRY *)(GLenum, GLenum, GLenum, GLuint, GLint);
   using status = GLenum (APIENTRY *)(GLenum);
-  generate gen{load<generate>("glGenFramebuffers", "glGenFramebuffersEXT")};
-  remove del{load<remove>("glDeleteFramebuffers", "glDeleteFramebuffersEXT")};
-  bind use{load<bind>("glBindFramebuffer", "glBindFramebufferEXT")};
-  attach texture{load<attach>("glFramebufferTexture2D", "glFramebufferTexture2DEXT")};
-  status check{load<status>("glCheckFramebufferStatus", "glCheckFramebufferStatusEXT")};
-  GLuint buffer{0};
-  GLuint image{0};
-  int width{0};
-  int height{0};
-  implementation() {
-    gen(1, &buffer);
-    glGenTextures(1, &image);
-  }
-  ~implementation() {
-    del(1, &buffer);
-    glDeleteTextures(1, &image);
-  }
+  using storage = void (APIENTRY *)(GLenum,GLenum,GLsizei,GLsizei);
+  using attach_buffer = void (APIENTRY *)(GLenum,GLenum,GLenum,GLuint);
+  generate gen{load<generate>("glGenFramebuffers","glGenFramebuffersEXT")};
+  remove del{load<remove>("glDeleteFramebuffers","glDeleteFramebuffersEXT")};
+  bind use{load<bind>("glBindFramebuffer","glBindFramebufferEXT")};
+  attach texture{load<attach>("glFramebufferTexture2D","glFramebufferTexture2DEXT")};
+  status check{load<status>("glCheckFramebufferStatus","glCheckFramebufferStatusEXT")};
+  generate gen_mask{load<generate>("glGenRenderbuffers","glGenRenderbuffersEXT")};
+  remove del_mask{load<remove>("glDeleteRenderbuffers","glDeleteRenderbuffersEXT")};
+  bind use_mask{load<bind>("glBindRenderbuffer","glBindRenderbufferEXT")};
+  storage mask_storage{load<storage>("glRenderbufferStorage","glRenderbufferStorageEXT")};
+  attach_buffer attach_mask{load<attach_buffer>("glFramebufferRenderbuffer","glFramebufferRenderbufferEXT")};
+  GLuint buffer{0},image{0},mask{0}; int width{0},height{0};
+  implementation() { gen(1,&buffer); glGenTextures(1,&image); gen_mask(1,&mask); }
+  ~implementation() { del(1,&buffer); glDeleteTextures(1,&image); del_mask(1,&mask); }
   struct restore {
     implementation &self;
     GLint previous{0};
@@ -87,15 +80,17 @@ struct opengl_scene::implementation {
     }
   };
   void begin(framebuffer const &target) {
-    use(framebuffer_target, buffer);
-    glBindTexture(GL_TEXTURE_2D, image);
-    if(width != target.width || height != target.height) {
-      width = target.width;
-      height = target.height;
-      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-      texture(framebuffer_target, colour_attachment, GL_TEXTURE_2D, image, 0);
+    use(framebuffer_target,buffer); glBindTexture(GL_TEXTURE_2D,image);
+    if(width!=target.width || height!=target.height) {
+      width = target.width; height = target.height;
+      glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST); glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+      glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);
+      texture(framebuffer_target,colour_attachment,GL_TEXTURE_2D,image,0);
+      GLint previous_mask{}; glGetIntegerv(renderbuffer_binding,&previous_mask);
+      use_mask(renderbuffer_target,mask); mask_storage(renderbuffer_target,depth_stencil,width,height);
+      attach_mask(framebuffer_target,stencil_attachment,renderbuffer_target,mask);
+      attach_mask(framebuffer_target,depth_attachment,renderbuffer_target,mask);
+      use_mask(renderbuffer_target,static_cast<GLuint>(previous_mask));
     }
     if(check(framebuffer_target) != framebuffer_complete) {
       throw format_error{"OpenGL scene target is incomplete"};
@@ -130,19 +125,13 @@ void opengl_scene::draw(framebuffer &target, std::span<draw_command const> comma
   implementation::restore restore{s};
   s.begin(target);
   auto const &palette{target.scene_palette};
-  auto const pixel{[&](int x, int y, uint8_t index){
-    colour(palette, index);
-    glVertex2f(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f);
-  }};
-  auto const bitmap{[&](std::span<uint8_t const> raw, point2s point, uint8_t index){
-    binary_view const bits{raw};
-    auto const w{bits.read<uint16_t>(0)};
-    auto const hf{bits.read<uint16_t>(2)};
-    auto const stride{bits.read<uint16_t>(8)};
-    int const h{hf & 32767};
-    int const x0{point[0] + target.origin[0] - bits.read<int16_t>(4)};
-    int const y0{point[1] + target.origin[1] - bits.read<int16_t>(6)};
-    bits.range(10, static_cast<size_t>(h) * stride);
+  bool const shadows{std::ranges::any_of(commands,[](auto const &c) { return c.shadow == shadow_layer::shadow; })};
+  if(shadows) { glStencilMask(255); glClearStencil(1); glClear(GL_STENCIL_BUFFER_BIT); }
+  auto const pixel{[&](int x,int y,uint8_t index) { colour(palette,index); glVertex2f(static_cast<float>(x)+.5F,static_cast<float>(y)+.5F); }};
+  auto const bitmap{[&](std::span<uint8_t const> raw,point2s point,uint8_t index) {
+    binary_view const bits{raw}; auto const w{bits.read<uint16_t>(0)},hf{bits.read<uint16_t>(2)},stride{bits.read<uint16_t>(8)};
+    int const h{hf&32767},x0{point[0]+target.origin[0]-bits.read<int16_t>(4)},y0{point[1]+target.origin[1]-bits.read<int16_t>(6)};
+    bits.range(10,static_cast<size_t>(h)*stride);
     glBegin(GL_POINTS);
     for(int y{0}; y < h; ++y) {
       for(int x{0}; x < w; ++x) {
@@ -155,20 +144,17 @@ void opengl_scene::draw(framebuffer &target, std::span<draw_command const> comma
     glEnd();
   }};
   for(auto const &c : commands) {
-    if(c.kind == drawing_kind::fill) {
-      if(auto p=prepare_opengl_polygon(c, target.width, target.height, target.origin)) {
-        projection(target.width, target.height, true);
-        opaque();
-        if(p->blend) {
-          glEnable(GL_BLEND);
-        }
-        if(p->stipple) {
-          glEnable(GL_POLYGON_STIPPLE);
-          glPolygonStipple(p->mask.data());
-        }
-        if(p->smooth) {
-          glShadeModel(GL_SMOOTH);
-        }
+    if(shadows && c.shadow != shadow_layer::none) {
+      glEnable(GL_STENCIL_TEST);
+      if(c.shadow == shadow_layer::shadow) { glStencilMask(0); glStencilFunc(GL_EQUAL,1,255); glStencilOp(GL_KEEP,GL_KEEP,GL_KEEP); }
+      else { glStencilMask(255); glStencilFunc(GL_ALWAYS,c.shadow == shadow_layer::receiver ? 1 : 0,255); glStencilOp(GL_KEEP,GL_KEEP,GL_REPLACE); }
+    } else { glDisable(GL_STENCIL_TEST); }
+    if(c.kind==drawing_kind::fill) {
+      if(auto p=prepare_opengl_polygon(c,target.width,target.height,target.origin)) {
+        projection(target.width,target.height,true); opaque();
+        if(p->blend) { glEnable(GL_BLEND); }
+        if(p->stipple) { glEnable(GL_POLYGON_STIPPLE); glPolygonStipple(p->mask.data()); }
+        if(p->smooth) { glShadeModel(GL_SMOOTH); }
         glBegin(p->radial ? GL_TRIANGLE_FAN : GL_POLYGON);
         for(size_t i{0}; i < p->points.size(); ++i) {
           colour(palette, p->colours[i], p->alphas.empty() ? p->alpha : p->alphas[i]);

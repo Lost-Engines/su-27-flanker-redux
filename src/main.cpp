@@ -270,6 +270,20 @@ int main(int const argc, char const *const *const argv) try {
   }};
   auto const launch_network{[&](flanker::peer_options const &o){
     auto connection{std::make_unique<flanker::network_peer>(o)};
+    disconnect(); audio.reset(); configure_rendering(false); peer = std::move(connection); network_ended = false; browsing = false; join_request_time = -10; flight_notice.clear();
+  }};
+  std::optional<double> crash_at;
+  bool crash_prompt{false},crash_offered{false};
+  flanker::gui::dialog_definition crash_definition;
+  crash_definition.title = "Flanker"; crash_definition.bounds = {0,0,210,70};
+  crash_definition.controls = {{0x50000000,{12,12,186,20},65535,"#130","Return to Mission Editor?"},
+    {0x50010001,{42,43,50,14},1,"#128","Yes"},{0x50010000,{118,43,50,14},2,"#128","No"}};
+  flanker::gui::dialog crash_dialog{std::move(crash_definition)};
+  auto const launch{[&](bool replaying) {
+    crash_at.reset(); crash_prompt = crash_offered = false;
+    auto const loading{flanker::decode_image(data.cockpit_resources.at("loading.img"))};
+    flanker::framebuffer splash; splash.pixels = loading.pixels;
+    display.present(splash.rgba(loading.palette));
     disconnect();
     audio.reset(); flight.reset(); runtime.reset(); network_ended = false; browsing = false;
     configure_rendering(replaying && mission.format == "FM10");
@@ -450,7 +464,22 @@ int main(int const argc, char const *const *const argv) try {
       editor->draw(frame); debrief->draw(frame); display.title("Su-27 Flanker Redux — Mission debrief");
     } else if(flight_mode) {
       auto &frame{scene_frame}; high_resolution = true;
-      if(exit_menu) {
+      if(runtime->player_crashed() && display.pressed(GLFW_KEY_ESCAPE)) {
+        disconnect(); browsing = true; exit_menu = false; audio.reset(); display.capture(false); continue;
+      }
+      if(!runtime->player_crashed()) { crash_at.reset(); crash_prompt = crash_offered = false; }
+      else {
+        if(!crash_at) { crash_at = glfwGetTime(); }
+        if(!crash_offered && !exit_menu && !peer && glfwGetTime()-*crash_at >= 6) {
+          crash_prompt = crash_offered = true; runtime->release_keys(); crash_dialog.set_focus(1);
+        }
+      }
+      if(crash_prompt) {
+        auto const control{crash_dialog.update(flanker::gui::input::read(display))};
+        if(control.activated == 1) { disconnect(); browsing = true; crash_prompt = false; audio.reset(); display.capture(false); continue; }
+        if(control.activated == 2) { crash_prompt = false; accumulated = 0; previous = glfwGetTime(); continue; }
+        accumulated = 0;
+      } else if(exit_menu) {
         interrupt_dialog.get(1026).enabled = !runtime->replaying() && !peer && !network_ended;
         interrupt_dialog.get(1015).enabled = runtime->can_recover() && !peer;
         interrupt_dialog.get(2).enabled = !network_ended && !runtime->replay_finished();
@@ -567,13 +596,8 @@ int main(int const argc, char const *const *const argv) try {
         }
       }
       if(audio) {
-        try {
-          audio->update(*runtime, events, exit_menu);
-        }
-        catch(std::exception const &error) {
-          std::cerr << "Sound stopped: " << error.what() << '\n';
-          audio.reset();
-        }
+        try { audio->update(*runtime,events,exit_menu || crash_prompt); }
+        catch(std::exception const &error) { std::cerr << "Sound stopped: " << error.what() << '\n'; audio.reset(); }
       }
       if(settings_changed) {
         if(audio) {
@@ -585,22 +609,20 @@ int main(int const argc, char const *const *const argv) try {
           std::cerr << "Options not saved: " << error.what() << '\n';
         }
       }
-      if(display.clicked && !exit_menu) {
-        if(auto const point = display.pointer()) {
-          flight->click(*runtime, (*point)[0], (*point)[1]);
-        }
+      if(display.clicked && !exit_menu && !crash_prompt) {
+        if(auto const point = display.pointer()) { flight->click(*runtime,(*point)[0],(*point)[1]); }
       }
       flight->detail_distance = settings.detail_distance;
       flight->draw(frame,*runtime);
-      if(exit_menu) {
+      if(exit_menu || crash_prompt) {
         // Keep the flight palette intact; only the dialog rectangle uses UI colours.
         flanker::framebuffer overlay; overlay.coverage.resize(overlay.pixels.size());
-        flanker::gui::painter paint{overlay}; interrupt_dialog.draw(paint);
+        flanker::gui::painter paint{overlay}; (crash_prompt ? crash_dialog : interrupt_dialog).draw(paint);
         if(!flight_notice.empty()) { font.draw(overlay,8,464,flight_notice,15); }
         overlay.colour_pixels = overlay.rgba(flanker::gui::palette(data.palette)); overlay.colour_coverage = overlay.coverage;
         frame.fit(overlay);
       }
-      display.title(std::string{"Su-27 Flanker Redux — "} + (runtime->replaying() ? "Recording: " : "") + mission.title + (!peer && (exit_menu || !runtime->speed()) ? " [paused]" : peer ? " [multiplayer]" : ""));
+      display.title(std::string{"Su-27 Flanker Redux — "} + (runtime->replaying() ? "Recording: " : "") + mission.title + (!peer && (exit_menu || crash_prompt || !runtime->speed()) ? " [paused]" : peer ? " [multiplayer]" : ""));
     } else {
       auto &frame{scene_frame}; high_resolution = true;
       if(display.pressed(GLFW_KEY_PAGE_DOWN)) {

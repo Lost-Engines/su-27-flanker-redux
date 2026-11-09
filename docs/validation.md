@@ -2044,3 +2044,50 @@ including cutoffs beyond 32 km, fractional values and rejection of malformed
 options. It also draws the same flight state at 1× and 6×. `editor_workflow`
 checks the default, selection, Cancel, saving and arbitrary command-line values
 in the graphics selector. These are behavior checks, not DOS screenshot parity.
+### Preview, external instruments and crash inspection
+
+The Preview dialog now follows the original SU27.EXE preview orbit and palette,
+starts stopped, and sorts the catalogue as the native list box does. DOSBox
+captures confirmed the initial A-50 view and the original SU27.PCX loading screen.
+The loading image is converted to indexed IMG when building the asset bundle.
+
+External views now draw the FSIM 0x44b744 information strip, including the camera
+subject's speed, heading, altitude, climb and affiliation. Crash feedback also
+switches the keyboard controller, as 0x44be17 does, before retiring the player.
+F1 subsequently selects Outside. Escape returns to the editor after a crash.
+The Windows edition's absence of an automatic DOS return prompt is retained.
+
+`flight_view_flow` now drives an actual ground collision, checks the initial
+crash subject, then exercises numpad orbit through and beyond the native camera
+hold period. This exposed a missing startup call to 0x41c8c0: every airport's
+approach record must be initialized before runway explosion damage can use it.
+All six records are now prepared during runtime initialization.
+
+Validation: all twelve CTest checks pass under GCC, including the new crash
+sequence. The curated bundle reproduces all 1,994 files from SCE 1.5. A private
+Xvfb game run also checks external flight, a ground impact, orbit and Escape.
+
+
+### Redux crash inspection and ground shadows
+
+Redux holds the initial crash framing for three seconds and pulls back over the
+next three. It keeps the wreck as the camera subject rather than automatically
+cycling away. Numpad rotation remains available, and manual zoom takes precedence
+over the pullback. After six seconds a single return-to-editor prompt appears;
+No resumes inspection without a later automatic return. Escape returns directly.
+The external information strip scales to remain readable at larger resolutions.
+
+Ground shadows now respect visible solid surfaces in both Flat and Smooth.
+Terrain, the horizon's ground bands and model surfaces on the ground plane accept
+shadows; visible buildings, aircraft and vehicles mask them. A per-draw receiver
+mask in software and a stencil attachment in OpenGL preserve the existing painter
+order and leave ordinary shadows visible on runways and surrounding ground.
+
+The regression includes synthetic overlapping ground/solid/shadow primitives in
+both backends and an actual airfield capture (airport 0x463488, orbit yaw 2048,
+pitch 1000, distance factor 512). Before/after inspection confirms that the fuel
+tanks remain visible where the ground shadow formerly covered them. Captures are
+local work products in the analysis repository's `work/flight-ui/`, not bundled.
+The live Xvfb check also declines the crash prompt, continues orbiting and returns
+with Escape. `flight_view_flow` checks inspection beyond the original death timer
+and persistence of manual zoom.

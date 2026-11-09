@@ -30,6 +30,13 @@ model_transform camera_transform(view_context &view, vector3i const position, ba
     result.position[i] = narrow32(-translation);
     view.light[i] = narrow16(narrow32(illumination) >> 14);
   }
+  // Recover world height from camera coordinates without assuming the rounded
+  // fixed-point camera basis is perfectly orthonormal.
+  auto const &x{result.basis[0]}, &y{result.basis[1]}, &z{result.basis[2]};
+  std::array<double,3> normal{double(z[1])*x[2]-double(z[2])*x[1],double(z[2])*x[0]-double(z[0])*x[2],double(z[0])*x[1]-double(z[1])*x[0]};
+  double const divisor{(normal[0]*y[0]+normal[1]*y[1]+normal[2]*y[2])/16384};
+  view.ground_plane[3] = 0;
+  for(size_t j{0};j<3;++j) { view.ground_plane[j] = normal[j]/divisor; view.ground_plane[3] -= view.ground_plane[j]*result.position[j]; }
   view.shadows = (view.flags & 1) != 0;
   if(view.shadows) {
     basis3s const flatten{{{16384, 0, 0}, {narrow16(-divide(int32_t{light[0]} * 16384, std::max(int{light[1]}, 9502))), 0, narrow16(-divide(int32_t{light[2]} * 16384, std::max(int{light[1]}, 9502)))}, {0, 0, 16384}}};
@@ -382,10 +389,8 @@ void world_renderer::polygon(std::vector<point2s> points, int16_t const depth, u
   item.depth = depth;
   if(colour != 255) {
     draw_command fill;
-    fill.points = points;
-    fill.colour = colour;
-    fill.background = background;
-    fill.mode = mode;
+    fill.shadow = shadow_layer::occluder;
+    fill.points = points; fill.colour = colour; fill.background = background; fill.mode = mode;
     auto const bytes{data.image.read(0x465ea8 + uint32_t{pattern} * 8, 8)};
     std::copy(bytes.begin(), bytes.end(), fill.pattern.begin());
     item.commands.push_back(std::move(fill));
@@ -615,6 +620,7 @@ void world_renderer::scenery(terrain_node const &node, prepared_model const &con
 }
 
 void world_renderer::node(terrain_node const &item, prepared_model const &context, model_renderer &renderer) {
+  auto const first{queue.size()};
   switch(item.kind) {
   case 0x2003:
     for(auto const &child : item.children) {
@@ -640,6 +646,9 @@ void world_renderer::node(terrain_node const &item, prepared_model const &contex
     break;
   default:
     break;
+  }
+  if(item.kind == 0x2005 || item.kind == 0x2006) {
+    for(size_t i{first};i<queue.size();++i) { for(auto &c : queue[i].commands) { c.shadow = shadow_layer::receiver; } }
   }
 }
 
@@ -719,11 +728,11 @@ void world_renderer::sky(view_context const &view) {
   auto const emit{[&](std::vector<point2s> xy, int16_t const depth, bool const flat = false) {
     auto const &row{rows.at(index)};
     polygon(std::move(xy), depth, view.smooth ? 0 : 1, row.colour, row.background, 255, row.pattern);
-    if(view.smooth && !flat && (row.level >= 0 || (index + 1 < rows.size() && rows[index + 1].colour))) {
-      auto &command{queue.back().commands.front()};
-      command.mode = 6;
-      command.shades.assign(command.points.size(), row.colour);
-      command.shades.front() = command.shades.back() = rows.at(index + 1).colour;
+    queue.back().commands.front().shadow = index >= static_cast<size_t>(upper) ? shadow_layer::receiver : shadow_layer::occluder;
+    if(view.smooth && !flat && (row.level >= 0 || (index+1 < rows.size() && rows[index+1].colour))) {
+      auto &command{queue.back().commands.front()}; command.mode = 6;
+      command.shades.assign(command.points.size(),row.colour);
+      command.shades.front() = command.shades.back() = rows.at(index+1).colour;
     }
   }};
   if(high == low) {
