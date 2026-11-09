@@ -713,7 +713,10 @@ void world_renderer::sky(view_context const &view) {
     level -= level >> 2;
   }
   auto const &basis{view.camera_basis};
-  int32_t const base{divide(narrow16(integer_sqrt(static_cast<uint32_t>(height >> 5))) * 16384, 1500) + basis[2][1]};
+  // The original lowers the background horizon with sqrt(altitude), but its
+  // terrain remains flat. Extended visibility exposes sky beneath distant land.
+  // Keep the sea's boundary on the same geometric horizon as that terrain.
+  int32_t const base{basis[2][1]};
   int32_t const vertical{divide(int32_t{view.frustum[1]} * basis[1][1], view.frustum[2])};
   int32_t const horizontal{divide(int32_t{view.frustum[0]} * basis[0][1], view.frustum[2])};
   std::array<int32_t, 4> const levels{base - vertical - horizontal, base - vertical + horizontal, base + vertical + horizontal, base + vertical - horizontal};

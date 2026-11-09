@@ -6,6 +6,16 @@
 #include "render/geometry.h"
 #include "render/video.h"
 
+namespace flanker {
+struct world_renderer_probe {
+  static std::vector<draw_command> sky(world_renderer &world,view_context const &view) {
+    world.queue.clear(); world.sky(view); std::vector<draw_command> commands;
+    for(auto const &item : world.queue) { commands.insert(commands.end(),item.commands.begin(),item.commands.end()); }
+    return commands;
+  }
+};
+}
+
 namespace {
 void check(bool v,char const *message) { if(!v) { throw std::runtime_error{message}; } }
 template<class F> void rejects(F f) { try { f(); } catch(std::invalid_argument const &) { return; } throw std::runtime_error{"invalid video option accepted"}; }
@@ -67,6 +77,44 @@ int main(int argc,char **argv) {
   auto scenario{decode_mission(read_file(std::filesystem::path{argv[1]}/"mission/t_freef.mis"))};
   simulation::mission_runtime run{data,scenario};
   for(int i{0};i<8;++i) { run.step(); }
+  // Keep visual fixtures for the two reported situations: tower-height coastal
+  // scenery and a banked aircraft high above it, at Redux's longer draw range.
+  if(argc == 3) {
+    std::filesystem::create_directories(argv[2]);
+    simulation::mission_runtime takeoff{data,decode_mission(read_file(std::filesystem::path{argv[1]}/"mission/t_ftoff.mis"))};
+    flight_view tower{data}; tower.select(flight_camera::tower); tower.detail_distance = 6;
+    framebuffer capture{1280,720}; tower.draw(capture,takeoff);
+    capture.save_ppm(std::filesystem::path{argv[2]}/"horizon-tower.ppm",tower.palette());
+    auto airborne{takeoff.telemetry()}; airborne.position[1] = 2500*32;
+    rotate(airborne.basis,0,600,data.trigonometry);
+    flight_view chase{data}; chase.select(flight_camera::chase); chase.detail_distance = 6;
+    chase.draw(capture,airborne,0);
+    capture.save_ppm(std::filesystem::path{argv[2]}/"horizon-airborne.ppm",chase.palette());
+  }
+  // A ray just below the geometric horizon intersects the flat sea plane,
+  // regardless of altitude, bank, FOV or the terrain visibility multiplier.
+  // Its background must therefore be water, not a sky band.
+  world_renderer sea{data}; size_t horizon_samples{};
+  for(auto const size : {point2s{640,480},point2s{1598,1196},point2s{1920,1080}}) {
+    for(int metres : {20,2500}) { for(int bank : {-600,0,600}) { for(double fov : {60.,100.}) {
+      view_context horizon; perspective(horizon,size,fov);
+      basis3s basis{{{0,0,16384},{0,-16384,0},{16384,0,0}}};
+      rotate(basis,2,bank,data.trigonometry);
+      camera_transform(horizon,{0,metres*32,0},basis,{0,16384,0});
+      framebuffer ocean{size[0],size[1]}; ocean.clear(0); ocean.draw(world_renderer_probe::sky(sea,horizon));
+      for(int y{4};y<size[1]-4;y+=7) { for(int x{4};x<size[0]-4;x+=13) {
+        double const rx{double(x-ocean.origin[0])*horizon.frustum[0]/(double(size[0])/2*horizon.frustum[2])};
+        double const ry{double(y-ocean.origin[1])*horizon.frustum[1]/(double(size[1])/2*horizon.frustum[2])};
+        double const world_y{rx*basis[0][1]+ry*basis[1][1]+basis[2][1]};
+        if(std::abs(world_y)<128) { continue; } // Leave several raster pixels at the shared edge.
+        auto const colour{ocean.pixels[static_cast<size_t>(y*size[0]+x)]};
+        check(colour>=160 && colour<=185,"sky background contains an uncovered pixel");
+        check((colour>=173) == (world_y<0),"sky/sea boundary does not meet the flat terrain horizon");
+        ++horizon_samples;
+      } }
+    } } }
+  }
+  std::cout << horizon_samples << " independent sky/sea ray samples passed\n";
   // Translating the original cockpit into a larger logical canvas must not
   // change any of its pixels, including mirrors beyond the old 640x480 clip.
   for(auto head : {point2s{0,0},point2s{-256,192},point2s{256,192},point2s{0,256}}) {

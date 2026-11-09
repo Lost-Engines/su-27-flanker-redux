@@ -2091,3 +2091,23 @@ local work products in the analysis repository's `work/flight-ui/`, not bundled.
 The live Xvfb check also declines the crash prompt, continues orbiting and returns
 with Escape. `flight_view_flow` checks inspection beyond the original death timer
 and persistence of manual zoom.
+
+
+### Extended-distance sea horizon
+
+The original sky routine (FSIM 0x42d9a0) lowers its background horizon by
+`sqrt(camera altitude in metres) / 1500`, while terrain geometry remains on a
+flat plane. Redux's extended terrain visibility exposes distant coastline above
+that lowered boundary, leaving a strip of sky underneath hills. It also becomes
+visible at tower height; crashing merely changes the camera angle that exposes it.
+
+Redux now places the sky/sea boundary at the geometric horizon shared by the
+terrain. The original altitude-dependent sea colour bands remain. The faithful
+C++ version retains the original background calculation.
+
+`redux_video` checks independent camera rays at 20 m and 2,500 m, with level and
+banked cameras, two fields of view and three framebuffer sizes. The check fails
+with the former background calculation. `opengl_scene` also checks smooth
+rendering at tower and flight heights, including banked 4K views. Local tower and
+chase comparison captures are kept in the analysis work directory under
+`work/horizon-gap/`.

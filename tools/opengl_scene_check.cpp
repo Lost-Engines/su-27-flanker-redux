@@ -8,7 +8,16 @@
 #include "render/flight_view.h"
 #include "flight/airports.h"
 
-namespace flanker { struct flight_view_probe { static auto &state(flight_view &view) { return view.cameras; } }; }
+namespace flanker {
+struct flight_view_probe { static auto &state(flight_view &view) { return view.cameras; } };
+struct world_renderer_probe {
+  static std::vector<draw_command> sky(world_renderer &world,view_context const &view) {
+    world.queue.clear(); world.sky(view); std::vector<draw_command> commands;
+    for(auto const &item : world.queue) { commands.insert(commands.end(),item.commands.begin(),item.commands.end()); }
+    return commands;
+  }
+};
+}
 
 namespace {
 void check(bool pass, char const *message) {
@@ -138,6 +147,28 @@ int main(int argc, char const *const *argv) {
       std::filesystem::path missions;
       for(auto const &entry : std::filesystem::directory_iterator{directory}) { if(entry.is_directory() && lower_ascii(entry.path().filename().string())=="mission") { missions = entry.path(); break; } }
       if(missions.empty()) { throw format_error{"missing mission directory"}; }
+      // Use contrasting palettes to check the smooth sky/sea boundary against
+      // independent camera rays, including tower height and a banked 4K view.
+      world_renderer horizon_world{data}; size_t sea_samples{};
+      for(auto const size : {point2s{640,480},point2s{3840,2160}}) {
+        for(int metres : {20,2500}) { for(int bank : {-600,600}) {
+          view_context horizon; perspective(horizon,size,90.); horizon.smooth = true;
+          basis3s basis{{{0,0,16384},{0,-16384,0},{16384,0,0}}}; rotate(basis,2,bank,data.trigonometry);
+          camera_transform(horizon,{0,metres*32,0},basis,{0,16384,0});
+          framebuffer ocean{size[0],size[1]}; ocean.clear(0);
+          for(size_t j{0};j<256;++j) { ocean.scene_palette[j] = j>=173 ? rgb{0,0,255} : rgb{255,0,0}; }
+          renderer.draw(ocean,world_renderer_probe::sky(horizon_world,horizon)); auto const pixels{ocean.rgba(ocean.scene_palette)};
+          for(int y{4};y<size[1]-4;y+=11) { for(int x{4};x<size[0]-4;x+=19) {
+            double const rx{double(x-ocean.origin[0])*horizon.frustum[0]/(double(size[0])/2*horizon.frustum[2])};
+            double const ry{double(y-ocean.origin[1])*horizon.frustum[1]/(double(size[1])/2*horizon.frustum[2])};
+            double const world_y{rx*basis[0][1]+ry*basis[1][1]+basis[2][1]};
+            if(std::abs(world_y)<128) { continue; }
+            check(pixels[static_cast<size_t>(y*size[0]+x)] == (world_y<0 ? rgba(0,0,255) : rgba(255,0,0)),"smooth sea horizon is detached from the terrain plane");
+            ++sea_samples;
+          } }
+        } }
+      }
+      std::cout << sea_samples << " smooth sky/sea ray samples passed\n";
       // This airfield angle exposes a ground shadow over the fuel tanks. Render
       // the same commands with and without receiver masking to exercise the
       // classification of actual runway polygons and child model surfaces.
