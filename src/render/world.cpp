@@ -56,6 +56,10 @@ model_transform camera_transform(view_context &view, vector3i const position, ba
 }
 
 namespace {
+int16_t effect_depth(int16_t const depth,view_context const &view) {
+  return static_cast<int16_t>(std::clamp(depth/view.detail_distance,-32768.0,32767.0));
+}
+
 
 std::pair<vector3s, int> classify_sphere(prepared_model const &model, view_context const &view, vector3s const &point, int32_t radius) {
   if(model.normal_shift != 0) {
@@ -153,16 +157,10 @@ public:
       limits = {0x57e4, scale * 3000 >> 14, scale * 3000 >> 14, scale * 1500 >> 14, scale * 1500 >> 14, 250, 250};
     }
     for(size_t i{0}; i < limits.size(); ++i) {
-      limits[i] = (limits[i] + (5816 >> i)) & 65535;
+      limits[i] = static_cast<int32_t>(((limits[i] + (5816 >> i)) & 65535)*view.detail_distance);
     }
-    // The mission editor has its own wider-range traversal (SU27.EXE
-    // 0x44130b), rather than the flight renderer's distance limits.
-    if(editor_map) {
-      limits[0] = 65535;
-      limits[1] = 2560;
-    }
-    east = narrow16(east - count * 16);
-    north = narrow16(north - count * 16);
+    count = std::clamp(static_cast<int>(std::ceil(count*view.detail_distance)),1,16);
+    east = narrow16(east - count * 16); north = narrow16(north - count * 16);
     auto origin{transform_position(base, {shift_left(narrow16(north + 8), 17), 0, shift_left(narrow16(east + 8), 17)})};
     int const width{count * 2 + 1};
     for(int row{0}; row < width; ++row) {
@@ -180,14 +178,13 @@ public:
   }
 
 private:
-  int sphere(vector3s const &p, int32_t const radius) const {
+  int sphere(vector3i const &p, int32_t const radius) const {
     if(p[2] + radius < 1) {
       return -1;
     }
-    int32_t const depth{view.scales[2] * p[2]};
-    int32_t const extent{(radius >> 1) + radius};
+    int64_t const depth{int64_t{view.scales[2]} * p[2]}; int32_t const extent{(radius >> 1) + radius};
     for(size_t i{0}; i < 2; ++i) {
-      auto const limit{divide(depth, view.scales[i]) + extent};
+      auto const limit{depth/view.scales[i] + extent};
       if(limit <= p[i] || p[i] <= -limit) {
         return -1;
       }
@@ -195,10 +192,10 @@ private:
     return extent - (radius >> 2) + 1 < p[2] ? 0 : 31;
   }
 
-  int corner_code(vector3s const &p) const {
+  int corner_code(vector3i const &p) const {
     vector3i q;
     for(size_t i{0}; i < 3; ++i) {
-      q[i] = p[i] * view.scales[i] >> 14;
+      q[i] = narrow32(int64_t{p[i]} * view.scales[i] >> 14);
     }
     return (q[2] < 1 ? 16 : 0) | (q[0] + q[2] < 0 ? 1 : 0) | (q[2] - q[0] < 0 ? 2 : 0) | (q[1] + q[2] < 0 ? 4 : 0) | (q[2] - q[1] < 0 ? 8 : 0);
   }
@@ -231,38 +228,23 @@ private:
 
   void visit(size_t const level, int16_t east, int16_t north, vector3i const &position, int clipping, terrain_tile const *tile) {
     model.position = position;
-    // 0x440bdb scales distant editor tiles before narrowing to 16 bits.
-    // At the full-map camera height, the flight path's fixed >>8 wraps Z.
-    int extra_shift{0};
-    if(editor_map) {
-      uint32_t magnitude{0};
-      for(auto const v : position) {
-        magnitude = std::max(magnitude, static_cast<uint32_t>(std::abs(int64_t{v})));
-      }
-      extra_shift = std::max(0, static_cast<int>(std::bit_width(magnitude)) - 23);
-    }
-    vector3s p;
-    for(size_t i{0}; i < 3; ++i) {
-      p[i] = narrow16(position[i] >> (8 + extra_shift));
-    }
+    vector3i p;
+    for(size_t i{0}; i < 3; ++i) { p[i] = position[i] >> 8; }
     if(clipping != 0) {
       clipping = sphere(p, radii[level] >> extra_shift);
       if(clipping < 0) {
         return;
       }
       if(level > 2) {
-        vector3s a;
-        vector3s b;
-        vector3s q;
+        vector3i a, b, q;
         for(size_t i{0}; i < 3; ++i) {
-          a[i] = narrow16(east_step[i] >> (level + 8));
-          b[i] = narrow16(north_step[i] >> (level + 8));
-          q[i] = narrow16((p[i] - a[i] - b[i]) >> 1);
+          a[i] = east_step[i] >> (level + 8); b[i] = north_step[i] >> (level + 8);
+          q[i] = (p[i] - a[i] - b[i]) >> 1;
         }
         int code{corner_code(q)};
-        for(auto const &step : std::array<vector3s, 3>{b, a, {narrow16(-b[0]), narrow16(-b[1]), narrow16(-b[2])}}) {
+        for(auto const &step : std::array<vector3i, 3>{b, a, {-b[0], -b[1], -b[2]}}) {
           for(size_t i{0}; i < 3; ++i) {
-            q[i] = narrow16(q[i] + step[i]);
+            q[i] += step[i];
           }
           code &= corner_code(q);
         }
@@ -271,11 +253,7 @@ private:
         }
       }
     }
-    int distance{approximate_distance({p[0], p[1], p[2] - focus_distance}) & 65535};
-    if(editor_map && level < 5) {
-      distance >>= 3;
-    }
-    if(limits[level] < distance) {
+    if(limits[level] < approximate_distance({p[0], p[1], p[2] - focus_distance})) {
       return;
     }
     if(level == 0) {
@@ -477,17 +455,11 @@ void world_renderer::flat(terrain_node const &node, prepared_model const &contex
   }
 }
 
-void world_renderer::mesh(terrain_node const &node, prepared_model context, view_context const &view) {
-  if(!(view.flags & 0x1000)) {
-    return;
-  }
-  auto depth{narrow16(model_distance(context, node.centre, view.detail_shift))};
-  if(depth > 18000) {
-    return;
-  }
-  if(!context.fast && classify_sphere(context, view, node.centre, node.radius).second < 0) {
-    return;
-  }
+void world_renderer::mesh(terrain_node const &node, prepared_model const &context, view_context const &view) {
+  if(!(view.flags & 0x1000)) { return; }
+  auto depth{narrow16(model_distance(context, node.centre, view.detail_shift,view.detail_distance))};
+  if(depth > 18000) { return; }
+  if(!context.fast && classify_sphere(context, view, node.centre, node.radius).second < 0) { return; }
   auto const delta{narrow16(depth - node.radius - 4000)};
   size_t style_index{0};
   size_t first{0};
@@ -516,7 +488,7 @@ void world_renderer::mesh(terrain_node const &node, prepared_model context, view
     if(index < node.face_counts[1]) {
       depth = narrow16(depth + 1);
     } else {
-      depth = narrow16(model_distance(context, vertex, view.detail_shift));
+      depth = narrow16(model_distance(context, vertex, view.detail_shift,view.detail_distance));
       auto const dot{facing(context, vertex, face.normal)};
       if(dot <= -6) {
         continue;
@@ -589,16 +561,10 @@ void world_renderer::scenery(terrain_node const &node, prepared_model const &con
       continue;
     }
     auto const &metadata{data.metadata[model]};
-    if(live_scene && ((metadata.flags >> 12) & 3) > live_scene->detail_level) {
-      continue;
-    }
-    if((view.flags & 0x4000) && !(metadata.flags & 0xf7ff)) {
-      continue;
-    }
-    auto depth{narrow16(model_distance(context, placement.position, view.detail_shift))};
-    if(depth > metadata.maximum_distance) {
-      continue;
-    }
+    if(live_scene && ((metadata.flags >> 12) & 3) > live_scene->detail_level) { continue; }
+    if((view.flags & 0x4000) && !(metadata.flags & 0xf7ff)) { continue; }
+    auto depth{narrow16(model_distance(context, placement.position, view.detail_shift,view.detail_distance))};
+    if(depth > metadata.maximum_distance) { continue; }
     int const shift{5 - context.scaled_shift};
     int32_t const radius{shift > 0 ? narrow16(shift_left(metadata.radius, static_cast<unsigned>(shift))) : metadata.radius >> ((-shift) & 31)};
     auto const [position, clipping]{classify_sphere(context, view, placement.position, radius)};
@@ -880,29 +846,20 @@ void world_renderer::draw(view_context view, model_transform const &camera, fram
     indices[i] = binary_view{raw_indices}.read<uint16_t>(i * 2);
   }
   for(auto &trail : trails) {
-    for(auto &p : render_trail(trail, renderer.view, camera, colours, indices).polygons) {
-      polygon(std::move(p.points), p.depth, 2, p.colour, 255, 255, static_cast<uint16_t>(p.pattern));
-    }
+    for(auto &p : render_trail(trail, renderer.view, camera, colours, indices).polygons) { polygon(std::move(p.points), effect_depth(p.depth,renderer.view), 2, p.colour, 255, 255, static_cast<uint16_t>(p.pattern)); }
   }
   if(scene && !terrain_only) {
     for(auto &item : scene->late) {
       std::visit([&](auto &value){
         using type = std::decay_t<decltype(value)>;
-        if constexpr(std::is_same_v<type, actor_view>) {
-          if(value.address != hidden_actor) {
-            actor(value, renderer.view, camera);
-          }
-        } else if constexpr(std::is_same_v<type, trail_view>) {
-          for(auto &p : render_trail(value.value, renderer.view, camera, colours, indices).polygons) {
-            polygon(std::move(p.points), p.depth, 2, p.colour, 255, 255, static_cast<uint16_t>(p.pattern));
-          }
-          if(value.commit) {
-            value.commit(value.value);
-          }
+        if constexpr(std::is_same_v<type,actor_view>) { if(value.address != hidden_actor) { actor(value,renderer.view,camera); } }
+        else if constexpr(std::is_same_v<type,trail_view>) {
+          for(auto &p : render_trail(value.value,renderer.view,camera,colours,indices).polygons) { polygon(std::move(p.points),effect_depth(p.depth,renderer.view),2,p.colour,255,255,static_cast<uint16_t>(p.pattern)); }
+          if(value.commit) { value.commit(value.value); }
         } else {
           for(auto const &p : project_plume(value, renderer.view, camera)) {
             auto const back{static_cast<uint8_t>((p.colours >> 4) & 15)};
-            polygon(plume_outline(p), p.depth, back ? 1 : 2, static_cast<uint8_t>(p.colours & 15), back, 255, static_cast<uint16_t>(p.pattern));
+            polygon(plume_outline(p),effect_depth(p.depth,renderer.view),back ? 1 : 2,static_cast<uint8_t>(p.colours & 15),back,255,static_cast<uint16_t>(p.pattern));
             queue.back().commands.front().radial = true;
           }
         }

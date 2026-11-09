@@ -563,34 +563,17 @@ auto mission_editor::update(gui::input const &e)->action {
           close_dialog(result.activated == 2);
         } else if(result.changed && settings) {
           int const id{result.changed};
-          if(preferences_tab == 115) {
-            std::array<int, 4> constexpr ids{1004, 1001, 1002, 1003};
-            for(size_t j{0}; j < ids.size(); ++j) {
-              if(id == ids[j]) {
-                settings->units[j] = dialog->get(id).selection;
-              }
-            }
+          if(preferences_tab == 115) { constexpr std::array<int,4> ids{1004,1001,1002,1003}; for(size_t j{0}; j < ids.size(); ++j) { if(id == ids[j]) { settings->units[j] = dialog->get(id).selection; } } }
+          if(preferences_tab == 134 && id == 1500) { settings->side_colours.at(static_cast<size_t>(dialog->get(1000).selection)) = static_cast<uint8_t>(220+dialog->get(id).selection); }
+          if(preferences_tab == 134 && id == 1000) { dialog->get(1500).selection = settings->side_colours.at(static_cast<size_t>(dialog->get(id).selection))-220; }
+          if(id == 1510) {
+            auto const &c{dialog->get(id)}; auto const &text{c.items.at(static_cast<size_t>(c.selection))};
+            settings->detail_distance = parse_detail_distance(std::string_view{text}.substr(0,text.find('x')));
           }
-          if(preferences_tab == 134 && id == 1500) {
-            settings->side_colours.at(static_cast<size_t>(dialog->get(1000).selection)) = static_cast<uint8_t>(220 + dialog->get(id).selection);
-          }
-          if(preferences_tab == 134 && id == 1000) {
-            dialog->get(1500).selection = settings->side_colours.at(static_cast<size_t>(dialog->get(id).selection)) - 220;
-          }
-          if(id == 1101) {
-            settings->mirrors = dialog->get(id).checked;
-          }
-          if(id == 3097) {
-            settings->smooth = dialog->get(id).checked;
-          }
-          if(id >= 1070 && id <= 1073) {
-            settings->detail = id == 1070 ? 0 : id == 1073 ? 1 : id == 1071 ? 2 : 3;
-            preferences(129);
-          }
-          if(id >= 1200 && id <= 1202) {
-            settings->sound = id == 1200 ? 0 : id == 1202 ? 1 : 2;
-            preferences(132);
-          }
+          if(id == 1101) { settings->mirrors = dialog->get(id).checked; }
+          if(id == 3097) { settings->smooth = dialog->get(id).checked; }
+          if(id >= 1070 && id <= 1073) { settings->detail = id == 1070 ? 0 : id == 1073 ? 1 : id == 1071 ? 2 : 3; preferences(129); }
+          if(id >= 1200 && id <= 1202) { settings->sound = id == 1200 ? 0 : id == 1202 ? 1 : 2; preferences(132); }
         }
       } else {
         handle_dialog(result);
@@ -1047,43 +1030,30 @@ void mission_editor::draw(framebuffer &target) {
   }
 }
 void mission_editor::preferences(int const tab) {
-  preferences_tab = tab;
-  auto definition{data.editor_ui.dialogs.at(tab)};
-  definition.title = "Preferences";
-  definition.bounds = {0, 0, 240, 135};
-  for(auto &c : definition.controls) {
-    c.bounds.y += 25;
-  }
-  std::array<std::pair<int, std::string>, 5> const tabs{{{129, "Details"}, {132, "Sound"}, {115, "Units"}, {134, "Colours"}, {135, "Other"}}};
-  for(size_t j{0}; j < tabs.size(); ++j) {
-    definition.controls.push_back({0x50010000, {4 + static_cast<int>(j) * 47, 3, 46, 16}, 10000 + tabs[j].first, "#128", tabs[j].second});
-  }
-  definition.controls.push_back({0x50010001, {125, 115, 50, 14}, 1, "#128", "OK"});
-  definition.controls.push_back({0x50010000, {182, 115, 50, 14}, 2, "#128", "Cancel"});
-  dialog.emplace(std::move(definition));
-  dialog->id = 10000 + tab;
-  bindings.clear();
-  menus.close();
-  if(!settings) {
-    return;
-  }
+  preferences_tab = tab; auto definition{data.editor_ui.dialogs.at(tab)};
+  definition.title = "Preferences"; definition.bounds = {0,0,240,135};
+  for(auto &c : definition.controls) { c.bounds.y += 25; }
+  std::array<std::pair<int,std::string>,5> const tabs{{{129,"Graphics"},{132,"Sound"},{115,"Units"},{134,"Colours"},{135,"Other"}}};
+  for(size_t j{0}; j < tabs.size(); ++j) { definition.controls.push_back({0x50010000,{4+static_cast<int>(j)*47,3,46,16},10000+tabs[j].first,"#128",tabs[j].second}); }
+  definition.controls.push_back({0x50010001,{125,115,50,14},1,"#128","OK"}); definition.controls.push_back({0x50010000,{182,115,50,14},2,"#128","Cancel"});
   if(tab == 129) {
-    std::array<int, 4> const ids{1070, 1073, 1071, 1072};
-    for(size_t j{0}; j < ids.size(); ++j) {
-      dialog->get(ids[j]).checked = settings->detail == static_cast<int>(j);
+    definition.controls.push_back({0x50000000,{105,64,110,10},65535,"#130","Detail distance:"});
+    definition.controls.push_back({0x50210003,{105,77,110,120},1510,"#133",""});
+  }
+  dialog.emplace(std::move(definition)); dialog->id = 10000+tab; bindings.clear(); menus.close();
+  if(!settings) { return; }
+  if(tab == 129) { std::array<int,4> const ids{1070,1073,1071,1072}; for(size_t j{0}; j < ids.size(); ++j) { dialog->get(ids[j]).checked = settings->detail == static_cast<int>(j); } dialog->get(1101).checked = settings->mirrors; }
+  if(tab == 129) {
+    auto &distance{dialog->get(1510)};
+    std::vector<double> choices{0.25,0.5,1,2,3,4,6,8,10,12,16};
+    if(std::ranges::find(choices,settings->detail_distance) == choices.end()) { choices.push_back(settings->detail_distance); std::ranges::sort(choices); }
+    for(auto value : choices) {
+      if(value == settings->detail_distance) { distance.selection = static_cast<int>(distance.items.size()); }
+      distance.items.push_back(std::format("{}x{}",value,value == 1 ? " (original)" : value == default_detail_distance ? " (default)" : ""));
     }
-    dialog->get(1101).checked = settings->mirrors;
   }
-  if(tab == 132) {
-    dialog->get(1200).checked = settings->sound == 0;
-    dialog->get(1202).checked = settings->sound == 1;
-    dialog->get(1201).checked = settings->sound == 2;
-  }
-  if(tab == 135) {
-    dialog->get(3097).checked = settings->smooth;
-    dialog->get(3098).enabled = false;
-    dialog->get(1014).enabled = false;
-  }
+  if(tab == 132) { dialog->get(1200).checked = settings->sound == 0; dialog->get(1202).checked = settings->sound == 1; dialog->get(1201).checked = settings->sound == 2; }
+  if(tab == 135) { dialog->get(3097).checked = settings->smooth; dialog->get(3098).enabled = false; dialog->get(1014).enabled = false; }
   if(tab == 115) {
     std::array<int, 4> constexpr ids{1004, 1001, 1002, 1003};
     for(size_t j{0}; j < ids.size(); ++j) {

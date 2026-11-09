@@ -29,6 +29,7 @@ class flight_view {
 public:
   flight_view(game_data const &data);
   std::optional<double> horizontal_fov;
+  double detail_distance{default_detail_distance};
   void look(int x_steps, int y_steps);
   void centre(bool down = false);
   void select(flight_camera camera);

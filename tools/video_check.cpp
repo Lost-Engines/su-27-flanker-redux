@@ -18,6 +18,8 @@ int main(int argc,char **argv) {
   for(auto text : {"", "1920", "1920x", "1920x1080junk", "0x480", "9000x480", "640x-480"}) { rejects([&] { parse_resolution(text); }); }
   for(auto text : {"", "nan", "inf", "29", "151", "90deg"}) { rejects([&] { parse_fov(text); }); }
   check(parse_fov("90.5") == 90.5,"fractional FOV");
+  check(default_detail_distance == 6.0 && parse_detail_distance("6.25") == 6.25,"detail distance default and fractional option");
+  for(auto text : {"", "nan", "inf", "0", "-1", "0.24", "16.01", "6x", "6junk"}) { rejects([&] { parse_detail_distance(text); }); }
   view_context view; perspective(view,{640,480});
   check(view.frustum == vector3s{10000,7500,17320} && view.scales == vector3s{12288,16384,7094},"default 4:3 projection changed");
   for(point2s size : {point2s{640,480},point2s{1193,677},point2s{3840,2160},point2s{768,1024},point2s{8192,320}}) {
@@ -35,6 +37,33 @@ int main(int argc,char **argv) {
   layer.point({-1,-1},0); layer.line({0,-1},{1,-1},2); output.composite(layer,2);
   check(output.pixels[0]==7 && output.pixels[2*8+2]==0 && output.pixels[2*8+4]==2,"transparent layer lost opaque black or horizontal lines");
   game_data data{argv[1]};
+  // Moving the same actor N times farther away at multiplier N must preserve
+  // every visibility/LOD decision, including distances past the old 16-bit cap.
+  auto id{std::ranges::find_if(data.registry,[](auto const &entry) { return entry.second == "su27"; })->first};
+  auto const &metadata{data.metadata[id]};
+  actor_view actor; actor.model = id; actor.flags = 0x10000;
+  view_context original; perspective(original,{640,480});
+  auto const camera{camera_transform(original,{0,0,0},identity_basis(),{0,12000,-10000})};
+  for(double multiplier : {0.25,1.0,2.5,6.0,16.0}) {
+    auto enhanced{original}; enhanced.detail_distance = multiplier;
+    for(int metres : {100,400,530,731,2000,4750,4752,7124,7128,9500,9504,16000,40000}) {
+      actor.pose.position = {0,0,metres*32};
+      auto const reference{project_actor(actor,metadata,original,camera)};
+      actor.pose.position[2] = static_cast<int32_t>(metres*32*multiplier);
+      auto const scaled{project_actor(actor,metadata,enhanced,camera)};
+      check(bool(reference) == bool(scaled),"detail multiplier did not scale actor visibility");
+      if(reference) {
+        check(reference->kind == scaled->kind && reference->distance == scaled->distance && reference->depth == scaled->depth,"detail multiplier changed corresponding actor LOD/ordering");
+      }
+    }
+  }
+  // Static scenery must scale before saturation too. The old clamp otherwise
+  // makes a distant model stay visible indefinitely at larger multipliers.
+  auto const far{prepare({identity_basis(),{0,0,60000*32},31},original,3)};
+  check(model_distance(far,{0,0,0},5) == 32767,"native distance saturation fixture");
+  check(std::abs(model_distance(far,{0,0,0},5,6.0)-10000) <= 2,"scenery distance scaled after saturation");
+  check(model_distance(far,{0,0,0},5,6.0) > metadata.maximum_distance,"out-of-range scenery survives scaled cutoff");
+
   auto scenario{decode_mission(read_file(std::filesystem::path{argv[1]}/"mission/t_freef.mis"))};
   simulation::mission_runtime run{data,scenario};
   for(int i{0};i<8;++i) { run.step(); }
@@ -54,6 +83,11 @@ int main(int argc,char **argv) {
     if(argc==3) { std::filesystem::create_directories(argv[2]); wide.save_ppm(std::filesystem::path{argv[2]}/("mirrors-"+std::to_string(head[0])+"-"+std::to_string(head[1])+".ppm"),data.palette); }
   }
   flight_view flight{data};
+  for(double multiplier : {1.0,6.0}) {
+    flight.detail_distance = multiplier; output.resize(1280,720); flight.draw(output,run);
+    if(argc == 3) { output.save_ppm(std::filesystem::path{argv[2]}/("detail-"+std::to_string(int(multiplier))+"x.ppm"),flight.palette()); }
+  }
+
   for(auto const camera : {flight_camera::cockpit,flight_camera::outside}) {
     flight.select(camera);
     for(auto const &[size,fov] : std::array<std::pair<point2s,double>,5>{{{{1193,677},30},{{1920,1080},90},{{3840,2160},75},{{768,1024},120},{{1920,1080},150}}}) {

@@ -89,6 +89,7 @@ int main(int const argc, char const *const *const argv) try {
       smooth = name == "smooth";
     } else if(option == "--resolution") { video.resolution = flanker::parse_resolution(value());
     } else if(option == "--fov") { video.horizontal_fov = flanker::parse_fov(value());
+    } else if(option == "--detail-distance") { video.detail_distance = flanker::parse_detail_distance(value());
     } else if(option == "--scale") {
       scale = std::stoi(value());
       if(scale < 0 || scale > 8) {
@@ -119,7 +120,8 @@ int main(int const argc, char const *const *const argv) try {
         << "--flight         Fly the selected mission with live cockpit instruments\n"
         << "--inspect        Browse the scenery without simulation\n"
         << "--model NAME     Open the model inspector instead\n"
-        << "--renderer MODE  flat (software, default) or smooth (OpenGL)\n"
+        << "--renderer MODE  flat (software) or smooth (OpenGL, default)\n"
+        << "--detail-distance N  Multiply visibility and LOD distances, 0.25..16 (default 6)\n"
         << "--resolution WxH Render at a fixed resolution, or auto for window pixels (default)\n"
         << "--fov DEGREES    Horizontal FOV, 30..150; default preserves original vertical FOV\n"
         << "--scale N        Initial window scale; 0 fits the desktop (default)\n"
@@ -149,6 +151,9 @@ int main(int const argc, char const *const *const argv) try {
   if(smooth) {
     settings.smooth = *smooth;
   }
+  auto settings{flanker::load_settings()}; if(mirrors) { settings.mirrors = true; } mirrors = settings.mirrors;
+  if(smooth) { settings.smooth = *smooth; }
+  if(video.detail_distance) { settings.detail_distance = *video.detail_distance; }
   auto const directory{flanker::bundled_data_directory()};
   flanker::game_data data{directory, false, settings.smooth};
   if(check_data) {
@@ -585,7 +590,8 @@ int main(int const argc, char const *const *const argv) try {
           flight->click(*runtime, (*point)[0], (*point)[1]);
         }
       }
-      flight->draw(frame, *runtime);
+      flight->detail_distance = settings.detail_distance;
+      flight->draw(frame,*runtime);
       if(exit_menu) {
         // Keep the flight palette intact; only the dialog rectangle uses UI colours.
         flanker::framebuffer overlay; overlay.coverage.resize(overlay.pixels.size());
@@ -652,7 +658,7 @@ int main(int const argc, char const *const *const argv) try {
           camera_position[i] = flanker::narrow32(int64_t{camera_position[i]} + static_cast<int64_t>(speed * (basis[2][i] * forward + basis[0][i] * right) / 16384));
         }
         camera_position[1] = std::max(32, flanker::narrow32(int64_t{camera_position[1]} + static_cast<int64_t>(speed * (display.held(GLFW_KEY_E) - display.held(GLFW_KEY_Q)))));
-        flanker::view_context view; flanker::perspective(view,resolution,video.horizontal_fov);
+        flanker::view_context view; flanker::perspective(view,resolution,video.horizontal_fov); view.detail_distance = settings.detail_distance;
         view.flags |= 0x200;
         auto const camera{flanker::camera_transform(view, camera_position, basis, {4000, 14000, -6000})};
         frame.clear(8);

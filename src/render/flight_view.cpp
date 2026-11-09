@@ -379,7 +379,7 @@ view_context flight_view::projection(point2s const size) const {
   view_context view;
   // 0x425402: 60-degree flight view, with square pixels in the 640x480 mode.
   // Sky bands and terrain must use this same frustum and derived scale.
-  perspective(view,size,horizontal_fov);
+  perspective(view,size,horizontal_fov); view.detail_distance = detail_distance;
   view.flags = static_cast<uint16_t>(0x3200 | lighting.view_flags); view.ambient = lighting.ambient; view.diffuse = lighting.diffuse;
   return view;
 }

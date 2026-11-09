@@ -9,8 +9,12 @@ namespace flanker {
 struct video_options {
   std::optional<point2s> resolution;
   std::optional<double> horizontal_fov;
+  std::optional<double> detail_distance;
 };
 std::optional<point2s> parse_resolution(std::string_view text);
+inline constexpr double default_detail_distance{6.0};
+inline constexpr double minimum_detail_distance{0.25},maximum_detail_distance{16.0};
 double parse_fov(std::string_view text);
+double parse_detail_distance(std::string_view text);
 void perspective(view_context &view, point2s size, std::optional<double> horizontal_fov = {});
 } // namespace flanker

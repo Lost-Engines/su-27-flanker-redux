@@ -29,6 +29,13 @@ double parse_fov(std::string_view const text) {
   }
   return value;
 }
+double parse_detail_distance(std::string_view const text) {
+  double value{}; auto const result{std::from_chars(text.data(),text.data()+text.size(),value)};
+  if(result.ec != std::errc{} || result.ptr != text.data()+text.size() || !std::isfinite(value) || value < minimum_detail_distance || value > maximum_detail_distance) {
+    throw std::invalid_argument{"detail distance must be a multiplier from 0.25 to 16"};
+  }
+  return value;
+}
 void perspective(view_context &view, point2s const size, std::optional<double> const horizontal_fov) {
   if(size[0] <= 0 || size[1] <= 0) { throw std::invalid_argument{"invalid perspective dimensions"}; }
   if(horizontal_fov && (!std::isfinite(*horizontal_fov) || *horizontal_fov < 30 || *horizontal_fov > 150)) { throw std::invalid_argument{"invalid field of view"}; }

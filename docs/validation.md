@@ -1990,12 +1990,9 @@ exposed the resulting sky/terrain mismatch. Live captures from the original SCE
 square pixel aspect. The application uses that setup for both sky and geometry;
 instruments, mirrors and TV also use square pixels.
 
-`flight_horizon` checks 27 complete native frame hashes at three heights,
-including a low airfield approach with positive/negative pitch and bank. It uses
-the live flight-view projection. The original constructor and flight activation
-produced the reference setup, rather than accepting C++ projection constants.
-It also checks 16 native ground-detail edge cases, including a first point
-outside the viewport, which formerly ended the game with an exception.
+The faithful C++ repository retains the DOS frame comparisons for this work.
+Redux does not require pixel parity with DOS: its tests cover projection,
+clipping, resizing and visible scene content while allowing graphics changes.
 
 The separate analysis suite reran 174 assembled cockpit frames and 27 outdoor
 frames with corrected setup; all indexed pixels match. These are controlled
@@ -2007,7 +2004,7 @@ comparisons, not a claim of complete interactive visual parity.
 Redux renders its primary world view into a framebuffer matching the window's
 physical pixels, or the explicit `--resolution`. `--fov` sets horizontal FOV;
 without it the original vertical FOV stays constant as the aspect ratio changes.
-The 640×480 default projection still passes the original horizon frame hashes.
+Redux no longer runs the DOS horizon or widget screenshot-hash checks.
 
 The cockpit is a transparent bitmap layer scaled by the scene's focal length.
 Its panoramic artwork, instruments, mirrors and TV retain native bitmap detail.
@@ -2029,3 +2026,21 @@ views, open and dismiss the exit menu, and return to the mission editor. Capture
 confirm that automatic rendering follows the resized window while a fixed
 1920×1080 surface stays at that resolution. Separate captures cover 4K, portrait,
 wide fields of view and the Smooth renderer.
+
+## Redux detail distance
+
+The default distance multiplier is 6.0, configurable with `--detail-distance`
+and Preferences → Graphics. It scales actor visibility, bitmap/point transitions,
+model detail keys, terrain traversal and terrain mesh detail. Geometry and camera
+positions do not change. Distance sort keys for models, terrain, smoke and plumes
+use the same scale; fixed backdrop priorities remain unchanged.
+
+Scaling happens before the old 16-bit distance saturation. Terrain traversal
+uses wider distance and clipping intermediates to prevent far tiles wrapping back
+into view. The original geometry precision limits still apply.
+
+`redux_video` checks corresponding actor decisions at 0.25×, 1×, 2.5×, 6× and 16×,
+including cutoffs beyond 32 km, fractional values and rejection of malformed
+options. It also draws the same flight state at 1× and 6×. `editor_workflow`
+checks the default, selection, Cancel, saving and arbitrary command-line values
+in the graphics selector. These are behavior checks, not DOS screenshot parity.

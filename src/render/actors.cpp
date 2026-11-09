@@ -8,10 +8,9 @@ std::optional<actor_projection> project_actor(actor_view const &actor,
   game_data::model_metadata const &metadata, view_context const &view,
   model_transform const &camera, uint8_t const detail_shift, uint8_t const palette_base) {
   vector3i difference;
-  for(size_t i{0}; i < 3; ++i) {
-    difference[i] = narrow32(int64_t{view.camera_position[i]} - actor.pose.position[i]);
-  }
-  int32_t const depth{std::min(32767, approximate_distance(difference) >> (view.detail_shift & 31))};
+  for(size_t i{0}; i < 3; ++i) { difference[i] = narrow32(int64_t{view.camera_position[i]} - actor.pose.position[i]); }
+  double const physical_distance{static_cast<double>(approximate_distance(difference))/static_cast<double>(uint64_t{1} << (view.detail_shift & 31))};
+  int32_t const depth{static_cast<int32_t>(std::min(32767.0,physical_distance/view.detail_distance))};
   int32_t const maximum{metadata.maximum_distance};
   if(depth > maximum) {
     return {};

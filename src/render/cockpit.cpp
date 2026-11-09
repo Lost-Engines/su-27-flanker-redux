@@ -155,8 +155,17 @@ void cockpit_renderer::commands(framebuffer &target, std::span<command const> co
           break;
         }
         case command_kind::polyline:
-          for(size_t i{1}; i < c.points.size(); ++i) {
-            scratch.line(short_point(c.points[i - 1]), short_point(c.points[i]), c.colour);
+          for(size_t i{1}; i < c.points.size(); ++i) { scratch.line(short_point(c.points[i - 1]), short_point(c.points[i]), c.colour); }
+          if(c.closed && !c.points.empty()) { scratch.line(short_point(c.points.back()), short_point(c.points.front()), c.colour); }
+          break;
+        case command_kind::world: {
+          binary_view const record{c.world_record};
+          view_context view; view.detail_distance = detail_distance; view.flags = record.read<uint16_t>(0x14); view.detail_shift = record.read<int16_t>(0x18);
+          view.ambient = record.read<int16_t>(0xed); view.diffuse = record.read<int16_t>(0xeb);
+          basis3s basis; vector3i position; vector3s light;
+          for(size_t i{0}; i < 3; ++i) {
+            view.scales[i] = record.read<int16_t>(0x1a + i * 2); position[i] = record.read<int32_t>(0xb3 + i * 4); light[i] = record.read<int16_t>(0xf5 + i * 2);
+            for(size_t j{0}; j < 3; ++j) { basis[i][j] = record.read<int16_t>(0xa1 + (i * 3 + j) * 2); }
           }
           if(c.closed && !c.points.empty()) {
             scratch.line(short_point(c.points.back()), short_point(c.points.front()), c.colour);
@@ -219,26 +228,15 @@ void cockpit_renderer::commands(framebuffer &target, std::span<command const> co
   }
 }
 
-void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const &p, int32_t const tick, int const head_x, int const head_y, address_space *mission, world_scene *scene, view_context const &view, vector3s const light) {
-  live_scene = scene;
-  values.put(0x462b70, tick);
-  values.put(0x481de1, p.speed);
-  values.put(0x481ddd, p.heading);
-  values.put(0x481f02, p.bank);
-  values.put(0x481f06, p.pitch);
-  values.put(0x481f0a, p.altitude_above_ground);
-  values.put(0x481f12, p.filtered_altitude);
-  values.put(0x481f28, p.regime);
-  values.put(0x482054, p.air_density);
-  values.put<int16_t>(0x481e3f, p.indicated_speed);
-  values.put<int16_t>(0x481e3b, p.angle_of_attack);
-  values.put<int16_t>(0x481e41, p.mach);
-  values.put<int16_t>(0x481e3d, p.sideslip);
-  values.put<int16_t>(0x482046, p.g_load);
-  values.put(0x463c80, p.fuel);
-  values.put(0x481d34, p.system_flags);
-  values.put<uint16_t>(0x481d10, p.actuator_lights);
-  values.put(0x48208a, p.slip_angle);
+void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const &p, int32_t const tick, int const head_x, int const head_y, address_space *mission, world_scene *scene,view_context const &view,vector3s const light) {
+  live_scene = scene; detail_distance = view.detail_distance;
+  values.put(0x462b70, tick); values.put(0x481de1, p.speed); values.put(0x481ddd, p.heading);
+  values.put(0x481f02, p.bank); values.put(0x481f06, p.pitch); values.put(0x481f0a, p.altitude_above_ground);
+  values.put(0x481f12, p.filtered_altitude); values.put(0x481f28, p.regime); values.put(0x482054, p.air_density);
+  values.put<int16_t>(0x481e3f, p.indicated_speed); values.put<int16_t>(0x481e3b, p.angle_of_attack);
+  values.put<int16_t>(0x481e41, p.mach); values.put<int16_t>(0x481e3d, p.sideslip);
+  values.put<int16_t>(0x482046, p.g_load); values.put(0x463c80, p.fuel); values.put(0x481d34, p.system_flags);
+  values.put<uint16_t>(0x481d10, p.actuator_lights); values.put(0x48208a, p.slip_angle);
   values.put<int16_t>(0x482048, p.lateral_load);
   values.put<int16_t>(0x463818, std::min(values.get<int16_t>(0x463818), p.g_load));
   values.put<int16_t>(0x46381c, std::max(values.get<int16_t>(0x46381c), p.g_load));

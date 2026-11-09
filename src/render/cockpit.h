@@ -20,6 +20,7 @@ public:
 private:
   std::vector<mirror_geometry> mirrors;
   world_scene *live_scene{nullptr};
+  double detail_distance{1.0};
   game_data const &data;
   instruments::state values;
   angle_table atans;

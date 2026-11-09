@@ -23,6 +23,9 @@ struct view_context {
   vector3i terrain_focus{};
   basis3s camera_basis{identity_basis()};
   int16_t detail_shift{5};
+  // Scale visibility, LOD and distance sort keys together without moving
+  // geometry. Non-flight views keep their original distance scale.
+  double detail_distance{1.0};
   // Default 90-degree view: scales and frustum describe the same projection.
   vector3s scales{12288, 16384, 12288};
   point2s centre{321, 241};

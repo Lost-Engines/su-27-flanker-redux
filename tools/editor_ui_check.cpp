@@ -66,68 +66,6 @@ void line_ending_checks(flanker::gui::resources const &resources, std::string br
     frame.save_ppm(captures / "airmanship-briefing.ppm", palette({}));
   }
 }
-void dos_visual_checks(flanker::gui::resources const &resources, std::filesystem::path const &captures) {
-  using flanker::gui::dialog;
-  using flanker::gui::painter;
-  using flanker::gui::palette;
-  using flanker::gui::rectangle;
-  flanker::framebuffer frame;
-  painter p{frame};
-  // RGB FNV-1a hashes from DOSBox 0.74-3, DOS 1.1 MISSEDIT.LBB at 640x480.
-  // These reference pixels were captured independently of the C++ painter.
-  auto match{[&](rectangle r, uint64_t const expected){
-    auto const colours{palette({})};
-    uint64_t hash{14695981039346656037ULL};
-    for(int y{r.y}; y < r.y + r.height; ++y) {
-      for(int x{r.x}; x < r.x + r.width; ++x) {
-        auto const &colour{colours[frame.pixels.at(static_cast<size_t>(y * frame.width + x))]};
-        for(auto channel : {colour.red, colour.green, colour.blue}) {
-          hash = (hash ^ channel) * 1099511628211ULL;
-        }
-      }
-    }
-    require(hash == expected, "control pixels differ from the DOS reference");
-  }};
-  auto capture{[&](char const *name){
-    if(!captures.empty()) {
-      std::filesystem::create_directories(captures);
-      frame.save_ppm(captures / (std::string{name} + ".ppm"), palette({}));
-    }
-  }};
-  dialog open{resources, 117};
-  require(open.area.x == 92 && open.area.y == 106 && open.area.width == 455 && open.area.height == 283, "DOS Open dialog geometry changed");
-  open.get(3170).value = "C:\\SU27\\MISSION\\";
-  open.get(3171).items = {"[..]", "air1.mis", "air2.mis", "air3.mis", "air4.mis", "air5.mis", "air6.mis", "general1.mis", "general2.mis", "general3.mis"};
-  for(int i{0}; i < 24; ++i) {
-    open.get(3171).items.push_back("mission.mis");
-  }
-  open.get(3177).items = {"[-c-]"};
-  open.get(3173).items = {"All Flanker missions"};
-  open.get(561).enabled = false;
-  open.get(3175).definition.style |= 0x800;
-  open.set_focus(3170);
-  frame.clear(0);
-  open.draw(p);
-  capture("dos-open");
-  match({94, 108, 451, 15}, 0xb84f4065f281fba0ULL);                            // Title bar and close glyph.
-  match({100, 129, 77, 12}, 0x39b5ef357650470bULL);                            // Font and mnemonic.
-  match({380, 357, 75, 21}, 0x1122eaca1d53dfcbULL);                            // Button borders and label.
-  match({100, 360, 189, 18}, 0xa53f2c6d128be6a5ULL);                           // DOS combo presentation.
-  dialog weather{resources, 107};
-  for(auto const &[id, text] : std::initializer_list<std::pair<int, std::string>>{{1100, "1013"}, {1002, "20"}, {1007, "2000"}, {1017, "0"}, {1018, "0"}, {1021, "0"}, {1022, "0"}, {1025, "0"}, {1026, "0"}, {1027, "0"}}) {
-    weather.get(id).value = text;
-  }
-  weather.get(1004).items = {"Clear"};
-  weather.get(1007).enabled = false;
-  weather.set_focus(1100);
-  frame.clear(0);
-  weather.draw(p);
-  capture("dos-weather");
-  match({184, 89, 271, 15}, 0xc6c7d8bae1ca02bdULL);
-  match({209, 170, 66, 18}, 0x87030e9b6b72f1bbULL);
-  match({284, 378, 74, 21}, 0xdde6fbfde0ed2e0bULL);                            // Odd dialog-unit width rounds up.
-  match({225, 215, 50, 12}, 0x2ea964e0fa7fccc5ULL);
-}
 void scrollbar_checks(flanker::gui::resources const &resources) {
   using flanker::gui::dialog;
   using flanker::gui::input;
@@ -250,15 +188,27 @@ auto main(int const argc, char const *const *const argv)->int {
     auto const &r{data.editor_ui};
     line_ending_checks(r, flanker::decode_mission(flanker::read_file(std::filesystem::path{argv[1]} / "mission/air1.mis")).briefing, argc == 3 ? std::filesystem::path{argv[2]} : std::filesystem::path{});
     scrollbar_checks(r);
-    dos_visual_checks(r, argc == 3 ? std::filesystem::path{argv[2]} : std::filesystem::path{});
-    require(r.dialogs.size() == 35 && r.bitmaps.size() == 114 && r.menu.size() == 6, "incomplete SCE frontend resources");
-    auto const find_key{[&](int key, int command){
-      return std::ranges::any_of(r.shortcuts, [&](auto const &a){return (a.flags & 8) && a.key == key && a.command == command;});
-    }};
-    require(find_key('O', 57601) && find_key('F', 32720) && find_key('N', 57600), "original accelerators were decoded incorrectly");
-    flanker::gui::dialog d{r, 102};
-    require(d.get(1012).definition.bounds.width == 283 && d.get(1012).definition.bounds.height == 149, "briefing layout changed");
-    d.get(1011).value = "Before";
+    require(r.dialogs.size() == 35 && r.bitmaps.size() == 114 && r.menu.size() == 6,"incomplete SCE frontend resources");
+    auto const find_key{[&](int key,int command) { return std::ranges::any_of(r.shortcuts,[&](auto const &a) { return (a.flags&8) && a.key == key && a.command == command; }); }};
+    require(find_key('O',57601) && find_key('F',32720) && find_key('N',57600),"original accelerators were decoded incorrectly");
+    flanker::gui::dialog d{r,102};
+    require(d.get(1012).definition.bounds.width == 283 && d.get(1012).definition.bounds.height == 149,"briefing layout changed");
+    d.get(1011).value = "Before"; d.set_focus(1011);
+    flanker::gui::input e; e.characters = {'A','f','t','e','r'}; d.update(e);
+    require(d.get(1011).value == "After","selected edit text not replaced");
+    d.set_focus(1012); e = {}; e.ctrl = true; e.keys = {GLFW_KEY_V}; e.paste = "First line\r\nSecond line"; d.update(e);
+    require(d.get(1012).value == "First line\nSecond line","multiline clipboard paste lost line breaks");
+    e = {}; e.keys = {GLFW_KEY_HOME}; d.update(e); e.characters = {'X'}; e.keys.clear(); d.update(e);
+    require(d.get(1012).value == "First line\nXSecond line","Home did not move to the start of the current line");
+    // Scroll the long briefing through its visible scrollbar without editing it.
+    auto &briefing{d.get(1012)}; briefing.value.clear();
+    for(int i{0}; i < 60; ++i) { briefing.value += "Briefing line\n"; }
+    auto const text_box{d.rect(briefing)}; e = {}; e.clicked = e.down = true;
+    e.x = text_box.x+text_box.width-8; e.y = text_box.y+text_box.height-8;
+    auto const scroll_event{d.update(e)};
+    require(briefing.scroll == 1 && !scroll_event.activated && !scroll_event.changed,"briefing scrollbar did not scroll without editing");
+    e = {}; e.x = text_box.x+5; e.y = text_box.y+5; e.wheel = -100; d.update(e);
+    require(briefing.scroll > 1 && briefing.scroll < 60,"briefing wheel scrolled past the final page");
     d.set_focus(1011);
     flanker::gui::input e;
     e.characters = {'A', 'f', 't', 'e', 'r'};

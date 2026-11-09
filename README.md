@@ -11,6 +11,7 @@ The game resources and missions are included. No separate installation is needed
 - Render the world at your window's resolution, including 4K and widescreen.
 - Resize the window while playing, or choose a fixed rendering resolution.
 - Set the field of view to suit your display.
+- See aircraft and scenery farther away, with detailed models retained at six times the original distances.
 
 ## Getting started
 
@@ -42,7 +43,7 @@ Reopen the dialog with **File → Open Mission** (Ctrl+O).
 
 `--mission FILE` launches directly; `--no-sound` disables audio output.
 
-## Resolution and field of view
+## Graphics settings
 
 By default the 3D view uses every pixel of the window, follows resizing and
 accounts for desktop display scaling. Wider windows show more scenery at the
@@ -60,6 +61,13 @@ Choose a fixed rendering resolution and an explicit horizontal field of view:
 black bars appear when the aspect ratios differ. `--fov` accepts 30–150 degrees.
 `--scale N` sets the initial window size as a multiple of the fixed resolution,
 or of 640×480 in automatic mode; the default fits the desktop.
+
+Detail distance defaults to **6×** the original visibility and model-detail
+ranges. Change it under **File → Program Setup → Preferences → Graphics**,
+or use `--detail-distance 6`. Values from `0.25` to `16` are supported;
+`1` restores the original distances. The menu saves your choice and applies it
+when you return to flight. During flight, press **Ctrl+Q**, then **O** to open
+Preferences. Higher values draw more scenery and can reduce performance.
 
 Cockpit artwork and instruments keep their original bitmap detail, scaled
 proportionally with the view. Very wide fields of view can reveal the edges of

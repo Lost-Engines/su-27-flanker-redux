@@ -1,4 +1,5 @@
 #include "geometry.h"
+#include <cmath>
 #include <algorithm>
 #include <bit>
 #include <cstdlib>
@@ -224,7 +225,7 @@ int32_t facing(prepared_model const &model, vector3s const &point, vector3s cons
   return narrow32(sum) >> 14;
 }
 
-int32_t model_distance(prepared_model const &model, vector3s const &point, int16_t const detail_shift) {
+int32_t model_distance(prepared_model const &model, vector3s const &point, int16_t const detail_shift, double const distance_multiplier) {
   vector3i delta;
   for(size_t i{0}; i < 3; ++i) {
     delta[i] = std::abs(model.to_camera[i] - (point[i] >> (model.normal_shift & 31)));
@@ -232,6 +233,12 @@ int32_t model_distance(prepared_model const &model, vector3s const &point, int16
   std::sort(delta.begin(), delta.end());
   int32_t const value{delta[2] + delta[1] / 3 + (delta[0] >> 2)};
   int16_t const shift{narrow16(model.coordinate_shift + model.normal_shift - detail_shift)};
+  if(distance_multiplier != 1.0) {
+    // Scale before the original 16-bit cap, or distant objects stop getting
+    // farther away at 32767 and can never reach their enlarged cutoff.
+    double const distance{std::ldexp(static_cast<double>(value),shift)};
+    return static_cast<int32_t>(std::clamp(distance/distance_multiplier,0.0,32767.0));
+  }
   return shift > 0 ? std::min(32767, shift_left(value, static_cast<unsigned>(shift))) : value >> ((-shift) & 31);
 }
 
