@@ -74,6 +74,41 @@ int main(int argc,char **argv) {
   check(std::abs(model_distance(far,{0,0,0},5,6.0)-10000) <= 2,"scenery distance scaled after saturation");
   check(model_distance(far,{0,0,0},5,6.0) > metadata.maximum_distance,"out-of-range scenery survives scaled cutoff");
 
+  // Extending terrain/model visibility must not extend the close-up ground
+  // marks. Compare emitted marks so both Flat and Smooth receive the same set.
+  struct ground_capture final : scene_backend {
+    std::vector<vector3s> marks; size_t scenery{};
+    void draw(framebuffer &frame,std::span<draw_command const> commands) override {
+      marks.clear(); scenery = 0;
+      for(auto const &c : commands) {
+        if(c.kind == drawing_kind::ground_detail) { marks.insert(marks.end(),c.ground_marks.begin(),c.ground_marks.end()); }
+        else { ++scenery; }
+      }
+      std::ranges::sort(marks); frame.draw(commands);
+    }
+  } ground_backend;
+  bool ground_unchanged{true},scenery_extended{false};
+  for(int height : {1024,32000}) {
+    view_context ground_view; perspective(ground_view,{1193,677},90.); ground_view.flags |= 0x200;
+    basis3s basis{{{0,0,16384},{0,-16384,0},{16384,0,0}}};
+    rotate(basis,0,512,data.trigonometry); rotate(basis,2,height == 1024 ? 0 : 1800,data.trigonometry);
+    auto const transform{camera_transform(ground_view,{-78400,height,-38400},basis,{4000,14000,-6000})};
+    std::vector<vector3s> close_marks; size_t near_scenery{};
+    for(double multiplier : {1.,6.,12.,16.}) {
+      ground_view.detail_distance = multiplier; framebuffer scene{1193,677}; scene.backend = &ground_backend;
+      world_renderer terrain{data}; terrain.draw(ground_view,transform,scene);
+      check(!ground_backend.marks.empty(),"ground-detail fixture contains no close marks");
+      if(multiplier == 1) { close_marks = ground_backend.marks; near_scenery = ground_backend.scenery; }
+      else { ground_unchanged &= ground_backend.marks == close_marks; scenery_extended |= ground_backend.scenery > near_scenery; }
+      std::cout << "Ground marks at " << height/32 << " m, detail " << multiplier << "x: " << ground_backend.marks.size() << '\n';
+      if(argc == 3 && (multiplier == 1 || multiplier == 12)) {
+        std::filesystem::create_directories(argv[2]); scene.save_ppm(std::filesystem::path{argv[2]}/("ground-"+std::to_string(height/32)+"m-"+std::to_string(int(multiplier))+"x.ppm"),data.palette);
+      }
+    }
+  }
+  check(ground_unchanged,"detail distance extends the ground-dot field");
+  check(scenery_extended,"ground-dot cutoff prevented distant scenery extending");
+
   auto scenario{decode_mission(read_file(std::filesystem::path{argv[1]}/"mission/t_freef.mis"))};
   simulation::mission_runtime run{data,scenario};
   for(int i{0};i<8;++i) { run.step(); }

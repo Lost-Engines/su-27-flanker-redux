@@ -69,6 +69,7 @@ or use `--detail-distance 6`. Values from `0.25` to `16` are supported;
 `1` restores the original distances. The menu saves your choice and applies it
 when you return to flight. During flight, press **Ctrl+Q**, then **O** to open
 Preferences. Higher values draw more scenery and can reduce performance.
+Small ground-detail dots keep their original close-range cutoff.
 
 Cockpit artwork and instruments keep their original bitmap detail, scaled
 proportionally with the view. Very wide fields of view can reveal the edges of

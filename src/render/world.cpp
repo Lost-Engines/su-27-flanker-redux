@@ -164,7 +164,10 @@ public:
       limits = {0x57e4, scale * 3000 >> 14, scale * 3000 >> 14, scale * 1500 >> 14, scale * 1500 >> 14, 250, 250};
     }
     for(size_t i{0}; i < limits.size(); ++i) {
-      limits[i] = static_cast<int32_t>(((limits[i] + (5816 >> i)) & 65535)*view.detail_distance);
+      // Levels 5 and 6 only subdivide for the close-up ground marks. Extending
+      // those with scenery visibility packs thousands of dots near the horizon.
+      double const distance_scale{i < 5 ? view.detail_distance : 1.0};
+      limits[i] = static_cast<int32_t>(((limits[i] + (5816 >> i)) & 65535)*distance_scale);
     }
     count = std::clamp(static_cast<int>(std::ceil(count*view.detail_distance)),1,16);
     east = narrow16(east - count * 16); north = narrow16(north - count * 16);

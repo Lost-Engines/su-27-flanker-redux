@@ -2111,3 +2111,20 @@ with the former background calculation. `opengl_scene` also checks smooth
 rendering at tower and flight heights, including banked 4K views. Local tower and
 chase comparison captures are kept in the analysis work directory under
 `work/horizon-gap/`.
+
+
+### Ground-detail range
+
+The two innermost terrain traversal levels only generate the small ground-detail
+marks. Redux now keeps their original distance limits instead of multiplying them
+by the scenery/detail-distance setting. Terrain geometry and model visibility
+still use the configured multiplier, and the existing Ground Detail toggle still
+controls whether the marks are drawn.
+
+`redux_video` compares the complete emitted mark sets at 1×, 6×, 12× and 16× for
+low-altitude and banked airborne views, and separately verifies that distant
+scenery still expands. Before the fix, the 12× low-altitude fixture submitted
+5,525 marks instead of 28; the 1,000 m fixture submitted 4,528 instead of one.
+The corrected views retain the same marks as 1×. Both drawing backends consume
+these commands. Local before/after captures are under `work/ground-detail/` in
+the analysis repository.
