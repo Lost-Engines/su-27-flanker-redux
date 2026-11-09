@@ -165,6 +165,34 @@ int main(int argc,char **argv) {
     } }
     if(argc==3) { std::filesystem::create_directories(argv[2]); wide.save_ppm(std::filesystem::path{argv[2]}/("mirrors-"+std::to_string(head[0])+"-"+std::to_string(head[1])+".ppm"),data.palette); }
   }
+  // Mirror culling must match the glass mask, including a single visible pixel
+  // at any screen edge. A bounding box alone renders empty rounded corners.
+  size_t empty_corners{},visible_edges{};
+  for(auto name : {"mirror1.bin","mirror2.bin","mirror3.bin"}) {
+    auto const &raw{data.cockpit_resources.at(name)}; binary_view record{raw};
+    mirror_geometry mirror{raw,data.trigonometry};
+    for(auto const [distance,expected] : std::array<std::pair<double,double>,7>{{{.25,.25},{1.,1.},{3.,1.},{4.,1.},{6.,1.5},{12.,3.},{16.,4.}}}) {
+      view_context reflected; reflected.detail_distance = distance;
+      mirror.camera({run.telemetry().basis,run.telemetry().position,0},reflected,{0,12000,-10000});
+      check(reflected.detail_distance == expected,"mirror detail range did not scale independently");
+    }
+    framebuffer source{mirror.stride,mirror.height}; source.clear(7);
+    for(auto size : {point2s{64,48},point2s{1280,960}}) {
+      framebuffer target{size[0],size[1]};
+      for(int x : {-mirror.width,-mirror.width+1,0,size[0]-1,int{size[0]}}) {
+        for(int y : {-mirror.height,-mirror.height+1,0,size[1]-1,int{size[1]}}) {
+          std::array<int,2> const origin{x-record.read<int16_t>(0),y-record.read<int16_t>(2)};
+          target.clear(0); mirror.blit(target,source,origin);
+          bool const painted{std::ranges::any_of(target.pixels,[](auto v) { return v != 0; })};
+          check(mirror.visible(target,origin) == painted,"mirror visibility differs from its actual glass mask");
+          bool const bounds{x < size[0] && y < size[1] && x+mirror.width > 0 && y+mirror.height > 0};
+          empty_corners += bounds && !painted; visible_edges += painted;
+        }
+      }
+    }
+  }
+  check(empty_corners && visible_edges,"mirror visibility fixture misses empty corners or visible glass");
+  std::cout << "Mirror range and 150 masked visibility cases passed (" << empty_corners << " empty corners skipped)\n";
   flight_view flight{data};
   for(double multiplier : {1.0,6.0}) {
     flight.detail_distance = multiplier; output.resize(1280,720); flight.draw(output,run);

@@ -43,6 +43,7 @@ std::optional<int32_t> curve_value(shape_curve const &curve, std::span<int16_t c
 
 std::vector<point2s> coordinates(shape_surface const &surface, std::span<clip_point const> const projected, bool const fast, point2s const centre, bool const omit_sentinel = false) {
   std::vector<clip_point> points;
+  points.reserve(surface.indices.size());
   for(auto const index : std::span{surface.indices}.first(surface.indices.size() - (omit_sentinel ? 1 : 0))) {
     if(index >= projected.size()) {
       throw format_error{"surface references a vertex outside the selected LOD"};
@@ -51,6 +52,7 @@ std::vector<point2s> coordinates(shape_surface const &surface, std::span<clip_po
   }
   if(fast && points.size() > 1) {
     std::vector<point2s> result;
+    result.reserve(points.size());
     for(auto const &p : points) {
       result.push_back({p[0], p[1]});
     }

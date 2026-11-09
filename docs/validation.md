@@ -2128,3 +2128,63 @@ scenery still expands. Before the fix, the 12× low-altitude fixture submitted
 The corrected views retain the same marks as 1×. Both drawing backends consume
 these commands. Local before/after captures are under `work/ground-detail/` in
 the analysis repository.
+
+### Close-scenery projection
+
+A close view of `otbojnik` reproduced `original fast projection overflow` at
+640x480. The fast path's distance check can admit vertices behind the near plane
+or with screen coordinates outside its signed 16-bit range. Projection now
+restarts the complete vertex batch in homogeneous coordinates in either case,
+and the caller clips its polygons before drawing. Safe fast projections retain
+their original arithmetic.
+
+`near_projection` exercises 6,720 blast-deflector, fence and Su-25 poses at
+640x480 and 3840x2160 with 90-, 60- and 30-degree fields of view, including
+30 near-plane raster draws. Core regressions cover zero/negative depth, screen
+coordinate overflow, a late invalid vertex after valid vertices, and retention
+of the visible polygon. All thirteen CTest checks pass in C++, including the
+unchanged 27 native horizon frame hashes and the crash-camera sequence.
+
+The fix is merged into Redux. Its thirteen CTest checks also pass, including
+`near_projection`, the arbitrary-resolution video checks, OpenGL rendering and
+the crash-camera sequence. Both local game executables were rebuilt with GCC.
+
+### Redux mirror rendering cost
+
+Each visible mirror renders its own reflected scene. The three resources are
+338×73, 131×297 and 130×296 pixels; increasing the main render resolution does
+not enlarge these scene buffers. Previously all three inherited the main view's
+full detail-distance multiplier, increasing terrain traversal, model detail and
+drawing-command counts even for these small images.
+
+Mirrors now use one quarter of the main detail distance, with the original 1×
+range as a floor unless the main view itself is set below 1×. Thus the default
+6× uses 1.5× mirrors, and 12× uses 3× mirrors. The main view and TV are unchanged.
+Visibility checks use the actual glass spans, avoiding an entire scene draw when
+only an empty corner of the resource's rectangle intersects the screen.
+
+Callgrind identified substantial allocation overhead alongside traversal, model
+projection and rasterization. Queued terrain/effect drawing commands now move
+into the final command list instead of copying their vertex arrays. Known-size
+polygon and model-coordinate arrays reserve their storage once. Before changing
+mirror detail, both 4K benchmark captures remained byte-for-byte identical after
+these allocation changes.
+
+Local GCC Release software-renderer measurements at 12× detail, using fixed
+mission states and the median of six warm draws per mirror:
+
+| Scene | Three mirrors before | Three mirrors after | Commands before → after |
+| --- | ---: | ---: | ---: |
+| `t_ftoff.mis` | 14.60 ms | 3.89 ms | 18,355 → 3,971 |
+| `t_freef.mis` | 10.72 ms | 2.09 ms | 9,585 → 1,794 |
+
+These are mirror CPU costs, not GPU timings or total frame rates. The takeoff
+profile fell from 307 million to 82 million instructions for three iterations
+of all three mirrors. Timings, profiler output, benchmark source and 4K captures
+are local intermediates under `work/mirror-performance/` in the analysis repo.
+
+All thirteen CTest checks pass. `redux_video` adds the range boundary cases and
+150 comparisons between mirror visibility and the pixels actually copied by its
+mask, including rounded corners and one-pixel intersections. Existing panoramic
+cockpit and OpenGL mirror/TV checks also pass. Both 4K cockpit comparisons were
+inspected after the range reduction.

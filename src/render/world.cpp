@@ -3,6 +3,7 @@
 #include <bit>
 #include <cmath>
 #include <cstdlib>
+#include <iterator>
 #include <numeric>
 #include <utility>
 #include "render/clip.h"
@@ -917,13 +918,13 @@ void world_renderer::draw(view_context view, model_transform const &camera, fram
   }};
   sort(0, static_cast<ptrdiff_t>(order.size()) - 1);
   for(auto const index : order) {
-    auto const &item{queue[index]};
+    auto &item{queue[index]};
     if(item.model != 0) {
       renderer.flags = 1;
       renderer.distance_key = static_cast<uint16_t>(item.distance);
       renderer.draw(data.registry.at(item.model), item.transform, item.parameters, 0, true);
     } else {
-      renderer.commands.insert(renderer.commands.end(), item.commands.begin(), item.commands.end());
+      renderer.commands.insert(renderer.commands.end(), std::make_move_iterator(item.commands.begin()), std::make_move_iterator(item.commands.end()));
     }
   }
   random_state = renderer.random_state();

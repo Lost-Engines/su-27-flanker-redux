@@ -144,6 +144,7 @@ void framebuffer::polygon(draw_command const &command) {
     return;
   }
   std::vector<point2s> points;
+  points.reserve(command.points.size());
   for(auto const &p : command.points) {
     points.push_back({narrow16(p[0] + origin[0]), narrow16(p[1] + origin[1])});
   }
@@ -161,6 +162,7 @@ void framebuffer::polygon(draw_command const &command) {
     return;
   }
   std::vector<edge> edges;
+  edges.reserve(points.size());
   for(size_t i{0}; i < points.size(); ++i) {
     auto a{points[i]};
     auto b{points[(i + points.size() - 1) % points.size()]};
