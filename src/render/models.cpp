@@ -308,16 +308,16 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
   size_t surface_count{node.surfaces.size()};
   size_t vertex_count{node.vertices.size()};
   if(!node.lod.empty()) {
-    shape_lod const *selected{nullptr};
+    auto const lod_distance{screen_lod_distance(view,transform.position,distance_key)};
+    shape_lod const *selected{nullptr}; bool visible{force};
     for(auto const &level : node.lod) {
-      if(distance_key < level.threshold) {
+      visible = visible || distance_key < level.threshold;
+      if(lod_distance < level.threshold) {
         selected = &level;
       }
     }
     if(selected == nullptr) {
-      if(!force) {
-        return;
-      }
+      if(!visible) { return; }
       selected = &node.lod.front();
     }
     detail_flags = selected->flags;

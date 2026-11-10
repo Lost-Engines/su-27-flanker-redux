@@ -120,8 +120,8 @@ int main(int const argc, char const *const *const argv) try {
         << "--flight         Fly the selected mission with live cockpit instruments\n"
         << "--inspect        Browse the scenery without simulation\n"
         << "--model NAME     Open the model inspector instead\n"
-        << "--renderer MODE  flat (software) or smooth (OpenGL, default)\n"
-        << "--detail-distance N  Multiply visibility and LOD distances, 0.25..16 (default 6)\n"
+        << "--renderer MODE  flat (software, default) or smooth (OpenGL)\n"
+        << "--detail-distance N  Multiply visibility range, 0.25..16 (default 6)\n"
         << "--resolution WxH Render at a fixed resolution, or auto for window pixels (default)\n"
         << "--fov DEGREES    Horizontal FOV, 30..150; default preserves original vertical FOV\n"
         << "--scale N        Initial window scale; 0 fits the desktop (default)\n"
@@ -333,6 +333,7 @@ int main(int const argc, char const *const *const argv) try {
   bool shadows{false};
   double previous{glfwGetTime()};
   size_t frames{0};
+  std::vector<uint32_t> presentation_pixels;
   while(true) {
     if(!display.poll()) {
       if(editor) {
@@ -691,7 +692,8 @@ int main(int const argc, char const *const *const argv) try {
       }
     }
     if(!high_resolution) { scene_frame.clear(0); scene_frame.fit(frame); }
-    display.present(scene_frame.rgba(options ? options->palette() : (browsing || debrief || network_options) && editor ? editor->palette() : flight && !browsing && !debrief && !options && !network_options && (!peer || (network_runtime && runtime->network_ready())) ? flight->palette() : data.palette),resolution);
+    scene_frame.rgba(options ? options->palette() : (browsing || debrief || network_options) && editor ? editor->palette() : flight && !browsing && !debrief && !options && !network_options && (!peer || (network_runtime && runtime->network_ready())) ? flight->palette() : data.palette,presentation_pixels);
+    display.present(presentation_pixels,resolution);
     ++frames;
     if(frame_limit > 0 && frames >= static_cast<size_t>(frame_limit)) {
       break;

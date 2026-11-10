@@ -38,7 +38,9 @@ public:
   std::vector<uint32_t> colour_pixels;
   bytes colour_coverage;
   uint8_t ground_detail_colour(point2s position) const;
-  void draw(std::span<draw_command const> commands);
+  // Smooth uses the same indexed pass to obtain each ground batch's sampled
+  // colour before submitting the commands to OpenGL.
+  void draw(std::span<draw_command const> commands,std::vector<uint8_t> *ground_colours = nullptr);
   void polygon(draw_command const &command);
   void line(point2s a, point2s b, uint8_t colour);
   void bitmap(std::span<uint8_t const> record, point2s point, uint8_t colour);
@@ -47,11 +49,14 @@ public:
   void save_ppm(std::filesystem::path const &path, std::array<rgb, 256> const &palette) const;
   void save_indices(std::filesystem::path const &path) const;
   std::vector<uint32_t> rgba(std::array<rgb, 256> const &palette) const;
+  // Reuse display storage across frames and window-size changes.
+  void rgba(std::array<rgb,256> const &palette,std::vector<uint32_t> &result) const;
   int width{640};
   int height{480};
   point2s origin{320, 240};
   bytes pixels;
 private:
+  void mark_span(size_t at,size_t count);
   bytes shadow_receivers;
   shadow_layer active_shadow{shadow_layer::none};
 };

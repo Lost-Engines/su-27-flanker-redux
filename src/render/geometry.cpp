@@ -242,4 +242,20 @@ int32_t model_distance(prepared_model const &model, vector3s const &point, int16
   return shift > 0 ? std::min(32767, shift_left(value, static_cast<unsigned>(shift))) : value >> ((-shift) & 31);
 }
 
+int32_t screen_lod_distance(view_context const &view, vector3i const &position, int32_t const distance) {
+  // Retain twice the original 640x480/60-degree pixel detail. Increasing draw
+  // distance alone need not retain every tiny surface, while zooming in or
+  // increasing resolution earns proportionally more of the authored detail.
+  constexpr double reference_focal{321.0 * 12288 / 7094};
+  double const focal{double(view.centre[0]) * view.scales[0] / view.scales[2]};
+  double const pixel_range{std::max(1.0,2 * focal / reference_focal)};
+  if(view.detail_distance <= pixel_range || position[2] <= 0 || distance <= 0) { return distance; }
+  auto const radial{approximate_distance(position)};
+  if(radial <= 0) { return distance; }
+  // At a wide FOV the sides project larger than a radial-distance test suggests.
+  // Use camera depth to avoid simplifying those objects too early.
+  double const factor{std::max(1.0,view.detail_distance / pixel_range * position[2] / radial)};
+  return static_cast<int32_t>(std::min(65535.0,distance * factor));
+}
+
 } // namespace flanker

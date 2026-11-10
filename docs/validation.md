@@ -2188,3 +2188,141 @@ All thirteen CTest checks pass. `redux_video` adds the range boundary cases and
 mask, including rounded corners and one-pixel intersections. Existing panoramic
 cockpit and OpenGL mirror/TV checks also pass. Both 4K cockpit comparisons were
 inspected after the range reduction.
+
+### Supplied demo recordings
+
+The curated bundle now includes the 118 `.trk` files distributed with SCE 1.5:
+22 main demonstration/training flights and 96 bonus recordings. Mission and
+recording extensions are both listed in the Open dialog, with the existing demo
+filter selecting files containing recorded inputs. Run/Start selects playback
+for a recording. Opening a track preserves its initial format, weather, seed and
+input stream; the earlier unconditional live-mission preparation discarded that
+stream. New user recordings use `.trk`; older `.mis` recordings remain readable.
+
+The existing `--replay FILE` option accepts a bundled filename such as
+`aeros_s.trk`, a path relative to the bundled mission folder, or an external file.
+A private Xvfb run launched `--replay AEROS_S.TRK` from outside the game directory
+and captured the flight cockpit. The converter reproduces all 2,112 selected
+resource files, with no changes to previously bundled resource bytes.
+
+All 115 intact `.trk` recordings play through to their exact end ticks in C++.
+The three remaining source files, `ME73S27.TRK`, `SPD_REC.TRK` and `WES'S.TRK`,
+are truncated. Their bytes are preserved, and the editor validates the input
+stream before entering playback so it can display a normal file-format error.
+
+The full replay sweep exposed two additional lifetime/input cases: the smoke
+switch could retain a handle after its trail expired, and a target-view key
+could arrive before a delayed launch had any followed aircraft. Destruction
+now clears the smoke handles; target selection waits for a valid subject.
+
+All sixteen CTest checks pass. Browser tests check both extensions, the demo
+filter and briefing, byte-identical track state through constructor/Open/Run,
+Play dispatch and rejection of all three truncated files. CTest includes full
+solo-aerobatic and smoke-toggle replays plus a bounded campaign replay through
+the pre-launch target-view input. The complete two-hour campaign tracks are
+checked separately from CI. Sweep results and window captures are local under
+`work/supplied-recordings/` in the analysis repository.
+
+The merge into Redux passes all sixteen CTest checks as well. Private window
+runs also launch the main landing demo in Smooth at 1280×720, and a bonus track
+using a bundled relative path containing a space in Flat. Both produce flight
+views and exit normally. The same converter verifies Redux's 2,112-file bundle.
+
+### OpenGL CI test workload
+
+The Linux job for `8eb67cc` timed out `opengl_scene` at 30.02 seconds. The test
+had repeated its complete seven-position/three-background ground-detail matrix
+at 4K, converting and comparing both full framebuffers for each tiny batch of
+marks. It also rendered all 64 intermediate orbit frames from an interactive
+crash reproduction. These checks run in Debug with Mesa software rendering in CI.
+
+The complete matrix remains at native and mirror sizes, with one additional 4K
+case for the large-stride/off-screen-sample path: 43 full-image comparisons.
+The interpolation test counts colours inside the triangle instead of inserting
+the entire background into a set. Vsync is disabled for this test. Orbit coverage
+renders the offending pose (eleven left steps) and a following right step, with
+an assertion that the first pose includes an off-screen ground sample. The test
+flushes its existing progress output so a failure retains useful context.
+
+The 30-second test timeout is unchanged. Locally, with GCC Debug, two CPUs and
+Mesa software rendering (`LP_NUM_THREADS=2`), the revised C++ test passes in
+5.18 seconds; Release passes in 0.77 seconds. Debug builds, profiler timings and
+CI log excerpts are local intermediates under `work/opengl-ci/` in the analysis
+repository. Native image transfer, interpolation, painter ordering, clipped
+marks, subview copies, cockpit/TV modes and presentation checks are retained.
+
+Redux retains the four native-size altitude/bank horizon combinations and one
+banked 4K horizon case, instead of repeating all combinations at 4K. Its shadow,
+mirror/TV, odd-window-size and pointer-mapping checks remain in the test. In the
+same two-CPU GCC Debug/Mesa setup, the profiled workload falls from 31.4 to
+7.7 seconds; the actual CTest executable passes in 7.86 seconds. Release passes
+in 1.21 seconds. The ground-detail section falls from 19.2 to 1.8 seconds and
+the orbit section from 4.5 to 0.2 seconds. The test keeps its 30-second timeout.
+
+## 4K Flat rendering and screen-size model detail
+
+Flat software rendering is the Redux default again. Saved renderer preferences
+and `--renderer` overrides still apply. A fresh-settings application capture at
+3840×2160 matches an explicit Flat launch exactly.
+
+The software rasteriser retains its inclusive edges, stable edge ordering and
+four/eight-pixel stipple phase, including odd framebuffer strides. Active edges
+use stable insertion sorting; opaque stipples and masked bitmap runs use bulk
+writes. Upscaled indexed cockpit layers merge repeated source pixels into spans.
+Unbounded instruments draw directly into the cockpit layer instead of copying
+the whole layer into and out of a temporary surface for each group. Clipped
+instruments retain the cropped path. Display conversion uses a separate indexed
+lookup loop and reuses its output allocation between frames.
+
+Model LOD uses the existing authored levels with a pixel-density budget of
+`max(1, 2*focal_pixels/native_focal_pixels)`, capped by the requested detail range.
+The native reference is the original 640×480, 60° projection. Camera depth
+compensates for larger apparent sizes at wide-FOV edges. Resolution and zoom
+therefore retain more detail, while extending visibility alone need not keep
+subpixel surfaces. Original distance keys still govern visibility, light sizes,
+shadows and painter ordering. An otherwise visible model keeps its coarsest
+level when the pixel budget is exceeded; screen-size LOD does not discard it.
+
+Measurements below use GCC 15 Release on a Xeon E5-2699A v4, at 3840×2160 and
+12× detail, with mirrors enabled. Each supplied mission advances eight simulation
+steps and is then held still for seventeen rendered frames; the first is a
+warm-up. CPU times combine the median view-construction and colour-conversion
+measurements. They exclude simulation stepping, texture upload, window
+presentation and vsync, so these are not gameplay FPS figures.
+
+| View | Before (ms) | After (ms) | Speedup |
+| --- | ---: | ---: | ---: |
+| Take-off cockpit, 90° | 80.8 | 23.0 | 3.5× |
+| Take-off cockpit, 120° | 101.6 | 25.1 | 4.0× |
+| Take-off external, 90° | 51.9 | 19.0 | 2.7× |
+| Take-off external, 120° | 51.8 | 17.1 | 3.0× |
+| Free flight cockpit, 90° | 87.1 | 29.1 | 3.0× |
+| Free flight cockpit, 120° | 108.8 | 34.0 | 3.2× |
+| Free flight external, 90° | 55.1 | 23.5 | 2.3× |
+| Free flight external, 120° | 57.9 | 24.9 | 2.3× |
+
+A separate busy-city Flat fixture at 120° emits 27,990 commands instead of
+39,066, with the same 19,653 queued items. Across six 4K airfield/coast/city
+captures at 90°/120° and eight complete cockpit/external captures, model LOD
+changes fewer than 0.159% of pixels. The raster/submission changes
+before enabling pixel LOD matched all twelve Flat/Smooth scenery captures
+byte-for-byte. Eight complete Flat captures also matched byte-for-byte after
+the overlay, instrument-copy and display-conversion changes were isolated from
+the LOD adjustment.
+
+Private differential checks compare 48 patterned polygon cases and 63 fractional
+scaling/transparency cases with the previous rasteriser. Permanent core checks
+retain eight patterned-image hashes and twelve scaling/bitmap/colour-layer
+hashes from that reference, plus presentation-buffer resizing and reuse.
+Video checks cover near-model detail, zoom/resolution changes, wide-FOV edges,
+actor visibility keys and retention of a simpler aircraft model.
+All sixteen Release and Debug CTest checks pass; the final Debug suite takes
+5.78 seconds locally. Raster and core-regression sources also pass targeted
+ASan/UBSan checks. The CI timeout and workload limits are unchanged.
+
+The earlier Smooth optimisation batches its indexed sample pass and avoids
+redundant OpenGL state changes; its full-colour scenery comparisons are also
+pixel-identical before the LOD change. Smooth still performs CPU indexed drawing
+and a full image readback for compositing. Its Mesa software-OpenGL timings are
+not a hardware-GPU comparison. Benchmark sources, profiles, logs and captures
+remain local under `work/busy-rendering/` in the analysis repository.

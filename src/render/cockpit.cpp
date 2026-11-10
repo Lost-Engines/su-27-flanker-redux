@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <format>
+#include <optional>
 #include "render/instruments/gauges.h"
 #include "render/instruments/hdd.h"
 #include "render/instruments/overlays.h"
@@ -110,12 +111,18 @@ void cockpit_renderer::commands(framebuffer &target, std::span<command const> co
     int const x1{std::min(target.width - 1, origin[0] + clip[2])};
     int const y1{std::min(target.height - 1, origin[1] + clip[3])};
     if(x0 <= x1 && y0 <= y1) {
-      framebuffer scratch{x1 - x0 + 1, y1 - y0 + 1};
-      scratch.inherit_backend(target);
-      scratch.origin = short_point({origin[0] - x0, origin[1] - y0});
-      for(int y{0}; y < scratch.height; ++y) {
-        scratch.copy_span(static_cast<size_t>(y * scratch.width), target, static_cast<size_t>((y0 + y) * target.width + x0), static_cast<size_t>(scratch.width));
-      }
+      // Unbounded gauges need no clipped copy of the entire cockpit layer.
+      // Wide-FOV layers can be several times larger than the native cockpit.
+      std::optional<framebuffer> cropped;
+      auto const saved_origin{target.origin};
+      if(x0 != 0 || y0 != 0 || x1 != target.width-1 || y1 != target.height-1) {
+        cropped.emplace(x1-x0+1,y1-y0+1); cropped->inherit_backend(target);
+        cropped->origin = short_point({origin[0]-x0,origin[1]-y0});
+        for(int y{0};y<cropped->height;++y) {
+          cropped->copy_span(static_cast<size_t>(y*cropped->width),target,static_cast<size_t>((y0+y)*target.width+x0),static_cast<size_t>(cropped->width));
+        }
+      } else { target.origin = short_point(origin); }
+      auto &scratch{cropped ? *cropped : target};
       for(auto const &c : list.subspan(begin, end - begin)) {
         switch(c.kind) {
         case command_kind::line:
@@ -220,9 +227,10 @@ void cockpit_renderer::commands(framebuffer &target, std::span<command const> co
           break;
         }
       }
-      for(int y{0}; y < scratch.height; ++y) {
-        target.copy_span(static_cast<size_t>((y0 + y) * target.width + x0), scratch, static_cast<size_t>(y * scratch.width), static_cast<size_t>(scratch.width));
-      }
+      if(cropped) { for(int y{0};y<scratch.height;++y) {
+        target.copy_span(static_cast<size_t>((y0+y)*target.width+x0),scratch,static_cast<size_t>(y*scratch.width),static_cast<size_t>(scratch.width));
+      } }
+      target.origin = saved_origin;
     }
     begin = end;
   }

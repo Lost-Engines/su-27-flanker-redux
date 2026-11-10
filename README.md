@@ -12,7 +12,7 @@ The game resources and missions are included. No separate installation is needed
 - Resize the window while playing, or choose a fixed rendering resolution.
 - Set the field of view to suit your display.
 - Inspect a crash site with camera rotation and zoom; press Escape to return to the mission editor.
-- See aircraft and scenery farther away, with detailed models retained at six times the original distances.
+- See aircraft and scenery farther away, with detail adjusted to their size on screen.
 
 ## Getting started
 
@@ -63,9 +63,10 @@ black bars appear when the aspect ratios differ. `--fov` accepts 30–150 degree
 `--scale N` sets the initial window size as a multiple of the fixed resolution,
 or of 640×480 in automatic mode; the default fits the desktop.
 
-Detail distance defaults to **6×** the original visibility and model-detail
-ranges. Change it under **File → Program Setup → Preferences → Graphics**,
-or use `--detail-distance 6`. Values from `0.25` to `16` are supported;
+Detail distance defaults to **6×** the original visibility range. Model detail
+also follows resolution and field of view, so distant objects use simpler models
+when their extra detail would be too small to see. Change it under
+**File → Program Setup → Preferences → Graphics**, or use `--detail-distance 6`. Values from `0.25` to `16` are supported;
 `1` restores the original distances. The menu saves your choice and applies it
 when you return to flight. During flight, press **Ctrl+Q**, then **O** to open
 Preferences. Higher values draw more scenery and can reduce performance.
@@ -80,9 +81,10 @@ layout, centred and scaled to fit. Both Flat and Smooth render the outside world
 at the selected resolution.
 
 **File → Program Setup → Preferences** controls sound, mirrors, ground detail,
-rendering mode and the editor's units and colours. Flat software rendering is
-the default; Smooth interpolates model, terrain and sky colours. Rear-view
-mirrors are enabled by default.
+rendering mode and the editor's units and colours. Flat software rendering is the
+default. Smooth interpolates model, terrain and sky colours through OpenGL; it
+can be substantially slower at high resolutions. Rear-view mirrors are enabled
+by default.
 `--renderer flat` or `--renderer smooth` overrides the saved choice for a launch.
 Rendering changes apply to the next flight.
 

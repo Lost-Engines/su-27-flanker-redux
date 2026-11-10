@@ -34,5 +34,8 @@ int16_t outcode(int16_t x, int16_t y, int16_t z);
 std::vector<clip_point> project_vertices(prepared_model &model, std::span<vector3s const> points);
 int32_t facing(prepared_model const &model, vector3s const &point, vector3s const &normal);
 int32_t model_distance(prepared_model const &model, vector3s const &point, int16_t detail_shift, double distance_multiplier = 1.0);
+// Limit authored model complexity by projected pixel density. Visibility, light
+// sizes, effects and painter-order keys continue to use the original distance.
+int32_t screen_lod_distance(view_context const &view, vector3i const &position, int32_t distance);
 
 } // namespace flanker

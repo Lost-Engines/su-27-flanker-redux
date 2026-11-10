@@ -74,6 +74,28 @@ int main(int argc,char **argv) {
   check(std::abs(model_distance(far,{0,0,0},5,6.0)-10000) <= 2,"scenery distance scaled after saturation");
   check(model_distance(far,{0,0,0},5,6.0) > metadata.maximum_distance,"out-of-range scenery survives scaled cutoff");
 
+  // Model complexity follows pixel density without changing actor visibility,
+  // light size or sorting keys. Compare a small aircraft and a close-up of it.
+  view_context lod_view; perspective(lod_view,{3840,2160},120.0); lod_view.detail_distance = 12;
+  auto const centre_lod{screen_lod_distance(lod_view,{0,0,128000},250)};
+  check(centre_lod > 250,"wide FOV did not reduce excessive model detail");
+  check(screen_lod_distance(lod_view,{128000,0,128000},333) <= centre_lod+2,"wide-FOV edges simplified before equivalent central objects");
+  auto const low_resolution{lod_view}; perspective(lod_view,{7680,4320},120.0);
+  check(screen_lod_distance(lod_view,{0,0,128000},250) < centre_lod,"higher resolution did not earn more model detail");
+  perspective(lod_view,{3840,2160},30.0);
+  check(screen_lod_distance(lod_view,{0,0,128000},250) == 250,"zoomed models lost requested detail");
+  lod_view = low_resolution; lod_view.detail_distance = 1;
+  check(screen_lod_distance(lod_view,{0,0,128000},250) == 250,"original-distance model LOD changed");
+  auto const model_commands{[&](view_context const &context,int32_t z,int32_t distance,bool force = true) {
+    model_renderer renderer{data,context}; renderer.distance_key = distance;
+    renderer.draw("su27",{identity_basis(),{0,0,z},0},{},0,force);
+    return renderer.commands.size();
+  }};
+  auto const full{model_commands(lod_view,128000,250)},reduced{model_commands(low_resolution,128000,250)};
+  check(reduced > 0 && reduced < full,"small aircraft was not retained with a simpler authored model");
+  check(model_commands(low_resolution,128000,2000,false) > 0,"pixel LOD discarded an otherwise visible model");
+  check(model_commands(lod_view,3200,6) == model_commands(low_resolution,3200,6),"nearby aircraft lost detail");
+
   // Extending terrain/model visibility must not extend the close-up ground
   // marks. Compare emitted marks so both Flat and Smooth receive the same set.
   struct ground_capture final : scene_backend {

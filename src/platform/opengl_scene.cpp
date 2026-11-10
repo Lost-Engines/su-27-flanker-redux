@@ -125,9 +125,27 @@ void opengl_scene::draw(framebuffer &target, std::span<draw_command const> comma
   implementation::restore restore{s};
   s.begin(target);
   auto const &palette{target.scene_palette};
+  // Keep the indexed sample semantics, but draw the software commands in one
+  // batch. In particular, the shadow receiver mask must span the whole scene.
+  std::vector<uint8_t> ground_colours; target.draw(commands,&ground_colours); size_t ground_index{};
+  bool native_projection{false},blending{false},stippling{false},smooth_shading{false};
+  uint32_t current_colour{65536}; int current_point_size{1};
+  shadow_layer current_shadow{shadow_layer::none};
+  std::array<uint8_t,128> current_mask{}; bool have_mask{false};
+  auto const pipeline{[&](bool native,bool blend = false,bool stipple = false,bool smooth = false) {
+    if(native != native_projection) { projection(target.width,target.height,native); native_projection = native; }
+    if(blend != blending) { if(blend) { glEnable(GL_BLEND); } else { glDisable(GL_BLEND); } blending = blend; }
+    if(stipple != stippling) { if(stipple) { glEnable(GL_POLYGON_STIPPLE); } else { glDisable(GL_POLYGON_STIPPLE); } stippling = stipple; }
+    if(smooth != smooth_shading) { glShadeModel(smooth ? GL_SMOOTH : GL_FLAT); smooth_shading = smooth; }
+  }};
+  auto const ink{[&](uint8_t index,uint8_t alpha = 255) {
+    uint32_t const key{uint32_t{index} | uint32_t{alpha}<<8};
+    if(key != current_colour) { colour(palette,index,alpha); current_colour = key; }
+  }};
+  auto const point_size{[&](int size) { if(size != current_point_size) { glPointSize(static_cast<GLfloat>(size)); current_point_size = size; } }};
   bool const shadows{std::ranges::any_of(commands,[](auto const &c) { return c.shadow == shadow_layer::shadow; })};
   if(shadows) { glStencilMask(255); glClearStencil(1); glClear(GL_STENCIL_BUFFER_BIT); }
-  auto const pixel{[&](int x,int y,uint8_t index) { colour(palette,index); glVertex2f(static_cast<float>(x)+.5F,static_cast<float>(y)+.5F); }};
+  auto const pixel{[&](int x,int y,uint8_t index) { ink(index); glVertex2f(static_cast<float>(x)+.5F,static_cast<float>(y)+.5F); }};
   auto const bitmap{[&](std::span<uint8_t const> raw,point2s point,uint8_t index) {
     binary_view const bits{raw}; auto const w{bits.read<uint16_t>(0)},hf{bits.read<uint16_t>(2)},stride{bits.read<uint16_t>(8)};
     int const h{hf&32767},x0{point[0]+target.origin[0]-bits.read<int16_t>(4)},y0{point[1]+target.origin[1]-bits.read<int16_t>(6)};
@@ -144,91 +162,51 @@ void opengl_scene::draw(framebuffer &target, std::span<draw_command const> comma
     glEnd();
   }};
   for(auto const &c : commands) {
-    if(shadows && c.shadow != shadow_layer::none) {
-      glEnable(GL_STENCIL_TEST);
-      if(c.shadow == shadow_layer::shadow) { glStencilMask(0); glStencilFunc(GL_EQUAL,1,255); glStencilOp(GL_KEEP,GL_KEEP,GL_KEEP); }
-      else { glStencilMask(255); glStencilFunc(GL_ALWAYS,c.shadow == shadow_layer::receiver ? 1 : 0,255); glStencilOp(GL_KEEP,GL_KEEP,GL_REPLACE); }
-    } else { glDisable(GL_STENCIL_TEST); }
+    auto const shadow{shadows ? c.shadow : shadow_layer::none};
+    if(shadow != current_shadow) {
+      if(shadow == shadow_layer::none) { glDisable(GL_STENCIL_TEST); }
+      else {
+        glEnable(GL_STENCIL_TEST);
+        if(shadow == shadow_layer::shadow) { glStencilMask(0); glStencilFunc(GL_EQUAL,1,255); glStencilOp(GL_KEEP,GL_KEEP,GL_KEEP); }
+        else { glStencilMask(255); glStencilFunc(GL_ALWAYS,shadow == shadow_layer::receiver ? 1 : 0,255); glStencilOp(GL_KEEP,GL_KEEP,GL_REPLACE); }
+      }
+      current_shadow = shadow;
+    }
     if(c.kind==drawing_kind::fill) {
       if(auto p=prepare_opengl_polygon(c,target.width,target.height,target.origin)) {
-        projection(target.width,target.height,true); opaque();
-        if(p->blend) { glEnable(GL_BLEND); }
-        if(p->stipple) { glEnable(GL_POLYGON_STIPPLE); glPolygonStipple(p->mask.data()); }
-        if(p->smooth) { glShadeModel(GL_SMOOTH); }
+        pipeline(true,p->blend,p->stipple,p->smooth);
+        if(p->stipple && (!have_mask || current_mask != p->mask)) { glPolygonStipple(p->mask.data()); current_mask = p->mask; have_mask = true; }
         glBegin(p->radial ? GL_TRIANGLE_FAN : GL_POLYGON);
-        for(size_t i{0}; i < p->points.size(); ++i) {
-          colour(palette, p->colours[i], p->alphas.empty() ? p->alpha : p->alphas[i]);
-          glVertex2i(p->points[i][0], p->points[i][1]);
-        }
+        for(size_t i{0}; i<p->points.size(); ++i) { ink(p->colours[i],p->alphas.empty() ? p->alpha : p->alphas[i]); glVertex2i(p->points[i][0],p->points[i][1]); }
         glEnd();
       }
     } else {
-      projection(target.width, target.height, false);
-      opaque();
       switch(c.kind) {
       case drawing_kind::line:
       case drawing_kind::point:
       case drawing_kind::sprite:
-        if(auto marks=prepare_opengl_marks(c, target.width, target.height, target.origin)) {
-          projection(target.width, target.height, true);
-          colour(palette, c.colour);
-          glPointSize(marks->point_size);
+        if(auto marks=prepare_opengl_marks(c,target.width,target.height,target.origin)) {
+          pipeline(true); ink(c.colour); point_size(marks->point_size);
           glBegin(marks->line ? GL_LINE_STRIP : GL_POINTS);
-          for(auto p : marks->points) {
-            glVertex2i(p[0], p[1]);
-          }
-          glEnd();
-          glPointSize(1);
-        }
-        break;
+          for(auto p : marks->points) { glVertex2i(p[0],p[1]); } glEnd(); point_size(1);
+        } break;
       case drawing_kind::image:
         if(c.image) {
-          auto const &im{*c.image};
-          glBegin(GL_POINTS);
-          for(auto p : c.points) {
-            for(int y{0}; y < im.height; ++y) {
-              for(int x{0}; x < im.width; ++x) {
-                auto const at{static_cast<size_t>(y * im.width + x)};
-                if(im.coverage[at]) {
-                  pixel(p[0] + target.origin[0] - im.origin_x + x, p[1] + target.origin[1] - im.origin_y + y, im.pixels[at]);
-                }
-              }
-            }
-          }
-          glEnd();
-        }
-        break;
+          pipeline(false); point_size(1);
+          auto const &im{*c.image}; glBegin(GL_POINTS);
+          for(auto p : c.points) { for(int y{0}; y<im.height; ++y) { for(int x{0}; x<im.width; ++x) {
+            auto const at{static_cast<size_t>(y*im.width+x)}; if(im.coverage[at]) { pixel(p[0]+target.origin[0]-im.origin_x+x,p[1]+target.origin[1]-im.origin_y+y,im.pixels[at]); }
+          } } } glEnd();
+        } break;
       case drawing_kind::ground_detail:
         if(!c.ground_marks.empty()) {
-          auto const first{c.ground_marks.front()};
-          uint8_t const index{target.ground_detail_colour({first[1], first[2]})};
-          for(auto p : c.ground_marks) {
-            if(p[0] < 1) {
-              glBegin(GL_POINTS);
-              pixel(p[1] + target.origin[0], p[2] + target.origin[1], index);
-              glEnd();
-            } else {
-              bitmap(c.ground_bitmaps[static_cast<size_t>(p[0] & 7)], {p[1], p[2]}, index);
-            }
-          }
-        }
-        break;
-      default:
-        break;
+          pipeline(false); point_size(1);
+          uint8_t const index{ground_colours.at(ground_index++)};
+          for(auto p : c.ground_marks) { if(p[0]<1) { glBegin(GL_POINTS); pixel(p[1]+target.origin[0],p[2]+target.origin[1],index); glEnd(); } else { bitmap(c.ground_bitmaps[static_cast<size_t>(p[0]&7)],{p[1],p[2]},index); } }
+        } break;
+      default: break;
       }
     }
-    // The engine also uses indexed samples for ground-detail colour decisions.
-    target.draw(std::span{&c, size_t{1}});
-  }
-  std::vector<uint32_t> raw(target.pixels.size());
-  glReadPixels(0, 0, target.width, target.height, GL_RGBA, GL_UNSIGNED_BYTE, raw.data());
-  if(glGetError() != GL_NO_ERROR) {
-    throw format_error{"OpenGL scene rendering failed"};
-  }
-  target.colour_pixels.resize(raw.size());
-  target.colour_coverage.assign(raw.size(), 255);
-  for(int y{0}; y < target.height; ++y) {
-    std::copy_n(raw.begin() + static_cast<ptrdiff_t>((target.height - 1 - y) * target.width), target.width, target.colour_pixels.begin() + static_cast<ptrdiff_t>(y * target.width));
   }
 }
 } // namespace flanker
