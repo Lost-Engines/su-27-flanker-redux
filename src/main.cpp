@@ -480,6 +480,15 @@ int main(int const argc, char const *const *const argv) try {
         if(control.activated == 1) { disconnect(); browsing = true; crash_prompt = false; audio.reset(); display.capture(false); continue; }
         if(control.activated == 2) { crash_prompt = false; accumulated = 0; previous = glfwGetTime(); continue; }
         accumulated = 0;
+      } else if(exit_menu && takeover_prompt) {
+        auto const control{takeover_dialog.update(flanker::gui::input::read(display))};
+        if(control.activated == 1 || display.pressed(GLFW_KEY_Y)) {
+          runtime->take_control(); takeover_prompt = exit_menu = false; accumulated = 0; previous = glfwGetTime(); continue;
+        }
+        if(control.activated == 2 || display.pressed(GLFW_KEY_N)) {
+          runtime->resume(); takeover_prompt = exit_menu = false; accumulated = 0; previous = glfwGetTime(); continue;
+        }
+        accumulated = 0;
       } else if(exit_menu) {
         interrupt_dialog.get(1026).enabled = !runtime->replaying() && !peer && !network_ended;
         interrupt_dialog.get(1015).enabled = runtime->can_recover() && !peer;
@@ -618,7 +627,7 @@ int main(int const argc, char const *const *const argv) try {
       if(exit_menu || crash_prompt) {
         // Keep the flight palette intact; only the dialog rectangle uses UI colours.
         flanker::framebuffer overlay; overlay.coverage.resize(overlay.pixels.size());
-        flanker::gui::painter paint{overlay}; (crash_prompt ? crash_dialog : interrupt_dialog).draw(paint);
+        flanker::gui::painter paint{overlay}; auto const &dialog{crash_prompt ? crash_dialog : takeover_prompt ? takeover_dialog : interrupt_dialog}; dialog.draw(paint);
         if(!flight_notice.empty()) { font.draw(overlay,8,464,flight_notice,15); }
         overlay.colour_pixels = overlay.rgba(flanker::gui::palette(data.palette)); overlay.colour_coverage = overlay.coverage;
         frame.fit(overlay);

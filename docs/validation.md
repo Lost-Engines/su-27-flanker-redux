@@ -2326,3 +2326,66 @@ pixel-identical before the LOD change. Smooth still performs CPU indexed drawing
 and a full image readback for compositing. Its Mesa software-OpenGL timings are
 not a hardware-GPU comparison. Benchmark sources, profiles, logs and captures
 remain local under `work/busy-rendering/` in the analysis repository.
+
+## Legacy demo camera timing and taking control
+
+Sweep 2 exposed a presentation integration error: the R-77 drawing position
+updated at 16 Hz while its chase controller advanced on the 128 Hz clock.
+Within one coarse tick the displayed follow distance cycled between roughly
+2 and 67 metres. This exceeds fixed-point rounding by several orders of
+magnitude. The original compatibility timer (0x42adf2, 0x416b9a–0x416c16) uses
+a coarse camera clock with the same capped, 20 ms render-time extrapolation
+for the camera and subject. That timing is now connected to legacy recordings.
+
+The original chase target (0x42d050) obtains a simulation pose through virtual
+slot +0x48: ordinary actors return +0x13 (0x4017e0), and the player returns
++0x21c (0x4080a0). The C++ controller had used the extrapolated drawing pose
+at +0x31. Its final fractional-frame velocity also needs the aircraft getter
+(+0x9b), rather than every actor's base velocity (+0x95). Both are corrected.
+The earlier synthetic camera comparisons supplied identical simulated/drawing
+poses and a common velocity getter, leaving those distinctions untested.
+
+Twenty-four consecutive R-77 camera transitions captured from Sweep 2 now
+match the original x86 controller byte-for-byte, including nonzero
+extrapolation. All 16,000 retained camera/tower/clock comparisons still pass.
+The existing view-flow test adds 148 actual R-77 chase samples and requires an
+identical relative camera/subject position within each coarse tick.
+
+Escape during playback follows 0x43827e: the original asks “Do you want to take
+control?” (0x424380, text at 0x464170). Yes closes playback through 0x437de0;
+No resumes the demo. The portable frontend now presents that question instead
+of the ordinary interrupt dialog. Ctrl+Q retains the interrupt menu. Takeover
+keeps the world, clock, camera, controls, terrain and recorded physics version.
+Network recordings are excluded. A new FM15 input stream cannot describe the
+already-played legacy segment, so recording export is disabled after takeover;
+tactical situation saving remains available.
+
+Regression checks exercise the prompt request, declining/resuming, takeover
+continuity, preserved throttle/version, live steering and tactical saving.
+A private Xvfb application test presses Escape/No, then Escape/Yes, checks the
+recording/paused window-title transitions, and closes cleanly. All sixteen
+CTest checks pass. Captures, exact state dumps and diagnostic programs are local
+intermediates under `work/sweep-visuals/` in the analysis repository.
+
+## Wide-FOV runway visibility
+
+Sweep 1 loses the runway near 9.9 seconds at 120° FOV. The coarse tile's centre
+moves behind the low camera; the original frustum-sphere test uses a fixed
+1.5-radius side-plane extent, which is conservative at the original FOV but
+too small at wide angles. It rejects the runway's entire parent tile before
+projection. The same camera matrices retain the runway at 640×480/60° in both
+the reconstructed renderer and the original x86 software renderer.
+
+Redux precomputes each side-plane support as `max(1.5, hypot(1, scale_z/scale_axis))`
+and rounds the radius product upwards. The original 1.5-radius calculation is
+retained where it is sufficient. This changes neither polygon projection nor
+painter ordering. Four captured Sweep 1 poses, crossing the cell boundary at
+runway height, retain grey runway coverage at three sample points each at
+3840×2160 and 60°, 120° and 150° FOV. These cases are in the existing video test.
+
+All sixteen Release checks pass. The affected Redux Debug video and view-flow
+checks pass in 7.06 and 3.54 seconds, respectively. The twelve-view runway
+fixture fails with the previous culling code at 120°/150° and passes with the
+corrected bounds. An isolated X11 application check confirms both takeover
+choices at a fixed high resolution. No generated frames or diagnostic tools
+are included in the repository.

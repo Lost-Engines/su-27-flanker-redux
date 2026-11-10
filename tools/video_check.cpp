@@ -131,6 +131,28 @@ int main(int argc,char **argv) {
   check(ground_unchanged,"detail distance extends the ground-dot field");
   check(scenery_extended,"ground-dot cutoff prevented distant scenery extending");
 
+  // Sweep 1 crosses a coarse terrain-cell boundary at runway height. A fixed
+  // 1.5r frustum bound wrongly rejected the runway's parent tile at wide FOVs.
+  {
+    game_data legacy{argv[1],true}; world_renderer airfield{legacy}; airfield.terrain_only = true;
+    struct runway_pose { vector3i position; basis3s basis; };
+    std::array<runway_pose,4> const poses{{
+      {{184,72,-39755},{{{-13899,-1,-8675},{-487,-16358,782},{-8661,922,13877}}}},
+      {{-79,72,-39831},{{{-14682,-1,-7271},{-408,-16358,826},{-7259,922,14658}}}},
+      {{-213,72,-39864},{{{-15021,-1,-6542},{-367,-16358,845},{-6531,922,14997}}}},
+      {{-485,72,-39919},{{{-15590,-1,-5038},{-283,-16358,877},{-5030,922,15565}}}}
+    }};
+    framebuffer runway{3840,2160};
+    for(auto const &pose : poses) { for(double fov : {60.,120.,150.}) {
+      view_context view; perspective(view,{3840,2160},fov); view.detail_distance = 12; view.flags = 0x301b;
+      auto const camera{camera_transform(view,pose.position,pose.basis,{4000,14000,-6000})};
+      airfield.draw(view,camera,runway);
+      for(int x : {640,1920,3200}) {
+        check(runway.pixels[static_cast<size_t>(1800*3840+x)] == 194,"wide-FOV culling discarded the Sweep 1 runway");
+      }
+    } }
+  }
+
   auto scenario{decode_mission(read_file(std::filesystem::path{argv[1]}/"mission/t_freef.mis"))};
   simulation::mission_runtime run{data,scenario};
   for(int i{0};i<8;++i) { run.step(); }

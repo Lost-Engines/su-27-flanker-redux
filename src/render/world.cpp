@@ -118,6 +118,12 @@ public:
       ground{std::move(ground)},
       scene{scene},
       editor_map{editor_map} {
+    for(size_t i{0}; i < 2; ++i) {
+      // Side-plane support is r * hypot(1, tan(FOV/2)).
+      // The original fixed 1.5r bound clips visible tiles at wide FOVs,
+      // especially when a tile's centre lies behind a low camera.
+      plane_extent[i] = std::max(1.5,std::hypot(1.0,double(view.scales[2])/view.scales[i]));
+    }
     model.basis = {base.basis[2], base.basis[0], base.basis[1]};
     model.projection_mode = 0;
     for(size_t i{0}; i < 3; ++i) {
@@ -195,7 +201,8 @@ private:
     }
     int64_t const depth{int64_t{view.scales[2]} * p[2]}; int32_t const extent{(radius >> 1) + radius};
     for(size_t i{0}; i < 2; ++i) {
-      auto const limit{depth/view.scales[i] + extent};
+      auto const bound{plane_extent[i] == 1.5 ? extent : static_cast<int32_t>(std::ceil(radius*plane_extent[i]))};
+      auto const limit{depth/view.scales[i] + bound};
       if(limit <= p[i] || p[i] <= -limit) {
         return -1;
       }
@@ -345,6 +352,7 @@ private:
   vector3i north_step{};
   vector3i ground_offset{};
   std::array<int32_t, 7> limits{};
+  std::array<double,2> plane_extent{};
   int16_t focus_distance{0};
   bool editor_map;
 };
