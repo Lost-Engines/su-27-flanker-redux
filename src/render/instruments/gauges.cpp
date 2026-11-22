@@ -38,29 +38,14 @@ std::vector<command> needle(needle_geometry const &g, int32_t const angle, state
 }
 
 std::vector<command> dial(dial_definition const &d, state const &e, sine_table const &sines) {
-  int32_t value{d.shift ? e.get(d.source) >> (d.shift & 31) : e.get<int16_t>(d.source)};
-  int32_t angle;
-  if(d.period) {
-    angle = narrow16(divide(shift_left(value % d.period, 14), d.period) - 4096);
-  } else {
+  int32_t value{d.shift ? e.get(d.source) >> (d.shift & 31) : e.get<int16_t>(d.source)}, angle;
+  if(d.period) { angle = narrow16(divide(shift_left(value % d.period, 14), d.period) - 4096); } else {
     value = narrow16(value);
-    if(d.count < 1) {
-      throw format_error{"empty instrument calibration curve"};
-    }
-    auto const at{[&](int32_t n, int32_t offset){return e.get<int16_t>(d.curve + static_cast<uint32_t>(n * 4 + offset));}};
-    if(value <= at(0, 0)) {
-      angle = at(0, 2);
-    } else if(value >= at(d.count - 1, 0)) {
-      angle = at(d.count - 1, 2);
-    } else {
-      int32_t end{1};
-      while(at(end, 0) < value) {
-        ++end;
-      }
-      int32_t const x0{at(end - 1, 0)};
-      int32_t const y0{at(end - 1, 2)};
-      int32_t const x1{at(end, 0)};
-      int32_t const y1{at(end, 2)};
+    if(d.count < 1) { throw format_error{"empty instrument calibration curve"}; }
+    auto const at{[&](int32_t n, int32_t offset){ return e.get<int16_t>(d.curve + static_cast<uint32_t>(n * 4 + offset)); }};
+    if(value <= at(0, 0)) { angle = at(0, 2); } else if(value >= at(d.count - 1, 0)) { angle = at(d.count - 1, 2); } else {
+      int32_t end{1}; while(at(end, 0) < value) { ++end; }
+      int32_t const x0{at(end - 1, 0)}, y0{at(end - 1, 2)}, x1{at(end, 0)}, y1{at(end, 2)};
       angle = narrow16(y0 + divide(narrow32(int64_t{y1 - y0} * narrow16(value - x0)), x1 - x0));
     }
   }
@@ -68,31 +53,16 @@ std::vector<command> dial(dial_definition const &d, state const &e, sine_table c
 }
 
 std::vector<command> compass(std::span<uint8_t const> const data, state const &e, sine_table const &sines, angle_table const &atans) {
-  binary_view const raw{data};
-  std::array<int16_t, 64> h;
-  for(size_t i{0}; i < h.size(); ++i) {
-    h[i] = raw.read<int16_t>(i * 2);
-  }
-  std::vector<command> out;
-  uint8_t ink{colour(e, e.get<uint8_t>(0x462db0))};
+  binary_view const raw{data}; std::array<int16_t, 64> h;
+  for(size_t i{0}; i < h.size(); ++i) { h[i] = raw.read<int16_t>(i * 2); }
+  std::vector<command> out; uint8_t ink{colour(e, e.get<uint8_t>(0x462db0))};
   auto const bitmap{[&](uint32_t offset, int32_t x, int32_t y){
-    command c;
-    c.kind = command_kind::bitmap;
-    c.asset = "hkurs.dat";
-    c.offset = offset;
-    c.points = {{x, y}};
-    c.colour = ink;
-    c.clip = unbounded;
-    out.push_back(std::move(c));
+    command c; c.kind = command_kind::bitmap; c.asset = "hkurs.dat"; c.offset = offset; c.points = {{x, y}}; c.colour = ink; c.clip = unbounded; out.push_back(std::move(c));
   }};
   point const aspect{e.get<int16_t>(0x47e29a), e.get<int16_t>(0x47e29c)};
   auto const vector{[&](uint32_t offset, int32_t angle){
-    int16_t const count{raw.read<int16_t>(offset)};
-    int16_t const width{raw.read<int16_t>(offset + 2)};
-    std::vector<point> points;
-    for(int32_t i{0}; i < count; ++i) {
-      points.push_back({raw.read<int16_t>(offset + 4 + static_cast<uint32_t>(i * 4)), raw.read<int16_t>(offset + 6 + static_cast<uint32_t>(i * 4))});
-    }
+    int16_t const count{raw.read<int16_t>(offset)}, width{raw.read<int16_t>(offset + 2)}; std::vector<point> points;
+    for(int32_t i{0}; i < count; ++i) { points.push_back({raw.read<int16_t>(offset + 4 + static_cast<uint32_t>(i * 4)), raw.read<int16_t>(offset + 6 + static_cast<uint32_t>(i * 4))}); }
     points = rotate_vectors(std::move(points), angle, sines, aspect);
     for(size_t i{0}; i + 1 < points.size(); i += 2) {
       out.push_back(line(points[i], points[i + 1], ink, width));
@@ -153,19 +123,11 @@ std::vector<command> compass(std::span<uint8_t const> const data, state const &e
 
 std::vector<command> attitude(state &e, sine_table const &sines, bool const image_visible, bool const smooth_slip) {
   std::vector<command> out;
-  auto const g{[&](uint32_t a){return e.get(a);}};
-  auto const h{[&](uint32_t a){return e.get<int16_t>(a);}};
-  auto const fg{[&](uint32_t a){return colour(e, e.get<uint8_t>(a));}};
-  uint8_t const primary{fg(0x462db0)};
-  uint8_t const secondary{fg(0x462db2)};
-  if(image_visible) {
-    command c;
-    c.kind = command_kind::image;
-    c.asset = "htan.img";
-    c.clip = {-14, -28, 14, 28};
-    c.points = {{0, divide(g(0x481f06) * 180, 4096)}};
-    out.push_back(std::move(c));
-  }
+  auto const g{[&](uint32_t a){ return e.get(a); }};
+  auto const h{[&](uint32_t a){ return e.get<int16_t>(a); }};
+  auto const fg{[&](uint32_t a){ return colour(e, e.get<uint8_t>(a)); }};
+  uint8_t const primary{fg(0x462db0)}, secondary{fg(0x462db2)};
+  if(image_visible) { command c; c.kind = command_kind::image; c.asset = "htan.img"; c.clip = {-14, -28, 14, 28}; c.points = {{0, divide(g(0x481f06) * 180, 4096)}}; out.push_back(std::move(c)); }
   int32_t const xguide{g(0x481d28) ? divide(std::clamp(-int{h(0x4820b3)}, -227, 227) * 14, 227) : 0};
   int32_t const bankguide{g(0x481d28) ? std::clamp((h(0x481b62) - g(0x481f02)) * 2, -1365, 1365) : 0};
   int32_t const yguide{g(0x481d28) ? std::clamp(-divide(h(0x48209f) * 180, 4096) >> 2, -28, 28) : 28};

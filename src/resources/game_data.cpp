@@ -13,20 +13,11 @@ game_data::game_data(std::filesystem::path const &directory, bool const legacy_t
     legacy_terrain{legacy_terrain},
     alternate_terrain{alternate_terrain} {
   auto const text{read_file(directory / "editor/tech.dat")};
-  std::istringstream information{std::string{text.begin(), text.end()}};
-  std::string line;
-  int index{0};
-  while(std::getline(information, line)) {
-    if(!line.empty() && line.back() == '\r') {
-      line.pop_back();
-    }
-    if(line.starts_with('#')) {
-      std::istringstream header{line.substr(1)};
-      header >> index;
-    } else if(index > 0 && index < 363) {
-      for(char c : line) {
-        editor_information[index] += c == '\t' ? "  " : std::string(1, c);
-      }
+  std::istringstream information{std::string{text.begin(),text.end()}}; std::string line; int index{};
+  while(std::getline(information,line)) {
+    if(!line.empty() && line.back() == '\r') { line.pop_back(); }
+    if(line.starts_with('#')) { std::istringstream header{line.substr(1)}; header >> index; } else if(index > 0 && index < 363) {
+      for(char c : line) { editor_information[index] += c == '\t' ? "  " : std::string(1,c); }
       editor_information[index] += '\n';
     }
   }

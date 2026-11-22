@@ -96,24 +96,14 @@ int main(int const argc, char const *const *const argv) {
         flanker::rotate(a.pose.basis, 0, environment * 300 + k * 160, data.trigonometry);
         flanker::rotate(a.pose.basis, 1, environment * 500 + k * 300, data.trigonometry);
         flanker::vector3i const displacement{(k - 2) * 1700, 400 - k * 500, 7000 + k * 3000};
-        a.pose.position = position;
-        flanker::translate(basis, a.pose.position, displacement);
-        auto &appearance{appearances[j]};
-        appearance.side = static_cast<uint8_t>(j % 2);
-        appearance.speed = 200;
-        appearance.actuators.tick = environment * 16;
-        appearance.actuators.desired = j % 2 ? 8 : 1;
-        appearance.actuators.values[0] = j % 2 ? 0 : animation.limits[0];
-        appearance.actuators.values[1] = flanker::narrow16(k * 4);
-        appearance.angular_rates[0] = flanker::narrow16((k - 2) * 8);
-        appearance.alpha = flanker::narrow16(k * 32);
-        appearance.mach = flanker::narrow16(environment * 200);
+        a.pose.position = position; flanker::translate(basis, a.pose.position, displacement);
+        auto &appearance{appearances[j]}; appearance.side = static_cast<uint8_t>(j % 2); appearance.speed = 200;
+        appearance.actuators.tick = environment * 16; appearance.actuators.desired = j % 2 ? 8 : 1;
+        appearance.actuators.values[0] = j % 2 ? 0 : animation.limits[0]; appearance.actuators.values[1] = flanker::narrow16(k * 4);
+        appearance.angular_rates[0] = flanker::narrow16((k - 2) * 8); appearance.alpha = flanker::narrow16(k * 32); appearance.mach = flanker::narrow16(environment * 200);
         a.compose = [&, j](flanker::model_transform &transform, std::vector<int16_t> &parameters){
-          flanker::shape_pose pose;
-          pose.transform = transform;
-          animation.ai(appearances[j], pose, environment * 16);
-          transform = pose.transform;
-          parameters.assign(pose.parameters.begin(), pose.parameters.begin() + pose.count);
+          flanker::shape_pose pose; pose.transform = transform; animation.ai(appearances[j], pose, environment * 16);
+          transform = pose.transform; parameters.assign(pose.parameters.begin(), pose.parameters.begin() + pose.count);
         };
         actors.push_back(std::move(a));
       }

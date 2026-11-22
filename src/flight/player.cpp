@@ -152,9 +152,7 @@ struct player::implementation {
 };
 
 player::player(game_data const &data, mission const &mission) : state{std::make_unique<implementation>(data)} {
-  auto &s{*state};
-  auto &p{s.aircraft};
-  auto &e{s.environment};
+  auto &s{*state}; auto &p{s.aircraft}; auto &e{s.environment};
   auto const aircraft{std::ranges::find_if(mission.aircraft, [](aircraft_definition const &a){
     return std::ranges::find(a.skills, uint8_t{4}) != a.skills.end() && !a.route.empty();
   })};
@@ -251,10 +249,8 @@ player::player(game_data const &data, mission const &mission) : state{std::make_
     payloads.push_back({quantity, weapon.mass, weapon.drag});
   }
   detail::initialise_flight(p, e, static_cast<int32_t>(aircraft->fuel), payloads);
-  input.throttle = e.get<int16_t>(0x462a3a);
-  input.left_throttle = input.throttle;
-  input.right_throttle = input.throttle;
-  e.terrain_bound = [&s](detail::player_state const &p){return s.terrain.height_bound(p.vector<int32_t>(0x25));};
+  input.throttle = e.get<int16_t>(0x462a3a); input.left_throttle = input.throttle; input.right_throttle = input.throttle;
+  e.terrain_bound = [&s](detail::player_state const &p){ return s.terrain.height_bound(p.vector<int32_t>(0x25)); };
   auto const *airport{s.airfields.landing_surface(p.vector<int32_t>(0x25))};
   p.put(0x1e8, airport ? airport->identifier : 0);
   e.ground_invalid = [&s](detail::player_state const &p){
@@ -343,12 +339,7 @@ void player::main_tick() {
     p.put(0x1cc, height < 1 ? 16 : 2);
   }
   detail::preparation(p, e);
-  if(p.get(0x1ba) < 0) {
-    e.impact();
-    s.impacted = true;
-  } else {
-    s.impacted = detail::dynamics(p, e) == 2;
-  }
+  if(p.get(0x1ba) < 0) { e.impact(); s.impacted = true; } else { s.impacted = detail::dynamics(p, e) == 2; }
 
 }
 

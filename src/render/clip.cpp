@@ -69,15 +69,9 @@ std::vector<point2s> clip_project(std::span<clip_point const> const points, poin
   std::vector<point2s> output;
   std::vector<int16_t> border;
   size_t interior{0};
-  ptrdiff_t index{0};
-  ptrdiff_t remaining{static_cast<ptrdiff_t>(points.size())};
-  clip_point const *a{closed ? &points.back() : &points.front()};
-  clip_point const *b{&points.front()};
-  clip_point const *q{a};
-  clip_point scratch{};
-  clip_point start_clip{};
-  clip_point enter_point{};
-  clip_point zero{};
+  ptrdiff_t index{0}, remaining{static_cast<ptrdiff_t>(points.size())};
+  clip_point const *a{closed ? &points.back() : &points.front()}, *b{&points.front()}, *q{a};
+  clip_point scratch{}, start_clip{}, enter_point{}, zero{};
   auto const crossing{[&](clip_point const &first, clip_point const &second, int16_t const mask){
     auto const result{intersect(first, second, mask)};
     scratch = result.first;
@@ -85,9 +79,7 @@ std::vector<point2s> clip_project(std::span<clip_point const> const points, poin
     return result.second;
   }};
   auto const advance{[&]{
-    a = b;
-    ++index;
-    --remaining;
+    a = b; ++index; --remaining;
     b = index >= 0 && static_cast<size_t>(index) < points.size() ? &points[static_cast<size_t>(index)] : &zero;
     return remaining > 0;
   }};

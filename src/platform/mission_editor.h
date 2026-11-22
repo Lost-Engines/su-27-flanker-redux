@@ -26,7 +26,7 @@ public:
   auto value() const->mission const & {
     return scenario;
   }
-  auto palette() const->std::array<rgb, 256>;
+  auto palette() const->std::array<rgb,256>;
   void command(int id);
   void open(std::filesystem::path const &path);
   void configure(game_settings *settings);

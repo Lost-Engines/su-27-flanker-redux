@@ -75,21 +75,7 @@ game_settings load_settings() {
   try {
     std::string magic,key; int version; if(!(in >> magic >> version) || magic != "FLANKER_OPTIONS" || version != 1) { throw format_error{"unsupported settings file"}; }
     while(in >> key) {
-      if(key == "joystick") { in >> s.joystick; }
-      else if(key == "mirrors") { in >> s.mirrors; }
-      else if(key == "smooth") { in >> s.smooth; }
-      else if(key == "sound") { in >> s.sound; }
-      else if(key == "detail") { in >> s.detail; }
-      else if(key == "detail_distance") { in >> s.detail_distance; }
-      else if(key == "device") { in >> s.device_index >> std::quoted(s.device_guid) >> std::quoted(s.device_name); }
-      else if(key == "units") { for(auto &x : s.units) { in >> x; } }
-      else if(key == "side_colours") { for(auto &x : s.side_colours) { unsigned v{}; in >> v; if(v > 239) { throw format_error{"invalid editor colour"}; } x = static_cast<uint8_t>(v); } }
-      else if(key == "axes") { for(auto &x : s.axes) { in >> x; } }
-      else if(key == "invert") { for(size_t j{0}; j < s.invert.size(); ++j) { bool v{false}; in >> v; s.invert[j] = v; } }
-      else if(key == "centres") { for(auto &x : s.centres) { in >> x; } }
-      else if(key == "dead_zone") { in >> s.dead_zone; }
-      else if(key == "buttons") { for(auto &x : s.buttons) { in >> x; } }
-      else { throw format_error{"unknown saved setting: " + key}; }
+      if(key == "joystick") { in >> s.joystick; } else if(key == "mirrors") { in >> s.mirrors; } else if(key == "smooth") { in >> s.smooth; } else if(key == "sound") { in >> s.sound; } else if(key == "detail") { in >> s.detail; } else if(key == "detail_distance") { in >> s.detail_distance; } else if(key == "device") { in >> s.device_index >> std::quoted(s.device_guid) >> std::quoted(s.device_name); } else if(key == "units") { for(auto &x : s.units) { in >> x; } } else if(key == "side_colours") { for(auto &x : s.side_colours) { unsigned v{}; in >> v; if(v > 239) { throw format_error{"invalid editor colour"}; } x = static_cast<uint8_t>(v); } } else if(key == "axes") { for(auto &x : s.axes) { in >> x; } } else if(key == "invert") { for(size_t j{0}; j < s.invert.size(); ++j) { bool v{false}; in >> v; s.invert[j] = v; } } else if(key == "centres") { for(auto &x : s.centres) { in >> x; } } else if(key == "dead_zone") { in >> s.dead_zone; } else if(key == "buttons") { for(auto &x : s.buttons) { in >> x; } } else { throw format_error{"unknown saved setting: " + key}; }
       if(!in) { throw format_error{"truncated or invalid settings"}; }
     }
     while(in >> key) {
@@ -224,12 +210,11 @@ settings_menu::settings_menu(game_data const &data, game_settings const &current
   planner->command(32841);
 }
 settings_menu::~settings_menu() = default;
-auto settings_menu::palette() const->std::array<rgb, 256> {
+auto settings_menu::palette() const->std::array<rgb,256> {
   return planner->palette();
 }
 auto settings_menu::update(window const &input)->action {
-  planner->update(input);
-  return planner->active_dialog() ? action::none : action::apply;
+  planner->update(input); return planner->active_dialog() ? action::none : action::apply;
 }
 void settings_menu::draw(framebuffer &target) const {
   planner->draw(target);

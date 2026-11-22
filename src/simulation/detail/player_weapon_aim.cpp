@@ -58,27 +58,11 @@ void player_sensors::infrared_boresight() {
   auto cursor{e.get<uint32_t>(0x482450)};
   size_t guard{0};
   while(auto const target = e.next_actor(cursor, 0x1000)) {
-    if(++guard > 100000) {
-      throw format_error{"cyclic boresight target list"};
-    }
-    if(!(e.get<uint32_t>(target + 0x87) & 1) || target == s) {
-      continue;
-    }
-    geometry(target);
-    angles(false);
-    if(get(0x68) > 320000 || e.get<int16_t>(definition + 49) > get<int16_t>(0x74)) {
-      continue;
-    }
-    if(e.get(0x481d2c) == 4) {
-      if(get<int16_t>(0x74) <= 0x3fe9) {
-        continue;
-      }
-    } else if((e.get<uint32_t>(0x4820e0) & 1024) || std::abs(int{get<int16_t>(0x78)} - get<int16_t>(0x84)) >= 136 || std::abs(int{get<int16_t>(0x7a)} - get<int16_t>(0x86)) >= 136) {
-      continue;
-    }
-    e.put<uint16_t>(0x462a30, e.get<uint16_t>(0x462a30) & ~16);
-    put<uint16_t>(0xd0, get<uint16_t>(0xd2));
-    e.reference(s + 0x5a, target);
+    if(++guard > 100000) { throw format_error{"cyclic boresight target list"}; }
+    if(!(e.get<uint32_t>(target + 0x87) & 1) || target == s) { continue; }
+    geometry(target); angles(false); if(get(0x68) > 320000 || e.get<int16_t>(definition + 49) > get<int16_t>(0x74)) { continue; }
+    if(e.get(0x481d2c) == 4) { if(get<int16_t>(0x74) <= 0x3fe9) { continue; } } else if((e.get<uint32_t>(0x4820e0) & 1024) || std::abs(int{get<int16_t>(0x78)} - get<int16_t>(0x84)) >= 136 || std::abs(int{get<int16_t>(0x7a)} - get<int16_t>(0x86)) >= 136) { continue; }
+    e.put<uint16_t>(0x462a30, e.get<uint16_t>(0x462a30) & ~16); put<uint16_t>(0xd0, get<uint16_t>(0xd2)); e.reference(s + 0x5a, target);
   }
 }
 bool player_sensors::object_launch_solution(uint32_t const target) {
@@ -91,14 +75,7 @@ bool player_sensors::object_launch_solution(uint32_t const target) {
   e.put<uint32_t>(0x481d30, e.get<uint32_t>(0x481d30) | 128);
   int16_t const range{narrow16(get(0x68) >> 8)};
   if(range <= get<int16_t>(0x70) && e.get<int16_t>(definition + 49) <= get<int16_t>(0x74)) {
-    if(get<int16_t>(0x6e) > range) {
-      e.put<uint32_t>(0x481d30, e.get<uint32_t>(0x481d30) | 256);
-    } else {
-      put<int16_t>(0x94, 1);
-      e.put<uint32_t>(0x481d30, e.get<uint32_t>(0x481d30) | 16);
-      put<uint16_t>(0xd0, get<uint16_t>(0xd2));
-    }
-    return true;
+    if(get<int16_t>(0x6e) > range) { e.put<uint32_t>(0x481d30, e.get<uint32_t>(0x481d30) | 256); } else { put<int16_t>(0x94, 1); e.put<uint32_t>(0x481d30, e.get<uint32_t>(0x481d30) | 16); put<uint16_t>(0xd0, get<uint16_t>(0xd2)); } return true;
   }
   put<int16_t>(0xd0, 0);
   put<int16_t>(0x80, 0);
@@ -284,23 +261,7 @@ void player_sensors::air_gun_solution() {
   put<int16_t>(0x6e, e.get<int16_t>(definition + 51));
   if(e.get<uint8_t>(target + 0x12) != e.get<uint8_t>(0x481d62)) {
     int16_t const range{narrow16(get(0x68) >> 8)};
-    if(range < get<int16_t>(0x6e)) {
-      e.put<uint32_t>(0x481d30, e.get<uint32_t>(0x481d30) | 256);
-    } else if(range < get<int16_t>(0x70)) {
-      e.put<uint32_t>(0x481d30, e.get<uint32_t>(0x481d30) | 16);
-    }
-  }
-  if(get(0x68) >= 44800) {
-    put<int16_t>(0x88, 0);
-    put<int16_t>(0x8a, 0);
-    put(0x90, 20);
-    return;
-  }
-  auto const basis{e.basis(0x481d63)};
-  auto position{e.vector<int32_t>(0x481d75)};
-  auto const offset{world_direction(basis, e.vector(e.get<uint32_t>(0x481e75) + 2))};
-  for(size_t i{0}; i < 3; ++i) {
-    position[i] = narrow32(int64_t{position[i]} + offset[i]);
+    if(range < get<int16_t>(0x6e)) { e.put<uint32_t>(0x481d30, e.get<uint32_t>(0x481d30) | 256); } else if(range < get<int16_t>(0x70)) { e.put<uint32_t>(0x481d30, e.get<uint32_t>(0x481d30) | 16); }
   }
   auto const [aim, ticks]{gun_lead(position, e.vector(0x481de5), e.vector<int32_t>(target + 0x25), e.vector(target + 0x95), (e.get<uint32_t>(target + 0x87) & 0x10000) ? e.vector(target + 0xf3) : vector3s{}, e.get<uint32_t>(target + 0x87), e.get<int16_t>(definition + 47))};
   auto const angles{direction_angles(body_direction(basis, aim), atan)};
@@ -348,19 +309,9 @@ void player_sensors::ground_gun_solution() {
   }
   travel[1] = narrow32(int64_t{travel[1]} - (narrow32(int64_t{ticks} * ticks * 20090) >> 15));
   auto const angles{direction_angles(body_direction(e.basis(0x481d63), ai_direction(travel)), atan)};
-  put<int16_t>(0x88, angles[0]);
-  put<int16_t>(0x80, angles[0]);
-  put<int16_t>(0x88, angles[1]);
-  put<int16_t>(0x82, angles[1]);                                               // Original overwrites +0x88; +0x8a is preserved.
-  put<int16_t>(0x70, maximum);
-  put<int16_t>(0x6e, minimum);
-  int16_t const range{narrow16(get(0x68) >> 8)};
-  if(range < minimum) {
-    e.put<uint32_t>(0x481d30, e.get<uint32_t>(0x481d30) | 256);
-  } else if(range < maximum && e.get(0x481f06) < -91 && get<uint16_t>(0xd0)) {
-    put<int16_t>(0x94, 1);
-    e.put<uint32_t>(0x481d30, e.get<uint32_t>(0x481d30) | 16);
-  }
+  put<int16_t>(0x88, angles[0]); put<int16_t>(0x80, angles[0]); put<int16_t>(0x88, angles[1]); put<int16_t>(0x82, angles[1]); // Original overwrites +0x88; +0x8a is preserved.
+  put<int16_t>(0x70, maximum); put<int16_t>(0x6e, minimum); int16_t const range{narrow16(get(0x68) >> 8)};
+  if(range < minimum) { e.put<uint32_t>(0x481d30, e.get<uint32_t>(0x481d30) | 256); } else if(range < maximum && e.get(0x481f06) < -91 && get<uint16_t>(0xd0)) { put<int16_t>(0x94, 1); e.put<uint32_t>(0x481d30, e.get<uint32_t>(0x481d30) | 16); }
 }
 
 } // namespace flanker::simulation::detail

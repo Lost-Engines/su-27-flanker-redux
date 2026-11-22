@@ -3,7 +3,7 @@
 #include <iostream>
 #include "resources/debrief.h"
 
-int main(int argc, char **argv) {
+int main(int argc,char **argv) {
   using flanker::address_space;
   using flanker::associate_debrief;
   using flanker::binary_reader;
@@ -109,8 +109,5 @@ int main(int argc, char **argv) {
       ++current;
     }
     std::cout << counts[0] << " debrief events, " << counts[1] << " files and " << counts[2] << " editor association sequences matched\n";
-  } catch(std::exception const &error) {
-    std::cerr << "case " << current << ": " << error.what() << '\n';
-    return EXIT_FAILURE;
-  }
+  } catch(std::exception const &error) { std::cerr << "case " << current << ": " << error.what() << '\n'; return EXIT_FAILURE; }
 }

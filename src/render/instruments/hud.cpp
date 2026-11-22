@@ -71,6 +71,9 @@ public:
   void symbol(size_t n, int32_t x = 0, int32_t y = 0) {
     bitmap(offset(n), x, y);
   }
+  void symbol(size_t n, int32_t x = 0, int32_t y = 0) {
+    bitmap(offset(n), x, y);
+  }
   void line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t width = -1) {
     auto &c{add(command_kind::line)};
     c.points = {translated(x0, y0), translated(x1, y1)};
@@ -81,6 +84,9 @@ public:
     c.points = {translated(x, y)};
     c.text = std::move(text);
     c.font = font;
+  }
+  void at(size_t n, std::string text) {
+    this->text(h.at(n), h.at(n + 1), std::move(text));
   }
   void at(size_t n, std::string text) {
     this->text(h.at(n), h.at(n + 1), std::move(text));
@@ -105,24 +111,11 @@ public:
         bitmap(static_cast<uint16_t>(s[9]) - 4U, 0, 0);
       }
       value = std::clamp(s[5] ? divide(int64_t{value} * s[4], s[5]) : value, int{s[7]}, int{s[8]});
-      int32_t const remainder{value % s[6]};
-      value -= remainder;
-      int32_t x{-divide(remainder * s[11], s[6])};
-      if(s[10]) {
-        bitmap(static_cast<uint16_t>(s[10]) - 4U, x, 0);
-      }
-      x += s[14];
-      int32_t const next_value{value + s[6]};
-      int32_t const next_x{x + s[11]};
+      int32_t const remainder{value % s[6]}; value -= remainder; int32_t x{-divide(remainder * s[11], s[6])};
+      if(s[10]) { bitmap(static_cast<uint16_t>(s[10]) - 4U, x, 0); }
+      x += s[14]; int32_t const next_value{value + s[6]}, next_x{x + s[11]};
       auto const label{[](int32_t v){
-        v /= 100;
-        while(v < 0) {
-          v += 36;
-        }
-        while(v > 36) {
-          v -= 36;
-        }
-        return std::format("{:02}", v);
+        v /= 100; while(v < 0) { v += 36; } while(v > 36) { v -= 36; } return std::format("{:02}", v);
       }};
       for(int j{0}; j <= s[12]; ++j) {
         text(x, s[15], label(value));
@@ -192,27 +185,15 @@ std::vector<point> rotate_vectors(std::vector<point> points, int32_t const angle
 }
 
 std::vector<command> hud(std::span<uint8_t const> const data, std::span<uint8_t const> const range_data, state &e, sine_table const &sines, angle_table const &atans, std::array<uint32_t, 2> const fonts, rectangle const clip) {
-  hud_draw d{data, e, sines, clip, fonts[0]};
-  auto const &h{d.h};
-  auto const g{[&](uint32_t address){return e.get(address);}};
-  auto const sh{[&](uint32_t address)->int32_t {return e.get<int16_t>(address);}};
-  auto const uh{[&](uint32_t address)->int32_t {return e.get<uint16_t>(address);}};
-  int32_t const sx{sh(0x463184)};
-  int32_t const sy{sh(0x463188)};
-  int32_t const wx{narrow16(divide(sx * 8, 25))};
-  int32_t const wy{narrow16(divide(sy * 8, 25))};
-  int32_t const bits{uh(0x481b80)};
-  int32_t const flags{uh(0x481d30)};
-  int32_t const mode{g(0x481d2c)};
-  int32_t const nav{g(0x481d28)};
-  int32_t lock{(bits & 0x24) != 0};
-  int32_t range_label{0};
-  if(uh(0x4820e0) & 0x2000) {
-    return {};
-  }
-  if(mode < 0 || mode > 5 || nav < 0 || nav > 3) {
-    throw format_error{"invalid HUD mode"};
-  }
+  hud_draw d{data, e, sines, clip, fonts[0]}; auto const &h{d.h};
+  auto const g{[&](uint32_t address){ return e.get(address); }};
+  auto const sh{[&](uint32_t address)->int32_t { return e.get<int16_t>(address); }};
+  auto const uh{[&](uint32_t address)->int32_t { return e.get<uint16_t>(address); }};
+  int32_t const sx{sh(0x463184)}, sy{sh(0x463188)}, wx{narrow16(divide(sx * 8, 25))}, wy{narrow16(divide(sy * 8, 25))};
+  int32_t const bits{uh(0x481b80)}, flags{uh(0x481d30)}, mode{g(0x481d2c)}, nav{g(0x481d28)};
+  int32_t lock{(bits & 0x24) != 0}, range_label{0};
+  if(uh(0x4820e0) & 0x2000) { return {}; }
+  if(mode < 0 || mode > 5 || nav < 0 || nav > 3) { throw format_error{"invalid HUD mode"}; }
   e.put<uint16_t>(0x47e2dc, uh(0x47e2dc) & ~1);
   uint32_t text_address{e.get<uint32_t>(0x4628f0 + static_cast<uint32_t>(mode * 4))};
   int32_t mask{-1};
@@ -284,11 +265,7 @@ std::vector<command> hud(std::span<uint8_t const> const data, std::span<uint8_t 
   } else if(mode == 4 && !(bits & 8)) {
     mask = 0x11e42;
     if(e.get<int8_t>(0x481c55) == 2) {
-      if(sh(0x481c50)) {
-        d.symbol(2, narrow16(divide(sh(0x481c00) * sx, 1138)), -narrow16(divide(sh(0x481c02) * sy, 1138)));
-      } else {
-        d.symbol(9);
-      }
+      if(sh(0x481c50)) { d.symbol(2, narrow16(divide(sh(0x481c00) * sx, 1138)), -narrow16(divide(sh(0x481c02) * sy, 1138))); } else { d.symbol(9); }
     }
   }
   if(mask == -1) {
@@ -338,15 +315,20 @@ std::vector<command> hud(std::span<uint8_t const> const data, std::span<uint8_t 
     d.line(-x, y, x, -y);
   }
   int32_t speed{narrow16(g(0x481de1))};
-  if(g(0x481f28)) {
-    speed = std::max(speed, int{narrow16(integer_sqrt(static_cast<uint32_t>(divide(30 << 18, g(0x482054)))))});
-  }
-  d.font = fonts[1];
-  int32_t v{narrow16(divide(speed * 9, 5))};
-  v = narrow16(v - v % 10);
-  d.at(17, std::format("{:4}", v));
-  if(g(0x481f0a) < 600) {
-    d.at(19, std::format("{:3}p", narrow16(std::max(0, g(0x481f0a) - (g(0x463b84) >> 5)))));
+  if(g(0x481f28)) { speed = std::max(speed, int{narrow16(integer_sqrt(static_cast<uint32_t>(divide(30 << 18, g(0x482054)))))}); }
+  d.font = fonts[1]; int32_t v{narrow16(divide(speed * 9, 5))}; v = narrow16(v - v % 10); d.at(17, std::format("{:4}", v));
+  if(g(0x481f0a) < 600) { d.at(19, std::format("{:3}p", narrow16(std::max(0, g(0x481f0a) - (g(0x463b84) >> 5))))); } else { v = narrow16(g(0x481f12)); d.at(19, std::format("{:4}", v - v % 10)); }
+  d.font = fonts[0]; d.ruler(g(0x481ddd));
+  if(mask & 32) { d.heading_marker(g(0x481ddd)); }
+  if(mask & 4096) { d.symbol(0); }
+  if(mask & 2048) { d.symbol(1); }
+  if(mask & 1024) { d.vector(16, g(0x481f02)); }
+  d.font = e.get<uint32_t>(0x47e350);
+  if(lock && ((lock & 1) || (g(0x462b70) & 4))) { d.text(-114, -30, "\x80"); }
+  if(bits & 16) { d.text(-114, -4, "\x88"); } else if(bits & 64) { d.text(-114, -4, "\x92"); }
+  if(flags & 2048) { d.text(-114, 22, "\x91"); }
+  if(flags & 4096) {
+    if(!(bits & 8) && g(0x481c14) && (g(0x462b70) & 4)) { d.text(-8, 52, "\x8f\x90"); }
   } else {
     v = narrow16(g(0x481f12));
     d.at(19, std::format("{:4}", v - v % 10));
@@ -473,11 +455,8 @@ std::vector<command> hud(std::span<uint8_t const> const data, std::span<uint8_t 
   d.at(31, label);
   if((mask & 64) && sh(0x481c52)) {
     uint32_t const selected{e.get<uint32_t>(0x481e6f)};
-    if(g(selected + 1) == 256) {
-      d.at(25, std::format("{:3}", sh(0x481c4e)));
-    } else if(sh(0x481e73)) {
-      std::string const text{std::format("{:2} {}", sh(0x481c4e), cstring(e, selected + 5))};
-      d.text(h[25] - 12, h[26], text);
+    if(g(selected + 1) == 256) { d.at(25, std::format("{:3}", sh(0x481c4e))); } else if(sh(0x481e73)) {
+      std::string const text{std::format("{:2} {}", sh(0x481c4e), cstring(e, selected + 5))}; d.text(h[25] - 12, h[26], text);
       if(bits & 128) {
         int32_t const x{h[25] - 12};
         int32_t const y{h[26]};

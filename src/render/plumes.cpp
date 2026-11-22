@@ -28,8 +28,7 @@ vector3s transformed(basis3s const &basis, vector3s const &v) {
       sum += int32_t{basis[j][i]} * v[j];
     }
     r[i] = narrow16(narrow32(sum) >> 14);
-  }
-  return r;
+  } return r;
 }
 } // anonymous namespace
 
@@ -124,13 +123,8 @@ std::vector<plume_disc> project_plume(smoke_plume const &a, view_context const &
     int const local{classification ? classify({point[0], point[1], point[2]}, radius) : 0};
     if(local >= 0) {
       int16_t projected_radius;
-      if(local > 0) {
-        point = {};
-        projected_radius = 540;
-      } else {
-        for(size_t i{0}; i < 2; ++i) {
-          point[i] = narrow16(divide(point[i] * view.centre[i], point[2]));
-        }
+      if(local > 0) { point = {}; projected_radius = 540; } else {
+        for(size_t i{0}; i < 2; ++i) { point[i] = narrow16(divide(point[i] * view.centre[i], point[2])); }
         projected_radius = narrow16(divide(projection * radius, point[2]));
         point[2] = narrow16(point[2] - radius * 4);
         if(shift) {
@@ -147,18 +141,8 @@ std::vector<plume_disc> project_plume(smoke_plume const &a, view_context const &
       }
       radius = narrow16(radius + ((radius >> growth) * fraction >> 3));
     } else {
-      if(colour == 8) {
-        pattern = narrow16(pattern - 1);
-      } else if(pattern < (a.attached ? 6 : 14)) {
-        colour = 8;
-        pattern = 12;
-      } else {
-        pattern = narrow16(pattern - (a.attached ? 4 : 10));
-      }
-      for(size_t i{0}; i < 3; ++i) {
-        p[i] = narrow32(int64_t{p[i]} + drift[i]);
-        drift[i] = narrow16(drift[i] + acceleration[i]);
-      }
+      if(colour == 8) { pattern = narrow16(pattern - 1); } else if(pattern < (a.attached ? 6 : 14)) { colour = 8; pattern = 12; } else { pattern = narrow16(pattern - (a.attached ? 4 : 10)); }
+      for(size_t i{0}; i < 3; ++i) { p[i] = narrow32(int64_t{p[i]} + drift[i]); drift[i] = narrow16(drift[i] + acceleration[i]); }
       radius = narrow16(radius + (radius >> growth));
     }
   }

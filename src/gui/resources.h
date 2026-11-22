@@ -6,11 +6,8 @@
 
 namespace flanker::gui {
 struct rectangle {
-  int x{0};
-  int y{0};
-  int width{0};
-  int height{0};
-  auto contains(int px, int py) const->bool {
+  int x{}, y{}, width{}, height{};
+  auto contains(int px,int py) const->bool {
     return px >= x && py >= y && px < x + width && py < y + height;
   }
 };

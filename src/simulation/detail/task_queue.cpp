@@ -3,8 +3,8 @@
 namespace flanker::simulation::detail {
 
 task_queue::task_queue(world_state &world) : e{world} {
-  run = [](uint32_t)->uint32_t {throw format_error{"timed task is not connected"};};
-  release = [this](uint32_t task){e.blocks.erase(task);};
+  run = [](uint32_t)->uint32_t { throw format_error{"timed task is not connected"}; };
+  release = [this](uint32_t task){ e.blocks.erase(task); };
 }
 
 void task_queue::schedule(uint32_t const task, uint32_t const delay) {

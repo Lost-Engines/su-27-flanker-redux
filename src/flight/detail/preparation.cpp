@@ -162,9 +162,7 @@ void preparation(player_state &p, environment &e) {
     int32_t const bound{e.terrain_bound(p)};
     if(bound && !turbulence) {
       int32_t const agl{p.get(0x1ba)};
-      if(agl < 20) {
-        p.put(0x336, 0);
-      } else if(p.get(0x29) < bound * 2) {
+      if(agl < 20) { p.put(0x336, 0); } else if(p.get(0x29) < bound * 2) {
         uint32_t square{0};
         for(auto const value : wind) {
           square += static_cast<uint32_t>(value * value);
@@ -184,12 +182,8 @@ void preparation(player_state &p, environment &e) {
   }
   e.put(0x463824, e.get(0x463824) + ((e.get(0x463828) - e.get(0x463824)) >> 4));
   auto air_move{p.vector(0x21c)};
-  for(auto &value : air_move) {
-    value = narrow16(scaled(value, narrow16(p.get(0x1f4) >> 12), 14));
-  }
-  if(p.get(0x1d8) == 0) {
-    p.set_vector(0x1fe, air_move);
-  } else {
+  for(auto &value : air_move) { value = narrow16(scaled(value, narrow16(p.get(0x1f4) >> 12), 14)); }
+  if(p.get(0x1d8) == 0) { p.set_vector(0x1fe, air_move); } else {
     auto moved{p.vector(0x330)};
     for(size_t i{0}; i < 3; ++i) {
       moved[i] = narrow16(moved[i] * 4 + air_move[i]);

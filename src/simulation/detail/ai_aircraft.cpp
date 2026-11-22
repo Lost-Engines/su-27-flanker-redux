@@ -261,16 +261,7 @@ int32_t ai_aircraft::pass_waypoint(vector3i const &waypoint) {
   }};
   switch(get(0x1e0)) {
   case 0:
-    if(get(0x198) < 1) {
-      auto const [v, length]{wanted()};
-      if(narrow16(dot14(vector(0x13), v)) < 1) {
-        put(0x1e0, 1);
-      } else {
-        put(0x198, std::min(160, divide(length, get(0x91)) & 65535));
-      }
-    } else if(altitude(waypoint[1])) {
-      put(0x1e0, 2);
-    }
+    if(get(0x198) < 1) { auto const [v, length]{wanted()}; if(narrow16(dot14(vector(0x13), v)) < 1) { put(0x1e0, 1); } else { put(0x198, std::min(160, divide(length, get(0x91)) & 65535)); } } else if(altitude(waypoint[1])) { put(0x1e0, 2); }
     break;
   case 1:
     if(altitude(get(0x29))) {
@@ -326,13 +317,7 @@ int32_t ai_aircraft::follow_route(vector3i const &waypoint, int32_t const comman
     result = pass_waypoint(waypoint);
   }
   if(result == -1) {
-    if(command == 11) {
-      put(0x216, get<uint32_t>(0x216) | 256);
-      put<uint8_t>(0x184, get<uint8_t>(0x184) | 3);
-    } else if(command == 12) {
-      put(0x216, get<uint32_t>(0x216) & ~256U);
-      put<uint8_t>(0x184, get<uint8_t>(0x184) & ~3U);
-    }
+    if(command == 11) { put(0x216, get<uint32_t>(0x216) | 256); put<uint8_t>(0x184, get<uint8_t>(0x184) | 3); } else if(command == 12) { put(0x216, get<uint32_t>(0x216) & ~256U); put<uint8_t>(0x184, get<uint8_t>(0x184) & ~3U); }
   }
   return result;
 }
@@ -341,28 +326,10 @@ int32_t ai_aircraft::special_manoeuvre() {
   int32_t const phase{get(0x1d8)};
   int16_t const rate{get<int16_t>(0x1cc)};
   if(phase == 1) {
-    if(get<int16_t>(0x15) > 15395) {
-      put<int16_t>(0x13, get<int16_t>(0x13) + rate);
-      put<int16_t>(0x17, get<int16_t>(0x17) + rate);
-    } else {
-      put(0x1d8, phase + 1);
-    }
-  } else if(phase == 2) {
-    put<int16_t>(0x15, get<int16_t>(0x15) + (rate * -16383 >> 14));
-    if(get<int16_t>(0x15) <= -12551) {
-      put(0x1d8, phase + 1);
-    }
-  }
-  auto const basis{e.basis(a + 0x13)};
-  basis3i fine;
-  for(size_t i{0}; i < 3; ++i) {
-    for(size_t j{0}; j < 3; ++j) {
-      fine[i][j] = basis[i][j] * 8;
-    }
-  }
-  e.set_basis(a + 0x4f, fine);
-  correct_basis();
-  return 0;
+    if(get<int16_t>(0x15) > 15395) { put<int16_t>(0x13, get<int16_t>(0x13) + rate); put<int16_t>(0x17, get<int16_t>(0x17) + rate); } else { put(0x1d8, phase + 1); }
+  } else if(phase == 2) { put<int16_t>(0x15, get<int16_t>(0x15) + (rate * -16383 >> 14)); if(get<int16_t>(0x15) <= -12551) { put(0x1d8, phase + 1); } }
+  auto const basis{e.basis(a + 0x13)}; basis3i fine; for(size_t i{0}; i < 3; ++i) { for(size_t j{0}; j < 3; ++j) { fine[i][j] = basis[i][j] * 8; } }
+  e.set_basis(a + 0x4f, fine); correct_basis(); return 0;
 }
 
 int32_t ai_aircraft::release_formation(vector3i const &waypoint, int32_t const command) {

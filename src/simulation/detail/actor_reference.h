@@ -31,11 +31,7 @@ public:
     release();
   }
   void reset(uint32_t actor) {
-    if(world) {
-      world->reference(slot, actor);
-    } else {
-      value = actor;
-    }
+    if(world) { world->reference(slot,actor); } else { value = actor; }
   }
   operator uint32_t() const {
     return world ? world->get<uint32_t>(slot) : value;
@@ -45,11 +41,7 @@ private:
   world_state *world{nullptr};
   uint32_t slot{0};
   void release() {
-    if(world) {
-      world->reference(slot, 0);
-      world->blocks.erase(slot);
-      world = nullptr;
-    }
+    if(world) { world->reference(slot,0); world->blocks.erase(slot); world = nullptr; }
   }
 };
 

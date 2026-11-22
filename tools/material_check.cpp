@@ -3,7 +3,7 @@
 #include "render/geometry.h"
 #include "resources/game_data.h"
 
-int main(int argc, char **argv) {
+int main(int argc,char **argv) {
   using flanker::basis3s;
   using flanker::binary_view;
   using flanker::format_error;
@@ -46,8 +46,5 @@ int main(int argc, char **argv) {
       ++count;
     }
     std::cout << count * 2 << " flat/normal material results matched original code\n";
-  } catch(std::exception const &error) {
-    std::cerr << error.what() << '\n';
-    return EXIT_FAILURE;
-  }
+  } catch(std::exception const &error) { std::cerr << error.what() << '\n'; return EXIT_FAILURE; }
 }

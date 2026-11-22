@@ -189,13 +189,8 @@ void missile_actor::propel(vector3s direction) {
     }
     put<uint32_t>(0xca, motor);
   }
-  auto speed{get(0x91)};
-  auto const maximum{e.get<int16_t>(definition + 55)};
-  auto const flags{e.get<uint16_t>(definition + 68)};
-  auto const basis{e.basis(a + 0x13)};
-  if(maximum < speed) {
-    speed = narrow32(int64_t{speed} + std::max(-2, narrow32(int64_t{maximum} - speed) >> 4));
-  } else {
+  auto speed{get(0x91)}; auto const maximum{e.get<int16_t>(definition + 55)}; auto const flags{e.get<uint16_t>(definition + 68)}; auto const basis{e.basis(a + 0x13)};
+  if(maximum < speed) { speed = narrow32(int64_t{speed} + std::max(-2, narrow32(int64_t{maximum} - speed) >> 4)); } else {
     speed = narrow32(int64_t{speed} + e.get<int16_t>(motor + 4));
     if((flags & 0x200) && basis[0][1] < 0) {
       auto change{-basis[0][1] >> 9};
@@ -276,16 +271,10 @@ int32_t missile_actor::tick() {
   auto const alignment{dot14(direction, basis[0])};
   put(0xb8, distance);
   if(!(get<uint32_t>(0x87) & 0x80000) && get(0xa6) > 35) {
-    auto const previous{target};
-    auto const weapon{e.get<uint32_t>(definition + 1)};
-    bool lost{false};
+    auto const previous{target}; auto const weapon{e.get<uint32_t>(definition + 1)}; bool lost{false};
     auto const refresh{[&](uint32_t mask, int32_t threshold){
-      auto const old_identifier{e.get<uint16_t>(target + 0x10)};
-      target = select_seeker_candidate(e, mask, threshold, distance, a, target, direction);
-      e.reference(a + 0xb0, target);
-      if(e.get(0x4643f8) > 0x31314d46 && target && e.get<uint16_t>(target + 0x10) != old_identifier) {
-        put<uint16_t>(0xae, get<uint16_t>(0xae) | 4);
-      }
+      auto const old_identifier{e.get<uint16_t>(target + 0x10)}; target = select_seeker_candidate(e, mask, threshold, distance, a, target, direction); e.reference(a + 0xb0, target);
+      if(e.get(0x4643f8) > 0x31314d46 && target && e.get<uint16_t>(target + 0x10) != old_identifier) { put<uint16_t>(0xae, get<uint16_t>(0xae) | 4); }
     }};
     if(weapon == 0x411 || weapon == 0x412) {
       if(e.get<int16_t>(0x51afbb) && dot14(direction, e.vector(0x51afc5)) > 0x3dd1) {
@@ -303,11 +292,7 @@ int32_t missile_actor::tick() {
         lost = true;
       }
       if(!lost) {
-        if(distance > 480000) {
-          lost = !illuminated(owner);
-        } else if(!(e.get<uint32_t>(0x462b70) & 15) && distance > 16000) {
-          refresh(2, 0x3ff6);
-        }
+        if(distance > 480000) { lost = !illuminated(owner); } else if(!(e.get<uint32_t>(0x462b70) & 15) && distance > 16000) { refresh(2, 0x3ff6); }
       }
     }
     if(!lost && target != previous) {
@@ -334,22 +319,10 @@ int32_t missile_actor::tick() {
   if(get(0xa6) > e.get<uint8_t>(definition + 57)) {
     bool loft{false};
     if(flags & 8) {
-      if(distance < 48000) {
-        loft = true;
-      } else {
+      if(distance < 48000) { loft = true; } else {
         auto const correction{std::max(0, narrow32(int64_t{distance >> 2} - position[1] + (distance >> 3)))};
-        if(flags & 256) {
-          put(0xaa, int64_t{get(0xaa)} - 1);
-          if(get(0xaa) < 1) {
-            auto const [timer, height]{terrain_probe()};
-            put(0xaa, timer);
-            put(0xbc, int64_t{height} + 3200);
-          }
-        } else {
-          put(0xbc, distance > 1600000 ? 1280 : 224);
-        }
-        auto const follow{narrow32(int64_t{narrow32(int64_t{position[1]} - get(0xbc))} * (distance >> 16))};
-        delta[1] = narrow32(int64_t{delta[1]} - std::min(correction, follow));
+        if(flags & 256) { put(0xaa, int64_t{get(0xaa)} - 1); if(get(0xaa) < 1) { auto const [timer, height]{terrain_probe()}; put(0xaa, timer); put(0xbc, int64_t{height} + 3200); } } else { put(0xbc, distance > 1600000 ? 1280 : 224); }
+        auto const follow{narrow32(int64_t{narrow32(int64_t{position[1]} - get(0xbc))} * (distance >> 16))}; delta[1] = narrow32(int64_t{delta[1]} - std::min(correction, follow));
       }
     } else if(flags & 16) {
       auto lead{divide(distance, std::max(closing, 200)) >> 2};
@@ -397,17 +370,9 @@ int32_t missile_actor::tick() {
     basis[0] = direction;
   } else {
     direction = normalise14(e.vector(a + 0x95)).first;
-    if(16384 - alignment <= 153) {
-      basis[0] = direction;
-    } else {
-      vector3s difference;
-      for(size_t i{0}; i < 3; ++i) {
-        difference[i] = narrow16(direction[i] - basis[0][i]);
-      }
-      difference = normalise14(difference).first;
-      for(size_t i{0}; i < 3; ++i) {
-        basis[0][i] = narrow16(basis[0][i] + (difference[i] * 153 >> 14));
-      }
+    if(16384 - alignment <= 153) { basis[0] = direction; } else {
+      vector3s difference; for(size_t i{0}; i < 3; ++i) { difference[i] = narrow16(direction[i] - basis[0][i]); } difference = normalise14(difference).first;
+      for(size_t i{0}; i < 3; ++i) { basis[0][i] = narrow16(basis[0][i] + (difference[i] * 153 >> 14)); }
     }
   }
   e.set_basis(a + 0x13, basis);

@@ -138,12 +138,7 @@ vector3i normalise17(vector3i const &vector) {
     bit >>= 2;
   }
   while(bit != 0) {
-    if(remainder >= root + bit) {
-      remainder -= root + bit;
-      root = (root >> 1) + bit;
-    } else {
-      root >>= 1;
-    }
+    if(remainder >= root + bit) { remainder -= root + bit; root = (root >> 1) + bit; } else { root >>= 1; }
     bit >>= 2;
   }
   vector3i result;

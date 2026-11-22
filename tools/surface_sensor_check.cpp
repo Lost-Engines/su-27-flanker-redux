@@ -24,9 +24,7 @@ bytes read(std::ifstream &s, size_t n) {
   return b;
 }
 void append(bytes &b, uint32_t v) {
-  for(size_t j{0}; j < 4; ++j) {
-    b.push_back(static_cast<uint8_t>(v >> (j * 8)));
-  }
+  for(size_t j{0}; j < 4; ++j) { b.push_back(static_cast<uint8_t>(v >> (j * 8))); }
 }
 } // anonymous namespace
 int main(int argc, char const *const *argv) {
@@ -41,47 +39,15 @@ int main(int argc, char const *const *argv) {
     }
     size_t count{0};
     while(stream.peek() != std::char_traits<char>::eof()) {
-      auto const h{read(stream, 8)};
-      auto const before{read(stream, binary_view{h}.read<uint32_t>(0))};
-      auto const expected{read(stream, binary_view{h}.read<uint32_t>(4))};
-      binary_reader r{binary_view{before}};
-      auto const op{r.read<uint32_t>()};
-      auto const state{r.read<uint32_t>()};
-      auto const case_id{r.read<uint32_t>()};
-      std::array<uint32_t, 5> args;
-      for(auto &v : args) {
-        v = r.read<uint32_t>();
-      }
-      flanker::simulation::detail::world_state e{image};
-      e.blocks.clear();
-      auto const n{r.read<uint32_t>()};
-      if(n > 1024) {
-        throw format_error{"too many sensor blocks"};
-      }
-      for(uint32_t j{0}; j < n; ++j) {
-        auto const p{r.read<uint32_t>()};
-        auto const len{r.read<uint32_t>()};
-        auto const b{r.take(len)};
-        e.blocks.emplace(p, bytes{b.begin(), b.end()});
-      }
-      r.done();
-      angle_table angles;
-      for(uint32_t j{0}; j < angles.size(); ++j) {
-        angles[j] = e.get<uint16_t>(0x462658 + j * 2);
-      }
-      flanker::simulation::detail::surface_sensors sensors{e, angles};
-      std::vector<std::array<uint32_t, 6>> events;
-      sensors.notify = [&](flanker::simulation::detail::actor_event const &v){
-        events.push_back({0, static_cast<uint32_t>(v.sender), static_cast<uint32_t>(v.recipient), static_cast<uint32_t>(v.code), static_cast<uint32_t>(v.value), 0});
-      };
-      sensors.random = [&](uint16_t bound){
-        events.push_back({1, bound, 0, 0, 0, 0});
-        return static_cast<int32_t>((case_id * 37) % std::max(1U, uint32_t{bound}));
-      };
-      sensors.line_of_sight = [&](uint32_t owner, uint32_t target){
-        events.push_back({2, owner, target, 0, 0, 0});
-        return (static_cast<int64_t>(case_id) + e.get<int16_t>(target + 0x10)) % 5 != 0;
-      };
+      auto const h{read(stream, 8)}, before{read(stream, binary_view{h}.read<uint32_t>(0))}, expected{read(stream, binary_view{h}.read<uint32_t>(4))}; binary_reader r{binary_view{before}};
+      auto const op{r.read<uint32_t>()}, state{r.read<uint32_t>()}, case_id{r.read<uint32_t>()}; std::array<uint32_t,5> args; for(auto &v : args) { v = r.read<uint32_t>(); }
+      flanker::simulation::detail::world_state e{image}; e.blocks.clear(); auto const n{r.read<uint32_t>()}; if(n > 1024) { throw format_error{"too many sensor blocks"}; }
+      for(uint32_t j{0}; j < n; ++j) { auto const p{r.read<uint32_t>()}, len{r.read<uint32_t>()}; auto const b{r.take(len)}; e.blocks.emplace(p, bytes{b.begin(), b.end()}); } r.done();
+      angle_table angles; for(uint32_t j{0}; j < angles.size(); ++j) { angles[j] = e.get<uint16_t>(0x462658 + j * 2); }
+      flanker::simulation::detail::surface_sensors sensors{e, angles}; std::vector<std::array<uint32_t,6>> events;
+      sensors.notify = [&](flanker::simulation::detail::actor_event const &v){ events.push_back({0,static_cast<uint32_t>(v.sender),static_cast<uint32_t>(v.recipient),static_cast<uint32_t>(v.code),static_cast<uint32_t>(v.value),0}); };
+      sensors.random = [&](uint16_t bound){ events.push_back({1,bound,0,0,0,0}); return static_cast<int32_t>((case_id * 37) % std::max(1U, uint32_t{bound})); };
+      sensors.line_of_sight = [&](uint32_t owner, uint32_t target){ events.push_back({2,owner,target,0,0,0}); return (static_cast<int64_t>(case_id) + e.get<int16_t>(target + 0x10)) % 5 != 0; };
       uint32_t result{0};
       try {
         switch(op) {
@@ -130,29 +96,12 @@ int main(int argc, char const *const *argv) {
         }
       }
       if(actual != expected) {
-        size_t at{0};
-        while(at < std::min(actual.size(), expected.size()) && actual[at] == expected[at]) {
-          ++at;
-        }
-        std::cerr << "surface sensor case " << count << " op " << op << " differs at " << at << " size " << actual.size() << '/' << expected.size();
-        size_t offset{0};
-        for(auto const &[p, b] : e.blocks) {
-          if(at >= offset && at < offset + b.size()) {
-            std::cerr << " address 0x" << std::hex << (p + at - offset) << std::dec;
-          }
-          offset += b.size();
-        }
-        std::cerr << '\n';
-        for(size_t j{at}; j < std::min(at + 32, std::min(actual.size(), expected.size())); ++j) {
-          std::cerr << j << ": " << int{actual[j]} << '/' << int{expected[j]} << '\n';
-        }
-        return EXIT_FAILURE;
-      }
-      ++count;
+        size_t at{0}; while(at < std::min(actual.size(),expected.size()) && actual[at] == expected[at]) { ++at; }
+        std::cerr << "surface sensor case " << count << " op " << op << " differs at " << at << " size " << actual.size() << '/' << expected.size(); size_t offset{0};
+        for(auto const &[p,b] : e.blocks) { if(at >= offset && at < offset + b.size()) { std::cerr << " address 0x" << std::hex << (p + at - offset) << std::dec; } offset += b.size(); }
+        std::cerr << '\n'; for(size_t j{at}; j < std::min(at + 32,std::min(actual.size(),expected.size())); ++j) { std::cerr << j << ": " << int{actual[j]} << '/' << int{expected[j]} << '\n'; } return EXIT_FAILURE;
+      } ++count;
     }
     std::cout << count << " surface sensor operations matched\n";
-  } catch(std::exception const &e) {
-    std::cerr << e.what() << '\n';
-    return EXIT_FAILURE;
-  }
+  } catch(std::exception const &e) { std::cerr << e.what() << '\n'; return EXIT_FAILURE; }
 }

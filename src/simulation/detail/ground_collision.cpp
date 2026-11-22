@@ -6,29 +6,11 @@ namespace flanker::simulation::detail {
 
 bool ground_collision_step(world_state &e, uint32_t const actor, flight::terrain_queries const &terrain, uint32_t const counters_address) {
   auto const state{counters_address ? counters_address : actor + 0x182};
-  uint16_t next{e.get<uint16_t>(state)};
-  std::array<uint8_t, 4> counters;
-  for(uint32_t i{0}; i < 4; ++i) {
-    counters[i] = e.get<uint8_t>(state + 2 + i);
-  }
-  if(!counters[2] || !counters[3]) {
-    throw format_error{"object collision checks require the full scheduler"};
-  }
-  auto const finish{[&](bool hit){
-    e.put<uint16_t>(state, next);
-    for(uint32_t i{0}; i < 4; ++i) {
-      e.put<uint8_t>(state + 2 + i, counters[i]);
-    }
-    return hit;
-  }};
-  auto const place{[&](vector3i const &position){
-    e.set_vector(actor + 0x25, position);
-    auto fine{position};
-    for(auto &x : fine) {
-      x = shift_left(x, 3);
-    }
-    e.set_vector(actor + 0x73, fine);
-  }};
+  uint16_t next{e.get<uint16_t>(state)}; std::array<uint8_t, 4> counters;
+  for(uint32_t i{0}; i < 4; ++i) { counters[i] = e.get<uint8_t>(state + 2 + i); }
+  if(!counters[2] || !counters[3]) { throw format_error{"object collision checks require the full scheduler"}; }
+  auto const finish{[&](bool hit){ e.put<uint16_t>(state, next); for(uint32_t i{0}; i < 4; ++i) { e.put<uint8_t>(state + 2 + i, counters[i]); } return hit; }};
+  auto const place{[&](vector3i const &position){ e.set_vector(actor + 0x25, position); auto fine{position}; for(auto &x : fine) { x = shift_left(x, 3); } e.set_vector(actor + 0x73, fine); }};
   if(!counters[1]) {
     counters[1] = 35;
     auto position{e.vector<int32_t>(actor + 0x25)};

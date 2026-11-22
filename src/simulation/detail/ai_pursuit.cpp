@@ -57,22 +57,9 @@ int32_t ai_aircraft::steer_tactic(uint32_t const target, flight::terrain_queries
     delta[1] = std::min(128000, narrow32(int64_t{delta[1]} + extra));
     if(phase == 4) {
       auto const offsets{e.vector(target + (e.get(target + 0x91) < 101 ? 0x13 : 0x95))};
-      for(size_t i{0}; i < 3; ++i) {
-        delta[i] = narrow32(int64_t{delta[i]} - offsets[i] * (e.get(target + 0x91) < 101 ? 1 : 128));
-      }
-    } else if(phase == 8) {
-      delta[1] = narrow32(int64_t{delta[1]} - 96000);
-    } else if(phase == 9) {
-      delta[1] = 320000;
-    } else if(phase == 10) {
-      delta[0] = narrow32(-int64_t{delta[0]});
-    } else if(phase >= 14 && phase <= 19) {
-      delta[1] = 0;
-      auto const v{ai_direction(delta)};
-      vector3s away;
-      for(size_t i{0}; i < 3; ++i) {
-        away[i] = narrow16(-v[i]);
-      }
+      for(size_t i{0}; i < 3; ++i) { delta[i] = narrow32(int64_t{delta[i]} - offsets[i] * (e.get(target + 0x91) < 101 ? 1 : 128)); }
+    } else if(phase == 8) { delta[1] = narrow32(int64_t{delta[1]} - 96000); } else if(phase == 9) { delta[1] = 320000; } else if(phase == 10) { delta[0] = narrow32(-int64_t{delta[0]}); } else if(phase >= 14 && phase <= 19) {
+      delta[1] = 0; auto const v{ai_direction(delta)}; vector3s away; for(size_t i{0}; i < 3; ++i) { away[i] = narrow16(-v[i]); }
       vector3s side{away[2], 0, v[0]};
       if(phase == 17 || phase == 19 || ((phase == 14 || phase == 15) && dot14(side, vector(0x13)) < 0)) {
         for(auto &x : side) {
@@ -94,21 +81,8 @@ int32_t ai_aircraft::steer_tactic(uint32_t const target, flight::terrain_queries
     set_vector(0x1bc, wanted);
     if(phase < 4) {
       put(0x194, 80);
-      if(phase == 1) {
-        wanted = normalise14({narrow16(-wanted[0]), 0, narrow16(-wanted[2])}).first;
-        set_vector(0x1bc, wanted);
-        set_vector(0x1c2, wanted);
-      } else if(phase == 2) {
-        for(auto &x : wanted) {
-          x = narrow16(-x);
-        }
-        set_vector(0x1c2, wanted);
-      } else if(phase == 3) {
-        set_vector(0x1c2, cross14(wanted, vector(0x13)));
-      }
-    } else {
-      set_vector(0x1c2, wanted);
-    }
+      if(phase == 1) { wanted = normalise14({narrow16(-wanted[0]), 0, narrow16(-wanted[2])}).first; set_vector(0x1bc, wanted); set_vector(0x1c2, wanted); } else if(phase == 2) { for(auto &x : wanted) { x = narrow16(-x); } set_vector(0x1c2, wanted); } else if(phase == 3) { set_vector(0x1c2, cross14(wanted, vector(0x13))); }
+    } else { set_vector(0x1c2, wanted); }
   }
   auto const wanted{vector(0x1bc)};
   if(phase >= 14 && phase <= 21) {
@@ -156,9 +130,7 @@ int32_t ai_aircraft::steer_tactic(uint32_t const target, flight::terrain_queries
     put<int16_t>(0x1fc, get(0x1cc));
   }
   if((get(0x194) & 7) == 0) {
-    if(phase == 1 || phase == 7) {
-      put<int16_t>(0x1c4, -get<int16_t>(0x15));
-    } else if(phase >= 3) {
+    if(phase == 1 || phase == 7) { put<int16_t>(0x1c4, -get<int16_t>(0x15)); } else if(phase >= 3) {
       auto const definition{get<uint32_t>(0xfb)};
       int16_t const limit{std::min(narrow16((narrow16(e.get(definition + 0x3f)) - narrow16(get(0x29) >> 8)) * 8), narrow16((narrow16(e.get(definition + 0x37)) - 4) * 2048))};
       if(limit < get<int16_t>(0x15)) {
@@ -243,14 +215,8 @@ int32_t ai_aircraft::pull_up(flight::terrain_queries const &terrain) {
 }
 
 int32_t ai_aircraft::execute_tactic(uint32_t const target, flight::terrain_queries const &terrain) {
-  put(0x216, get(0x216) | 32);
-  int32_t const phase{get(0x1e0)};
-  if(phase == 12 || phase == 13) {
-    put(0x198, int64_t{get(0x198)} + 1);
-    if(phase == 12 ? pull_up(terrain) : level_attitude()) {
-      put(0x198, 0);
-    }
-  } else if(phase) {
+  put(0x216, get(0x216) | 32); int32_t const phase{get(0x1e0)};
+  if(phase == 12 || phase == 13) { put(0x198, int64_t{get(0x198)} + 1); if(phase == 12 ? pull_up(terrain) : level_attitude()) { put(0x198, 0); } } else if(phase) {
     steer_tactic(target, terrain);
     if(!(get(0x216) & 128) && (e.get(0x462b70) & 1) && get<int16_t>(0x15) < 0) {
       int32_t const ground{(get(0x216) & 512) ? 0 : terrain.height_bound(e.vector<int32_t>(a + 0x25), true)};
@@ -268,7 +234,7 @@ int32_t ai_aircraft::execute_tactic(uint32_t const target, flight::terrain_queri
 
 void ai_aircraft::select_tactic(uint32_t const target, flight::terrain_queries const &terrain) {
   auto const definition{get<uint32_t>(0xfb)};
-  auto const ground{[&]{return terrain.height_bound(e.vector<int32_t>(a + 0x25), true);}};
+  auto const ground{[&]{ return terrain.height_bound(e.vector<int32_t>(a + 0x25), true); }};
   if(e.get<uint32_t>(target + 0x87) & 0x800) {
     target_geometry(target);
     if(get(0x198) > 0) {
@@ -305,37 +271,13 @@ void ai_aircraft::select_tactic(uint32_t const target, flight::terrain_queries c
   int32_t const alignment{dot14(flight_basis(a)[0], target_forward)};
   int32_t const scale{get(0x1cc) < 154 ? 16384 : narrow16(divide(0x264000, get(0x1cc)))};
   if(get(0x198) < 1) {
-    put(0x1e0, 0);
-    put(0x194, 0);
-    if(get<int16_t>(0xf1) < 3686 && get<int16_t>(0xeb) >= 318) {
-      if(get<int16_t>(0xeb) >= 410) {
-        actuate(true, 18);
-      }
-    } else {
-      actuate(false, 18);
-    }
-    put<uint32_t>(0x216, get<uint32_t>(0x216) & ~8U);
-    actuate(false, 32);
-    actuate(false, 4);
-    put<uint32_t>(0x216, get<uint32_t>(0x216) & ~128U);
-    int32_t const length{get(0x1ac)};
-    int32_t const ours{get(0x1b4)};
-    int32_t const theirs{get(0x1b8)};
-    if(length >= 1876) {
-      put(0x1e0, 6);
-      put(0x1c8, get(0x1d4));
-    } else if(ours < 14189 || (length < 751 && theirs < 14189)) {
-      int16_t const lower{narrow16(narrow16(get(0x29) >> 12) - 20 + e.get<int16_t>(definition + 0x4b))};
-      int16_t const upper{narrow16(lower + 20)};
-      if(get(0x91) < lower) {
-        if(e.get(definition + 4) & 32) {
-          put(0x216, get(0x216) | 8);
-          actuate(true, 32);
-        }
-      } else if(get(0x91) < upper) {
-        put<uint32_t>(0x216, get<uint32_t>(0x216) & ~8U);
-        actuate(false, 32);
-      }
+    put(0x1e0, 0); put(0x194, 0);
+    if(get<int16_t>(0xf1) < 3686 && get<int16_t>(0xeb) >= 318) { if(get<int16_t>(0xeb) >= 410) { actuate(true, 18); } } else { actuate(false, 18); }
+    put<uint32_t>(0x216, get<uint32_t>(0x216) & ~8U); actuate(false, 32); actuate(false, 4); put<uint32_t>(0x216, get<uint32_t>(0x216) & ~128U);
+    int32_t const length{get(0x1ac)}, ours{get(0x1b4)}, theirs{get(0x1b8)};
+    if(length >= 1876) { put(0x1e0, 6); put(0x1c8, get(0x1d4)); } else if(ours < 14189 || (length < 751 && theirs < 14189)) {
+      int16_t const lower{narrow16(narrow16(get(0x29) >> 12) - 20 + e.get<int16_t>(definition + 0x4b))}, upper{narrow16(lower + 20)};
+      if(get(0x91) < lower) { if(e.get(definition + 4) & 32) { put(0x216, get(0x216) | 8); actuate(true, 32); } } else if(get(0x91) < upper) { put<uint32_t>(0x216, get<uint32_t>(0x216) & ~8U); actuate(false, 32); }
       put(0x1c8, int64_t{upper} + shift_left(12, get<uint8_t>(0x188) & 31));
     } else if(length < 751) {
       if(length < 250) {
@@ -347,14 +289,7 @@ void ai_aircraft::select_tactic(uint32_t const target, flight::terrain_queries c
       put(0x1c8, int64_t{e.get(definition + 0x4b)} + 400);
     }
     put(0x1c8, std::min(get(0x1c8), get(0x1d4)));
-    if(int64_t{get(0x1c8)} > int64_t{get(0x91)} + 60) {
-      if(e.get(definition + 4) & 32) {
-        put(0x216, get(0x216) | 8);
-        actuate(true, 32);
-      }
-    } else if(int64_t{get(0x1c8)} < int64_t{get(0x91)} - 60) {
-      actuate(true, 4);
-    }
+    if(int64_t{get(0x1c8)} > int64_t{get(0x91)} + 60) { if(e.get(definition + 4) & 32) { put(0x216, get(0x216) | 8); actuate(true, 32); } } else if(int64_t{get(0x1c8)} < int64_t{get(0x91)} - 60) { actuate(true, 4); }
     put(0x198, 32);
     if(get(0x242) != 4) {
       put(0x198, get(0x18c));
@@ -370,24 +305,10 @@ void ai_aircraft::select_tactic(uint32_t const target, flight::terrain_queries c
     }
     if(get(0x1e0) == 0) {
       if(ours < -8192 && theirs < -8192) {
-        if(length < 751) {
-          put(0x1e0, 3);
-          if(ours < -15825) {
-            put(0x194, 80);
-            put(0x198, 80);
-          }
-        } else {
-          put(0x1e0, 6);
-        }
+        if(length < 751) { put(0x1e0, 3); if(ours < -15825) { put(0x194, 80); put(0x198, 80); } } else { put(0x1e0, 6); }
       } else if(ours < 11586 || theirs < 1) {
-        if(ours < 1 || (ours >> 1) <= theirs) {
-          put(0x1e0, theirs < (ours >> 1) || length <= narrow16(scale * 125 >> 14) || theirs < 8193 ? 4 : 5);
-        } else {
-          put(0x1e0, 5);
-        }
-      } else {
-        put(0x1e0, 6);
-      }
+        if(ours < 1 || (ours >> 1) <= theirs) { put(0x1e0, theirs < (ours >> 1) || length <= narrow16(scale * 125 >> 14) || theirs < 8193 ? 4 : 5); } else { put(0x1e0, 5); }
+      } else { put(0x1e0, 6); }
     }
     int32_t const phase{get(0x1e0)};
     if(phase == 8 || phase == 10 || phase == 11) {

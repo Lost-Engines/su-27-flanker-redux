@@ -17,39 +17,76 @@ struct world_renderer_probe {
 }
 
 namespace {
-void check(bool v,char const *message) { if(!v) { throw std::runtime_error{message}; } }
-template<class F> void rejects(F f) { try { f(); } catch(std::invalid_argument const &) { return; } throw std::runtime_error{"invalid video option accepted"}; }
+void check(bool v,char const *message) {
+  if(!v) { throw std::runtime_error{message}; }
+}
+template<class F> void rejects(F f) {
+  try { f(); } catch(std::invalid_argument const &) { return; }
+  throw std::runtime_error{"invalid video option accepted"};
+}
 }
 int main(int argc,char **argv) {
-  using namespace flanker;
+  using flanker::actor_view;
+  using flanker::basis3s;
+  using flanker::binary_view;
+  using flanker::camera_transform;
+  using flanker::cockpit_renderer;
+  using flanker::decode_mission;
+  using flanker::default_detail_distance;
+  using flanker::draw_command;
+  using flanker::drawing_kind;
+  using flanker::flight_camera;
+  using flanker::flight_view;
+  using flanker::framebuffer;
+  using flanker::game_data;
+  using flanker::identity_basis;
+  using flanker::mirror_geometry;
+  using flanker::model_distance;
+  using flanker::model_renderer;
+  using flanker::parse_detail_distance;
+  using flanker::parse_fov;
+  using flanker::parse_resolution;
+  using flanker::perspective;
+  using flanker::point2s;
+  using flanker::prepare;
+  using flanker::project_actor;
+  using flanker::read_file;
+  using flanker::rotate;
+  using flanker::scene_backend;
+  using flanker::screen_lod_distance;
+  using flanker::vector3i;
+  using flanker::vector3s;
+  using flanker::view_context;
+  using flanker::world_renderer;
+  using flanker::world_renderer_probe;
   check(argc == 2 || argc == 3,"usage: video_check ASSETS [CAPTURES]");
   check(!parse_resolution("auto") && !parse_resolution("window"),"automatic resolution");
   check(parse_resolution("3840x2160") == point2s{3840,2160},"fixed 4K resolution");
-  for(auto text : {"", "1920", "1920x", "1920x1080junk", "0x480", "9000x480", "640x-480"}) { rejects([&] { parse_resolution(text); }); }
-  for(auto text : {"", "nan", "inf", "29", "151", "90deg"}) { rejects([&] { parse_fov(text); }); }
+  for(auto text : {"", "1920", "1920x", "1920x1080junk", "0x480", "9000x480", "640x-480"}) { rejects([&]{ parse_resolution(text); }); }
+  for(auto text : {"", "nan", "inf", "29", "151", "90deg"}) { rejects([&]{ parse_fov(text); }); }
   check(parse_fov("90.5") == 90.5,"fractional FOV");
   check(default_detail_distance == 6.0 && parse_detail_distance("6.25") == 6.25,"detail distance default and fractional option");
-  for(auto text : {"", "nan", "inf", "0", "-1", "0.24", "16.01", "6x", "6junk"}) { rejects([&] { parse_detail_distance(text); }); }
+  for(auto text : {"", "nan", "inf", "0", "-1", "0.24", "16.01", "6x", "6junk"}) { rejects([&]{ parse_detail_distance(text); }); }
   view_context view; perspective(view,{640,480});
   check(view.frustum == vector3s{10000,7500,17320} && view.scales == vector3s{12288,16384,7094},"default 4:3 projection changed");
   for(point2s size : {point2s{640,480},point2s{1193,677},point2s{3840,2160},point2s{768,1024},point2s{8192,320}}) {
     for(double fov : {30.,60.,90.,120.,150.}) {
       perspective(view,size,fov);
-      double const fx{double(size[0])*view.scales[0]/view.scales[2]/2},fy{double(size[1])*view.scales[1]/view.scales[2]/2};
-      double const expected{size[0]/(2*std::tan(fov*std::numbers::pi/360.))};
-      check(std::abs(fx/expected-1) < .006 && std::abs(fx/fy-1) < .006,"FOV/aspect projection mismatch");
+      double const fx{double(size[0]) * view.scales[0] / view.scales[2] / 2},fy{double(size[1]) * view.scales[1] / view.scales[2] / 2};
+      double const expected{size[0] / (2 * std::tan(fov * std::numbers::pi / 360.))};
+      check(std::abs(fx / expected - 1) < .006 && std::abs(fx / fy - 1) < .006,"FOV/aspect projection mismatch");
       check(*std::min_element(view.scales.begin(),view.scales.end()) > 0 && *std::max_element(view.scales.begin(),view.scales.end()) <= 16384,"projection scale overflow");
     }
     perspective(view,size);
-    check(std::abs(double(view.frustum[1])/view.frustum[2]-7500./17320.) < .0002,"resizing changed default vertical FOV");
+    check(std::abs(double(view.frustum[1]) / view.frustum[2] - 7500. / 17320.) < .0002,"resizing changed default vertical FOV");
   }
   framebuffer layer{4,4},output{8,8}; layer.coverage.resize(16); layer.clear(0); output.clear(7);
   layer.point({-1,-1},0); layer.line({0,-1},{1,-1},2); output.composite(layer,2);
-  check(output.pixels[0]==7 && output.pixels[2*8+2]==0 && output.pixels[2*8+4]==2,"transparent layer lost opaque black or horizontal lines");
+  check(output.pixels[0] == 7 && output.pixels[2 * 8 + 2] == 0 && output.pixels[2 * 8 + 4] == 2,"transparent layer lost opaque black or horizontal lines");
   game_data data{argv[1]};
   // Moving the same actor N times farther away at multiplier N must preserve
   // every visibility/LOD decision, including distances past the old 16-bit cap.
-  auto id{std::ranges::find_if(data.registry,[](auto const &entry) { return entry.second == "su27"; })->first};
+  auto id{std::ranges::find_if(data.registry,[](auto const &entry){ return entry.second == "su27"; })->first};
   auto const &metadata{data.metadata[id]};
   actor_view actor; actor.model = id; actor.flags = 0x10000;
   view_context original; perspective(original,{640,480});
@@ -57,9 +94,9 @@ int main(int argc,char **argv) {
   for(double multiplier : {0.25,1.0,2.5,6.0,16.0}) {
     auto enhanced{original}; enhanced.detail_distance = multiplier;
     for(int metres : {100,400,530,731,2000,4750,4752,7124,7128,9500,9504,16000,40000}) {
-      actor.pose.position = {0,0,metres*32};
+      actor.pose.position = {0,0,metres * 32};
       auto const reference{project_actor(actor,metadata,original,camera)};
-      actor.pose.position[2] = static_cast<int32_t>(metres*32*multiplier);
+      actor.pose.position[2] = static_cast<int32_t>(metres * 32 * multiplier);
       auto const scaled{project_actor(actor,metadata,enhanced,camera)};
       check(bool(reference) == bool(scaled),"detail multiplier did not scale actor visibility");
       if(reference) {
@@ -69,9 +106,9 @@ int main(int argc,char **argv) {
   }
   // Static scenery must scale before saturation too. The old clamp otherwise
   // makes a distant model stay visible indefinitely at larger multipliers.
-  auto const far{prepare({identity_basis(),{0,0,60000*32},31},original,3)};
+  auto const far{prepare({identity_basis(),{0,0,60000 * 32},31},original,3)};
   check(model_distance(far,{0,0,0},5) == 32767,"native distance saturation fixture");
-  check(std::abs(model_distance(far,{0,0,0},5,6.0)-10000) <= 2,"scenery distance scaled after saturation");
+  check(std::abs(model_distance(far,{0,0,0},5,6.0) - 10000) <= 2,"scenery distance scaled after saturation");
   check(model_distance(far,{0,0,0},5,6.0) > metadata.maximum_distance,"out-of-range scenery survives scaled cutoff");
 
   // Model complexity follows pixel density without changing actor visibility,
@@ -79,14 +116,14 @@ int main(int argc,char **argv) {
   view_context lod_view; perspective(lod_view,{3840,2160},120.0); lod_view.detail_distance = 12;
   auto const centre_lod{screen_lod_distance(lod_view,{0,0,128000},250)};
   check(centre_lod > 250,"wide FOV did not reduce excessive model detail");
-  check(screen_lod_distance(lod_view,{128000,0,128000},333) <= centre_lod+2,"wide-FOV edges simplified before equivalent central objects");
+  check(screen_lod_distance(lod_view,{128000,0,128000},333) <= centre_lod + 2,"wide-FOV edges simplified before equivalent central objects");
   auto const low_resolution{lod_view}; perspective(lod_view,{7680,4320},120.0);
   check(screen_lod_distance(lod_view,{0,0,128000},250) < centre_lod,"higher resolution did not earn more model detail");
   perspective(lod_view,{3840,2160},30.0);
   check(screen_lod_distance(lod_view,{0,0,128000},250) == 250,"zoomed models lost requested detail");
   lod_view = low_resolution; lod_view.detail_distance = 1;
   check(screen_lod_distance(lod_view,{0,0,128000},250) == 250,"original-distance model LOD changed");
-  auto const model_commands{[&](view_context const &context,int32_t z,int32_t distance,bool force = true) {
+  auto const model_commands{[&](view_context const &context,int32_t z,int32_t distance,bool force = true){
     model_renderer renderer{data,context}; renderer.distance_key = distance;
     renderer.draw("su27",{identity_basis(),{0,0,z},0},{},0,force);
     return renderer.commands.size();
@@ -103,8 +140,7 @@ int main(int argc,char **argv) {
     void draw(framebuffer &frame,std::span<draw_command const> commands) override {
       marks.clear(); scenery = 0;
       for(auto const &c : commands) {
-        if(c.kind == drawing_kind::ground_detail) { marks.insert(marks.end(),c.ground_marks.begin(),c.ground_marks.end()); }
-        else { ++scenery; }
+        if(c.kind == drawing_kind::ground_detail) { marks.insert(marks.end(),c.ground_marks.begin(),c.ground_marks.end()); } else { ++scenery; }
       }
       std::ranges::sort(marks); frame.draw(commands);
     }
@@ -120,11 +156,10 @@ int main(int argc,char **argv) {
       ground_view.detail_distance = multiplier; framebuffer scene{1193,677}; scene.backend = &ground_backend;
       world_renderer terrain{data}; terrain.draw(ground_view,transform,scene);
       check(!ground_backend.marks.empty(),"ground-detail fixture contains no close marks");
-      if(multiplier == 1) { close_marks = ground_backend.marks; near_scenery = ground_backend.scenery; }
-      else { ground_unchanged &= ground_backend.marks == close_marks; scenery_extended |= ground_backend.scenery > near_scenery; }
-      std::cout << "Ground marks at " << height/32 << " m, detail " << multiplier << "x: " << ground_backend.marks.size() << '\n';
+      if(multiplier == 1) { close_marks = ground_backend.marks; near_scenery = ground_backend.scenery; } else { ground_unchanged &= ground_backend.marks == close_marks; scenery_extended |= ground_backend.scenery > near_scenery; }
+      std::cout << "Ground marks at " << height / 32 << " m, detail " << multiplier << "x: " << ground_backend.marks.size() << '\n';
       if(argc == 3 && (multiplier == 1 || multiplier == 12)) {
-        std::filesystem::create_directories(argv[2]); scene.save_ppm(std::filesystem::path{argv[2]}/("ground-"+std::to_string(height/32)+"m-"+std::to_string(int(multiplier))+"x.ppm"),data.palette);
+        std::filesystem::create_directories(argv[2]); scene.save_ppm(std::filesystem::path{argv[2]} / ("ground-" + std::to_string(height / 32) + "m-" + std::to_string(int(multiplier)) + "x.ppm"),data.palette);
       }
     }
   }
@@ -148,27 +183,27 @@ int main(int argc,char **argv) {
       auto const camera{camera_transform(view,pose.position,pose.basis,{4000,14000,-6000})};
       airfield.draw(view,camera,runway);
       for(int x : {640,1920,3200}) {
-        check(runway.pixels[static_cast<size_t>(1800*3840+x)] == 194,"wide-FOV culling discarded the Sweep 1 runway");
+        check(runway.pixels[static_cast<size_t>(1800 * 3840 + x)] == 194,"wide-FOV culling discarded the Sweep 1 runway");
       }
     } }
   }
 
-  auto scenario{decode_mission(read_file(std::filesystem::path{argv[1]}/"mission/t_freef.mis"))};
-  simulation::mission_runtime run{data,scenario};
-  for(int i{0};i<8;++i) { run.step(); }
+  auto scenario{decode_mission(read_file(std::filesystem::path{argv[1]} / "mission/t_freef.mis"))};
+  flanker::simulation::mission_runtime run{data,scenario};
+  for(int i{0};i < 8;++i) { run.step(); }
   // Keep visual fixtures for the two reported situations: tower-height coastal
   // scenery and a banked aircraft high above it, at Redux's longer draw range.
   if(argc == 3) {
     std::filesystem::create_directories(argv[2]);
-    simulation::mission_runtime takeoff{data,decode_mission(read_file(std::filesystem::path{argv[1]}/"mission/t_ftoff.mis"))};
+    flanker::simulation::mission_runtime takeoff{data,decode_mission(read_file(std::filesystem::path{argv[1]} / "mission/t_ftoff.mis"))};
     flight_view tower{data}; tower.select(flight_camera::tower); tower.detail_distance = 6;
     framebuffer capture{1280,720}; tower.draw(capture,takeoff);
-    capture.save_ppm(std::filesystem::path{argv[2]}/"horizon-tower.ppm",tower.palette());
-    auto airborne{takeoff.telemetry()}; airborne.position[1] = 2500*32;
+    capture.save_ppm(std::filesystem::path{argv[2]} / "horizon-tower.ppm",tower.palette());
+    auto airborne{takeoff.telemetry()}; airborne.position[1] = 2500 * 32;
     rotate(airborne.basis,0,600,data.trigonometry);
     flight_view chase{data}; chase.select(flight_camera::chase); chase.detail_distance = 6;
     chase.draw(capture,airborne,0);
-    capture.save_ppm(std::filesystem::path{argv[2]}/"horizon-airborne.ppm",chase.palette());
+    capture.save_ppm(std::filesystem::path{argv[2]} / "horizon-airborne.ppm",chase.palette());
   }
   // A ray just below the geometric horizon intersects the flat sea plane,
   // regardless of altitude, bank, FOV or the terrain visibility multiplier.
@@ -179,16 +214,16 @@ int main(int argc,char **argv) {
       view_context horizon; perspective(horizon,size,fov);
       basis3s basis{{{0,0,16384},{0,-16384,0},{16384,0,0}}};
       rotate(basis,2,bank,data.trigonometry);
-      camera_transform(horizon,{0,metres*32,0},basis,{0,16384,0});
+      camera_transform(horizon,{0,metres * 32,0},basis,{0,16384,0});
       framebuffer ocean{size[0],size[1]}; ocean.clear(0); ocean.draw(world_renderer_probe::sky(sea,horizon));
-      for(int y{4};y<size[1]-4;y+=7) { for(int x{4};x<size[0]-4;x+=13) {
-        double const rx{double(x-ocean.origin[0])*horizon.frustum[0]/(double(size[0])/2*horizon.frustum[2])};
-        double const ry{double(y-ocean.origin[1])*horizon.frustum[1]/(double(size[1])/2*horizon.frustum[2])};
-        double const world_y{rx*basis[0][1]+ry*basis[1][1]+basis[2][1]};
-        if(std::abs(world_y)<128) { continue; } // Leave several raster pixels at the shared edge.
-        auto const colour{ocean.pixels[static_cast<size_t>(y*size[0]+x)]};
-        check(colour>=160 && colour<=185,"sky background contains an uncovered pixel");
-        check((colour>=173) == (world_y<0),"sky/sea boundary does not meet the flat terrain horizon");
+      for(int y{4};y < size[1] - 4;y += 7) { for(int x{4};x < size[0] - 4;x += 13) {
+        double const rx{double(x - ocean.origin[0]) * horizon.frustum[0] / (double(size[0]) / 2 * horizon.frustum[2])};
+        double const ry{double(y - ocean.origin[1]) * horizon.frustum[1] / (double(size[1]) / 2 * horizon.frustum[2])};
+        double const world_y{rx * basis[0][1] + ry * basis[1][1] + basis[2][1]};
+        if(std::abs(world_y) < 128) { continue; }                              // Leave several raster pixels at the shared edge.
+        auto const colour{ocean.pixels[static_cast<size_t>(y * size[0] + x)]};
+        check(colour >= 160 && colour <= 185,"sky background contains an uncovered pixel");
+        check((colour >= 173) == (world_y < 0),"sky/sea boundary does not meet the flat terrain horizon");
         ++horizon_samples;
       } }
     } } }
@@ -204,10 +239,10 @@ int main(int argc,char **argv) {
     auto const p{run.telemetry()};
     native.draw(reference,p,0,head[0],head[1],&native_state);
     panoramic.draw(wide,p,0,head[0],head[1],&wide_state);
-    for(int y{0}; y<480; ++y) { for(int x{0}; x<640; ++x) {
-      check(reference.pixels[static_cast<size_t>(y*640+x)]==wide.pixels[static_cast<size_t>((y+240)*1280+x+320)],"panoramic cockpit differs from the original after translation");
+    for(int y{0}; y < 480; ++y) { for(int x{0}; x < 640; ++x) {
+      check(reference.pixels[static_cast<size_t>(y * 640 + x)] == wide.pixels[static_cast<size_t>((y + 240) * 1280 + x + 320)],"panoramic cockpit differs from the original after translation");
     } }
-    if(argc==3) { std::filesystem::create_directories(argv[2]); wide.save_ppm(std::filesystem::path{argv[2]}/("mirrors-"+std::to_string(head[0])+"-"+std::to_string(head[1])+".ppm"),data.palette); }
+    if(argc == 3) { std::filesystem::create_directories(argv[2]); wide.save_ppm(std::filesystem::path{argv[2]} / ("mirrors-" + std::to_string(head[0]) + "-" + std::to_string(head[1]) + ".ppm"),data.palette); }
   }
   // Mirror culling must match the glass mask, including a single visible pixel
   // at any screen edge. A bounding box alone renders empty rounded corners.
@@ -223,13 +258,13 @@ int main(int argc,char **argv) {
     framebuffer source{mirror.stride,mirror.height}; source.clear(7);
     for(auto size : {point2s{64,48},point2s{1280,960}}) {
       framebuffer target{size[0],size[1]};
-      for(int x : {-mirror.width,-mirror.width+1,0,size[0]-1,int{size[0]}}) {
-        for(int y : {-mirror.height,-mirror.height+1,0,size[1]-1,int{size[1]}}) {
-          std::array<int,2> const origin{x-record.read<int16_t>(0),y-record.read<int16_t>(2)};
+      for(int x : {-mirror.width,-mirror.width + 1,0,size[0] - 1,int{size[0]}}) {
+        for(int y : {-mirror.height,-mirror.height + 1,0,size[1] - 1,int{size[1]}}) {
+          std::array<int,2> const origin{x - record.read<int16_t>(0),y - record.read<int16_t>(2)};
           target.clear(0); mirror.blit(target,source,origin);
-          bool const painted{std::ranges::any_of(target.pixels,[](auto v) { return v != 0; })};
+          bool const painted{std::ranges::any_of(target.pixels,[](auto v){ return v != 0; })};
           check(mirror.visible(target,origin) == painted,"mirror visibility differs from its actual glass mask");
-          bool const bounds{x < size[0] && y < size[1] && x+mirror.width > 0 && y+mirror.height > 0};
+          bool const bounds{x < size[0] && y < size[1] && x + mirror.width > 0 && y + mirror.height > 0};
           empty_corners += bounds && !painted; visible_edges += painted;
         }
       }
@@ -240,20 +275,20 @@ int main(int argc,char **argv) {
   flight_view flight{data};
   for(double multiplier : {1.0,6.0}) {
     flight.detail_distance = multiplier; output.resize(1280,720); flight.draw(output,run);
-    if(argc == 3) { output.save_ppm(std::filesystem::path{argv[2]}/("detail-"+std::to_string(int(multiplier))+"x.ppm"),flight.palette()); }
+    if(argc == 3) { output.save_ppm(std::filesystem::path{argv[2]} / ("detail-" + std::to_string(int(multiplier)) + "x.ppm"),flight.palette()); }
   }
 
   for(auto const camera : {flight_camera::cockpit,flight_camera::outside}) {
     flight.select(camera);
     for(auto const &[size,fov] : std::array<std::pair<point2s,double>,5>{{{{1193,677},30},{{1920,1080},90},{{3840,2160},75},{{768,1024},120},{{1920,1080},150}}}) {
       output.resize(size[0],size[1]); flight.horizontal_fov = fov; flight.draw(output,run);
-      check(std::count(output.pixels.begin(),output.pixels.end(),output.pixels[0]) < static_cast<ptrdiff_t>(output.pixels.size()*9/10),"scene is unexpectedly blank");
-      if(argc==3) { std::filesystem::create_directories(argv[2]); output.save_ppm(std::filesystem::path{argv[2]}/(std::to_string(int(camera))+"-"+std::to_string(size[0])+"-"+std::to_string(int(fov))+".ppm"),flight.palette()); }
+      check(std::count(output.pixels.begin(),output.pixels.end(),output.pixels[0]) < static_cast<ptrdiff_t>(output.pixels.size() * 9 / 10),"scene is unexpectedly blank");
+      if(argc == 3) { std::filesystem::create_directories(argv[2]); output.save_ppm(std::filesystem::path{argv[2]} / (std::to_string(int(camera)) + "-" + std::to_string(size[0]) + "-" + std::to_string(int(fov)) + ".ppm"),flight.palette()); }
     }
   }
   // Pitch/bank extremes exercise the expanded sky range, including looking
   // straight down and wide frusta whose corner heights no longer fit int16.
-  auto p{run.telemetry()}; flight.select(flight_camera::cockpit); flight.horizontal_fov=150.; output.resize(1280,720);
+  auto p{run.telemetry()}; flight.select(flight_camera::cockpit); flight.horizontal_fov = 150.; output.resize(1280,720);
   for(int angle : {-4096,-3000,3000,4096}) { auto q=p; rotate(q.basis,2,angle,data.trigonometry); flight.draw(output,q,0); }
   std::cout << "Video options, square-pixel projection, transparent cockpit layers and ten high-resolution flight views passed\n";
 }

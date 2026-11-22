@@ -89,21 +89,7 @@ void player_sensors::ground_track() {
   ground_geometry();
   if(!(e.get(0x462b70) & 15)) {
     bool const in_view{narrow16(std::abs(int{get<int16_t>(0xb4)})) <= e.get<int16_t>(0x46391e) && narrow16(std::abs(int{get<int16_t>(0xb6)})) <= e.get<int16_t>(0x463920)};
-    if(in_view && ground_visible(e.vector<int32_t>(0x481d75), e.vector<int32_t>(s + 0xa0))) {
-      put<int16_t>(0x9e, 1);
-    } else {
-      clear_radar();
-      put<int16_t>(0x9e, 0);
-    }
-  }
-  if(!(get<uint16_t>(0) & 16)) {
-    ground_initialise();
-    return;
-  }
-  if(get<int16_t>(0x9c)) {
-    put<uint8_t>(0xd4, 5);
-    clear_radar();
-    return;
+    if(in_view && ground_visible(e.vector<int32_t>(0x481d75), e.vector<int32_t>(s + 0xa0))) { put<int16_t>(0x9e, 1); } else { clear_radar(); put<int16_t>(0x9e, 0); }
   }
   auto const events{e.get<uint16_t>(0x462a30)};
   if(get<uint16_t>(0) & 4) {

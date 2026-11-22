@@ -6,17 +6,31 @@
 #include "simulation/detail/mission_runtime_state.h"
 
 namespace flanker::simulation {
-struct mission_probe {
-  static auto &state(mission_runtime &run) {
-    return *run.state;
-  }
-};
+struct mission_probe { static auto &state(mission_runtime &run) {
+  return *run.state;
+} };
 }
 
 namespace {
-void word(std::ostream &out, uint32_t v) {
-  for(int j{0}; j < 4; ++j) {
-    out.put(static_cast<char>(v >> (j * 8)));
+void word(std::ostream &out,uint32_t v) {
+  for(int j{0}; j < 4; ++j) { out.put(static_cast<char>(v >> (j * 8))); }
+}
+void raw(std::ostream &out,std::span<uint8_t const> data) {
+  out.write(reinterpret_cast<char const *>(data.data()),static_cast<std::streamsize>(data.size()));
+}
+void blob(std::ostream &out,std::span<uint8_t const> data) {
+  word(out,static_cast<uint32_t>(data.size()));
+  raw(out,data);
+}
+void block(std::ostream &out,uint32_t p,std::span<uint8_t const> data) {
+  word(out,p);
+  blob(out,data);
+}
+void audio_events(std::ostream &out,std::span<flanker::simulation::runtime_event const> events) {
+  using kind = flanker::simulation::runtime_event::kind;
+  std::vector<std::array<uint32_t,3>> selected;
+  for(auto const &event : events) {
+    if(event.type == kind::sound) { selected.push_back({0,static_cast<uint32_t>(event.values[0]),static_cast<uint32_t>(event.values[1])}); } else if(event.type == kind::sound_start) { selected.push_back({1,0,0}); } else if(event.type == kind::settings && event.values[0] == 0) { selected.push_back({2,0,0}); }
   }
 }
 void raw(std::ostream &out, std::span<uint8_t const> data) {
@@ -67,7 +81,7 @@ void audio_state(std::ostream &out, flanker::audio::mission_audio const &audio) 
   }
 }
 } // anonymous namespace
-int main(int argc, char **argv) {
+int main(int argc,char **argv) {
   try {
     if(argc < 5 || argc > 7) {
       std::cerr << "Usage: flanker_mission_trace ASSETS MISSION TICKS OUTPUT [--replay] [--audio]\n";
@@ -76,13 +90,7 @@ int main(int argc, char **argv) {
     bool replay{false};
     bool sound{false};
     for(int i{5}; i < argc; ++i) {
-      if(std::string{argv[i]} == "--replay") {
-        replay = true;
-      } else if(std::string{argv[i]} == "--audio") {
-        sound = true;
-      } else {
-        throw flanker::format_error{"unknown mission trace option"};
-      }
+      if(std::string{argv[i]} == "--replay") { replay = true; } else if(std::string{argv[i]} == "--audio") { sound = true; } else { throw flanker::format_error{"unknown mission trace option"}; }
     }
     auto const scenario{flanker::decode_mission(flanker::read_file(argv[2]))};
     flanker::game_data data{argv[1], replay && scenario.format == "FM10"};
@@ -108,24 +116,11 @@ int main(int argc, char **argv) {
       block(out, p, b);
     }
     auto &s{flanker::simulation::mission_probe::state(run)};
-    word(out, s.guard);
-    word(out, static_cast<uint32_t>(s.scenery.cells.size()));
-    for(auto const &[key, p] : s.scenery.cells) {
-      word(out, key[0]);
-      word(out, key[1]);
-      word(out, p);
-    }
-    if(audio) {
-      audio_events(out, initial_events);
-      audio_state(out, *audio);
-    }
-    std::vector<std::array<uint32_t, 2>> allocations;
-    auto allocate{s.e.allocate};
-    s.e.allocate = [&](size_t size){
-      auto const p{allocate(size)};
-      allocations.push_back({p, static_cast<uint32_t>(size)});
-      return p;
-    };
+    word(out,s.guard); word(out,static_cast<uint32_t>(s.scenery.cells.size()));
+    for(auto const &[key,p] : s.scenery.cells) { word(out,key[0]); word(out,key[1]); word(out,p); }
+    if(audio) { audio_events(out,initial_events); audio_state(out,*audio); }
+    std::vector<std::array<uint32_t,2>> allocations; auto allocate{s.e.allocate};
+    s.e.allocate = [&](size_t size){ auto const p{allocate(size)}; allocations.push_back({p,static_cast<uint32_t>(size)}); return p; };
     for(int i{0}; i < ticks; ++i) {
       allocations.clear();
       for(int j{0}; j < 8; ++j) {
@@ -159,17 +154,9 @@ int main(int argc, char **argv) {
         audio->update(run.presentation_state(), events, false);
         // A specified device cadence, independent of host audio or wall-clock scheduling.
         flanker::bytes pcm(static_cast<size_t>((int64_t{i} + 1) * 11025 / 16 - int64_t{i} * 11025 / 16));
-        audio->render(pcm);
-        blob(out, pcm);
-        audio_state(out, *audio);
+        audio->render(pcm); blob(out,pcm); audio_state(out,*audio);
       }
     }
-    if(!out) {
-      throw flanker::format_error{"cannot write mission trace"};
-    }
-    return EXIT_SUCCESS;
-  } catch(std::exception const &error) {
-    std::cerr << error.what() << '\n';
-    return EXIT_FAILURE;
-  }
+    if(!out) { throw flanker::format_error{"cannot write mission trace"}; } return EXIT_SUCCESS;
+  } catch(std::exception const &error) { std::cerr << error.what() << '\n'; return EXIT_FAILURE; }
 }

@@ -38,9 +38,7 @@ void sync_effect(world_state &e, uint32_t a) {
 
 int16_t length(vector3s const &v) {
   uint32_t square{0};
-  for(auto x : v) {
-    square += static_cast<uint32_t>(x * x);
-  }
+  for(auto x : v) { square += static_cast<uint32_t>(x * x); }
   return narrow16(integer_sqrt(square));
 }
 
@@ -73,15 +71,7 @@ void shape_effect::initialise(effect_request const &v) {
         e.put<uint8_t>(a + 0xa1, 255);
         if(e.get<uint32_t>(0x4643f8) != 0x30314d46) {
           auto const flags{e.get<uint32_t>(a + 0x87)};
-          if(flags & 2) {
-            if(!narrow16(random(3))) {
-              e.put<uint32_t>(a + 0x87, flags & ~2U);
-            }
-          } else if(flags & 1) {
-            if(!narrow16(random(2))) {
-              e.put<uint32_t>(a + 0x87, flags & ~1U);
-            }
-          }
+          if(flags & 2) { if(!narrow16(random(3))) { e.put<uint32_t>(a + 0x87, flags & ~2U); } } else if(flags & 1) { if(!narrow16(random(2))) { e.put<uint32_t>(a + 0x87, flags & ~1U); } }
         }
       }
       e.put(a + 0x91, length(velocity));

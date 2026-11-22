@@ -3,7 +3,7 @@
 #include "io/binary.h"
 #include "network/reliability.h"
 
-int main(int argc, char **argv) {
+int main(int argc,char **argv) {
   using flanker::binary_reader;
   using flanker::binary_view;
   using flanker::format_error;
@@ -21,20 +21,10 @@ int main(int argc, char **argv) {
     while(input.remaining()) {
       auto const operation{input.read<uint32_t>()};
       if(operation == 0) {
-        flanker::network::duplicate_window window;
-        for(auto &v : window.words) {
-          v = input.read<uint32_t>();
-        }
-        auto const sequence{input.read<uint16_t>()};
-        auto const expected{input.read<uint8_t>()};
-        if(window.observe(sequence) != (expected != 0)) {
-          throw format_error{"native duplicate decision mismatch"};
-        }
-        for(auto v : window.words) {
-          if(v != input.read<uint32_t>()) {
-            throw format_error{"native duplicate window mismatch"};
-          }
-        }
+        flanker::network::duplicate_window window; for(auto &v : window.words) { v = input.read<uint32_t>(); }
+        auto const sequence{input.read<uint16_t>()}; auto const expected{input.read<uint8_t>()};
+        if(window.observe(sequence) != (expected != 0)) { throw format_error{"native duplicate decision mismatch"}; }
+        for(auto v : window.words) { if(v != input.read<uint32_t>()) { throw format_error{"native duplicate window mismatch"}; } }
       } else if(operation == 1 || operation == 2) {
         flanker::network::pending_packets queue;
         auto const n{input.read<uint32_t>()};
@@ -78,8 +68,5 @@ int main(int argc, char **argv) {
       ++count;
     }
     std::cout << count << " reliability decisions and complete states matched original code\n";
-  } catch(std::exception const &error) {
-    std::cerr << error.what() << '\n';
-    return EXIT_FAILURE;
-  }
+  } catch(std::exception const &error) { std::cerr << error.what() << '\n'; return EXIT_FAILURE; }
 }

@@ -3,21 +3,17 @@
 #include "platform/user_files.h"
 
 namespace {
-void require(bool const value, char const *const message) {
-  if(!value) {
-    throw std::runtime_error{message};
-  }
+void require(bool const value,char const *const message) {
+  if(!value) { throw std::runtime_error{message}; }
 }
 struct scratch_directory {
   std::filesystem::path path{std::filesystem::temp_directory_path() / ("flanker-files-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))};
   scratch_directory() {
-    if(!std::filesystem::create_directory(path)) {
-      throw std::runtime_error{"test directory already exists"};
-    }
+    if(!std::filesystem::create_directory(path)) { throw std::runtime_error{"test directory already exists"}; }
   }
   ~scratch_directory() {
     std::error_code ignored;
-    std::filesystem::remove_all(path, ignored);
+    std::filesystem::remove_all(path,ignored);
   }
 };
 }

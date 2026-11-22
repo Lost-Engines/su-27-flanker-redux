@@ -9,21 +9,10 @@ bytes encode_datagram(datagram const &packet) {
     throw format_error{"network payload exceeds datagram capacity"};
   }
   auto const size{static_cast<uint16_t>(packet.payload.size() + datagram_header_size)};
-  bytes output(size);
-  output[0] = 0xab;
-  output[1] = packet.delivery;
-  output[2] = static_cast<uint8_t>(packet.kind);
-  output[5] = packet.references;
-  auto const word{[&](size_t at, uint16_t value){
-    output[at] = static_cast<uint8_t>(value);
-    output[at + 1] = static_cast<uint8_t>(value >> 8);
-  }};
-  word(3, packet.sequence);
-  word(6, crc16(packet.payload));
-  word(8, size);
-  word(10, static_cast<uint16_t>(~size));
-  std::ranges::copy(packet.payload, output.begin() + datagram_header_size);
-  return output;
+  bytes output(size); output[0] = 0xab; output[1] = packet.delivery; output[2] = static_cast<uint8_t>(packet.kind); output[5] = packet.references;
+  auto const word{[&](size_t at,uint16_t value){ output[at] = static_cast<uint8_t>(value); output[at + 1] = static_cast<uint8_t>(value >> 8); }};
+  word(3,packet.sequence); word(6,crc16(packet.payload)); word(8,size); word(10,static_cast<uint16_t>(~size));
+  std::ranges::copy(packet.payload,output.begin() + datagram_header_size); return output;
 }
 
 std::optional<datagram> decode_datagram(std::span<uint8_t const> const data) {

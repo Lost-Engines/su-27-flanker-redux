@@ -6,8 +6,8 @@
 #include <string>
 #include <vector>
 #include <GLFW/glfw3.h>
-#include "resources/image.h"
 #include "render/types.h"
+#include "resources/image.h"
 
 namespace flanker {
 

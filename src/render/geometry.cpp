@@ -1,7 +1,7 @@
 #include "geometry.h"
-#include <cmath>
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <cstdlib>
 #include <stdexcept>
 
@@ -237,7 +237,7 @@ int32_t model_distance(prepared_model const &model, vector3s const &point, int16
     // Scale before the original 16-bit cap, or distant objects stop getting
     // farther away at 32767 and can never reach their enlarged cutoff.
     double const distance{std::ldexp(static_cast<double>(value),shift)};
-    return static_cast<int32_t>(std::clamp(distance/distance_multiplier,0.0,32767.0));
+    return static_cast<int32_t>(std::clamp(distance / distance_multiplier,0.0,32767.0));
   }
   return shift > 0 ? std::min(32767, shift_left(value, static_cast<unsigned>(shift))) : value >> ((-shift) & 31);
 }
@@ -246,7 +246,7 @@ int32_t screen_lod_distance(view_context const &view, vector3i const &position, 
   // Retain twice the original 640x480/60-degree pixel detail. Increasing draw
   // distance alone need not retain every tiny surface, while zooming in or
   // increasing resolution earns proportionally more of the authored detail.
-  constexpr double reference_focal{321.0 * 12288 / 7094};
+  double constexpr reference_focal{321.0 * 12288 / 7094};
   double const focal{double(view.centre[0]) * view.scales[0] / view.scales[2]};
   double const pixel_range{std::max(1.0,2 * focal / reference_focal)};
   if(view.detail_distance <= pixel_range || position[2] <= 0 || distance <= 0) { return distance; }

@@ -5,7 +5,7 @@
 
 namespace flanker::simulation {
 namespace {
-void append(bytes &out, uint16_t value) {
+void append(bytes &out,uint16_t value) {
   out.push_back(static_cast<uint8_t>(value));
   out.push_back(static_cast<uint8_t>(value >> 8));
 }
@@ -64,17 +64,8 @@ mission mission_runtime::saved_mission() {
   }
   // Decode the original record stream once, so structured aircraft and raw
   // records agree before handing it back to the common mission writer/editor.
-  auto bytes{encode_mission(result)};
-  bytes.resize(bytes.size() - 2);
-  for(auto const &r : records) {
-    if(r.payload.size() > 65533) {
-      throw format_error{"oversized saved mission record"};
-    }
-    append(bytes, static_cast<uint16_t>(r.payload.size() + 2));
-    append(bytes, r.kind);
-    bytes.insert(bytes.end(), r.payload.begin(), r.payload.end());
-  }
-  append(bytes, 0);
-  return decode_mission(bytes);
+  auto bytes{encode_mission(result)}; bytes.resize(bytes.size() - 2);
+  for(auto const &r : records) { if(r.payload.size() > 65533) { throw format_error{"oversized saved mission record"}; } append(bytes,static_cast<uint16_t>(r.payload.size() + 2)); append(bytes,r.kind); bytes.insert(bytes.end(),r.payload.begin(),r.payload.end()); }
+  append(bytes,0); return decode_mission(bytes);
 }
 } // namespace flanker::simulation

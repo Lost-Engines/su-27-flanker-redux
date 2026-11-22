@@ -5,10 +5,8 @@
 
 namespace flanker::simulation::detail {
 
-collision_schedule::collision_schedule(world_state &world, flight::terrain_queries const &terrain)
-  : e{world},
-    terrain{terrain} {
-  scenery = [](uint32_t, int32_t, bool)->int32_t {throw format_error{"scenery contact search is not connected"};};
+collision_schedule::collision_schedule(world_state &world, flight::terrain_queries const &terrain) : e{world}, terrain{terrain} {
+  scenery = [](uint32_t, int32_t, bool)->int32_t { throw format_error{"scenery contact search is not connected"}; };
 }
 
 int32_t collision_schedule::step(uint32_t const actor, uint32_t const state) {

@@ -4,23 +4,13 @@
 namespace flanker::simulation::detail {
 
 void explosion_system::explode(uint32_t const source, vector3i &position, uint32_t const definition, uint32_t const contact, uint32_t const position_address) {
-  auto const kind{e.get<int16_t>(definition)};
-  auto const power{e.get<int16_t>(definition + 2)};
-  auto const radius{e.get<int16_t>(definition + 4)};
-  if(power < 1) {
-    return;
-  }
-  int32_t sample{0};
-  auto const stationary{[&](int32_t model, vector3i const &p, int32_t duration, int32_t scale = 0){effect({effect_motion::stationary, model, p, {}, duration, 0, scale, 0});}};
-  auto const moving{[&](int32_t model, uint32_t actor, vector3s const &velocity, int32_t duration, int32_t drag, int32_t scale = 0){
-    effect({effect_motion::moving, model, e.vector<int32_t>(actor + 0x25), velocity, duration, drag, scale, 0});
-  }};
+  auto const kind{e.get<int16_t>(definition)}, power{e.get<int16_t>(definition + 2)}, radius{e.get<int16_t>(definition + 4)};
+  if(power < 1) { return; } int32_t sample{0};
+  auto const stationary{[&](int32_t model, vector3i const &p, int32_t duration, int32_t scale = 0){ effect({effect_motion::stationary, model, p, {}, duration, 0, scale, 0}); }};
+  auto const moving{[&](int32_t model, uint32_t actor, vector3s const &velocity, int32_t duration, int32_t drag, int32_t scale = 0){ effect({effect_motion::moving, model, e.vector<int32_t>(actor + 0x25), velocity, duration, drag, scale, 0}); }};
   auto const scatter{[&](uint32_t actor, uint16_t vertical = 200){
-    int16_t const z{narrow16(narrow16(random(200)) - 100)};
-    int16_t const y{narrow16(narrow16(random(vertical)) - (vertical >> 1))};
-    int16_t const x{narrow16(narrow16(random(200)) - 100)};
-    auto const velocity{e.vector(actor + 0x95)};
-    return vector3s{narrow16(velocity[0] + x), narrow16(velocity[1] + y), narrow16(velocity[2] + z)};
+    int16_t const z{narrow16(narrow16(random(200)) - 100)}, y{narrow16(narrow16(random(vertical)) - (vertical >> 1))}, x{narrow16(narrow16(random(200)) - 100)};
+    auto const velocity{e.vector(actor + 0x95)}; return vector3s{narrow16(velocity[0] + x), narrow16(velocity[1] + y), narrow16(velocity[2] + z)};
   }};
   switch(kind) {
   case 1:
@@ -79,12 +69,7 @@ void explosion_system::explode(uint32_t const source, vector3i &position, uint32
     auto const extent{e.get<int16_t>(0x480330 + e.get<uint32_t>(source + 0x7f) * 2)};
     auto const scale{extent < 1921 ? extent * 4 : 0};
     stationary(0x10a, e.vector<int32_t>(source + 0x25), 304);
-    if(e.get(source + 0x83) < 1) {
-      moving(0x112, source, e.vector(source + 0x95), 24, -1, scale);
-    } else {
-      stationary(0x112, e.vector<int32_t>(source + 0x25), 24, scale);
-    }
-    break;
+    if(e.get(source + 0x83) < 1) { moving(0x112, source, e.vector(source + 0x95), 24, -1, scale); } else { stationary(0x112, e.vector<int32_t>(source + 0x25), 24, scale); } break;
   }
   default:
     break;
@@ -110,19 +95,12 @@ void explosion_system::explode(uint32_t const source, vector3i &position, uint32
       record_crater(replacement, point, heading, e.get(0x462b70));
     }
   }
-  if(e.get<uint32_t>(source + 0x87) & 0x80000) {
-    return;
-  }
-  if(e.get<uint8_t>(0x482860) & 4) {
-    network_retire(e.get<uint16_t>(source + 16));
-  }
-  e.log(0x104, source, 0);
-  auto const identifier{e.get<int16_t>(source + 0x10)};
-  auto const hit{[&](uint32_t a, int16_t amount){
-    direct_damage(a, amount, identifier);
-    if(e.get<uint8_t>(0x482860) & 4) {
-      network_direct_damage(e.get<uint16_t>(a + 16), amount, static_cast<uint16_t>(identifier));
-    }
+  if(e.get<uint32_t>(source + 0x87) & 0x80000) { return; }
+  if(e.get<uint8_t>(0x482860) & 4) { network_retire(e.get<uint16_t>(source + 16)); }
+  e.log(0x104, source, 0); auto const identifier{e.get<int16_t>(source + 0x10)};
+  auto const hit{[&](uint32_t a,int16_t amount){
+    direct_damage(a,amount,identifier);
+    if(e.get<uint8_t>(0x482860) & 4) { network_direct_damage(e.get<uint16_t>(a + 16),amount,static_cast<uint16_t>(identifier)); }
   }};
   if(contact && !(e.get<uint32_t>(contact + 0x87) & 0x800)) {
     hit(contact, power);

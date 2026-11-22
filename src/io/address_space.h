@@ -62,9 +62,7 @@ public:
   }
   template<typename value_type>
   void set_vector(uint32_t address, std::array<value_type, 3> const &v) {
-    for(uint32_t i{0}; i < 3; ++i) {
-      put<value_type>(address + static_cast<uint32_t>(sizeof(value_type)) * i, v[i]);
-    }
+    for(uint32_t i{0}; i < 3; ++i) { put<value_type>(address + static_cast<uint32_t>(sizeof(value_type)) * i, v[i]); }
   }
   template<typename value_type = int16_t>
   std::array<std::array<value_type, 3>, 3> basis(uint32_t address) const {
@@ -72,9 +70,7 @@ public:
   }
   template<typename value_type>
   void set_basis(uint32_t address, std::array<std::array<value_type, 3>, 3> const &b) {
-    for(uint32_t i{0}; i < 3; ++i) {
-      set_vector(address + i * static_cast<uint32_t>(sizeof(value_type)) * 3, b[i]);
-    }
+    for(uint32_t i{0}; i < 3; ++i) { set_vector(address + i * static_cast<uint32_t>(sizeof(value_type)) * 3, b[i]); }
   }
 
   template<typename value_type = int32_t>

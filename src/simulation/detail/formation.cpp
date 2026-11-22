@@ -3,9 +3,7 @@
 namespace flanker::simulation::detail {
 namespace {
 void check_chain(size_t count) {
-  if(count > 65536) {
-    throw format_error{"cyclic aircraft formation"};
-  }
+  if(count > 65536) { throw format_error{"cyclic aircraft formation"}; }
 }
 }
 
@@ -58,26 +56,13 @@ void leave_formation(world_state &e, uint32_t const a, int16_t const target) {
     if(head == a) {
       if(next) {
         e.reference(next + 0x171, 0);
-        if(e.get<int16_t>(next + 0x10) == e.get<int16_t>(a + 0x177)) {
-          e.put<int16_t>(next + 0x177, 0);
-          e.put<uint8_t>(next + 0x17b, e.get<uint8_t>(next + 0x17b) & ~3);
-        } else {
-          e.put<int16_t>(next + 0x177, e.get<int16_t>(a + 0x177));
-          e.put<uint8_t>(next + 0x17b, e.get<uint8_t>(next + 0x17b) & ~2);
-        }
+        if(e.get<int16_t>(next + 0x10) == e.get<int16_t>(a + 0x177)) { e.put<int16_t>(next + 0x177, 0); e.put<uint8_t>(next + 0x17b, e.get<uint8_t>(next + 0x17b) & ~3); } else { e.put<int16_t>(next + 0x177, e.get<int16_t>(a + 0x177)); e.put<uint8_t>(next + 0x17b, e.get<uint8_t>(next + 0x17b) & ~2); }
       }
     } else {
       auto const leader{e.get<uint32_t>(a + 0x171)};
       if(last == a) {
-        if(head == leader) {
-          e.put<int16_t>(head + 0x177, 0);
-          e.put<uint8_t>(head + 0x17b, e.get<uint8_t>(head + 0x17b) & ~3);
-        } else {
-          e.put<int16_t>(head + 0x177, e.get<int16_t>(leader + 0x10));
-        }
-      } else {
-        e.reference(next + 0x171, leader);
-      }
+        if(head == leader) { e.put<int16_t>(head + 0x177, 0); e.put<uint8_t>(head + 0x17b, e.get<uint8_t>(head + 0x17b) & ~3); } else { e.put<int16_t>(head + 0x177, e.get<int16_t>(leader + 0x10)); }
+      } else { e.reference(next + 0x171, leader); }
     }
     e.reference(a + 0x171, 0);
   } else if(next) {
@@ -107,12 +92,7 @@ void detach_formation(world_state &e, uint32_t const a, int16_t const target) {
       e.put<int16_t>(head + 0x177, 0);
     }
     e.reference(a + 0x171, 0);
-    if(!next) {
-      e.put<uint8_t>(a + 0x17b, e.get<uint8_t>(a + 0x17b) & ~1);
-      e.put<int16_t>(a + 0x177, 0);
-    } else {
-      e.put<int16_t>(a + 0x177, e.get<int16_t>(last + 0x10));
-    }
+    if(!next) { e.put<uint8_t>(a + 0x17b, e.get<uint8_t>(a + 0x17b) & ~1); e.put<int16_t>(a + 0x177, 0); } else { e.put<int16_t>(a + 0x177, e.get<int16_t>(last + 0x10)); }
   } else if(next && next != last) {
     e.reference(a + 0x171, last);
     e.put<int16_t>(head + 0x177, e.get<int16_t>(next + 0x10));

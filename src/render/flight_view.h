@@ -1,10 +1,10 @@
 #pragma once
 #include "render/animation.h"
-#include "render/video.h"
 #include "render/cockpit.h"
 #include "render/detail/cameras.h"
 #include "render/lighting.h"
 #include "render/tactical_map.h"
+#include "render/video.h"
 #include "render/world.h"
 #include "resources/editor_catalog.h"
 #include "resources/font.h"

@@ -10,7 +10,6 @@
 #include <string>
 #include <vector>
 #include "platform/audio_output.h"
-#include "platform/command_line.h"
 #include "platform/data_directory.h"
 #include "platform/debrief_menu.h"
 #include "platform/mission_editor.h"
@@ -20,9 +19,9 @@
 #include "platform/user_files.h"
 #include "platform/window.h"
 #include "render/flight_view.h"
-#include "render/video.h"
 #include "render/models.h"
 #include "render/raster.h"
+#include "render/video.h"
 #include "render/world.h"
 #include "resources/font.h"
 #include "resources/mission.h"
@@ -37,51 +36,21 @@ int main(int const argc, char const *const *const argv) try {
   std::string mission_name{"t_freef.mis"};
   std::optional<bool> smooth;
   std::optional<flanker::peer_options> command_network;
-  uint16_t network_port{10325};
-  uint16_t local_port{10325};
-  std::string bind_address;
-  auto const select_network{[&](bool host, std::string const &server){
-    if(command_network) throw std::invalid_argument{"choose either --host or --join"};
-    command_network.emplace();
-    command_network->host = host;
-    command_network->server = server;
-    direct_mission = true;
-  }};
-  auto const port_value{[](int port, bool allow_zero){
-    if(port < (allow_zero ? 0 : 1) || port > 65535) throw std::invalid_argument{"invalid UDP port"};
-    return static_cast<uint16_t>(port);
-  }};
-  auto const select_mission{[&](std::string const &file){
-    mission_name = file;
-    direct_mission = true;
-  }};
-
-  bool help{false};
-  boost::program_options::options_description cli{"Options", 100};
-  cli.add_options()
-    ("help", boost::program_options::bool_switch(&help), "Show these options")
-    ("check-data", boost::program_options::bool_switch(&check_data), "Validate bundled resources and exit")
-    ("mission", boost::program_options::value<std::string>()->value_name("FILE")->notifier(select_mission),
-      "Launch a mission directly")
-    ("host", boost::program_options::bool_switch()->notifier([&](bool){select_network(true, {});}),
-      "Host the selected mission over IPv4 UDP")
-    ("join", boost::program_options::value<std::string>()->value_name("ADDRESS")->notifier([&](std::string const &server){select_network(false, server);}),
-      "Join a host with the selected local mission")
-    ("port", boost::program_options::value<int>()->value_name("N")->notifier([&](int n){network_port = port_value(n, false);}),
-      "Host UDP port (default 10325)")
-    ("local-port", boost::program_options::value<int>()->value_name("N")->notifier([&](int n){local_port = port_value(n, true);}),
-      "Local UDP port (default 10325, 0 selects a free port)")
-    ("bind-address", boost::program_options::value<std::string>(&bind_address)->value_name("ADDRESS"), "Bind to this local IPv4 interface")
-    ("replay", boost::program_options::value<std::string>()->value_name("FILE")->notifier([&](std::string const &file){
-      select_mission(file);
-      flight_mode = replay = true;
-    }), "Play a supplied .trk demo or a saved recording")
-    ("flight", boost::program_options::bool_switch(&flight_mode), "Fly the selected mission with live cockpit instruments")
-    ("inspect", boost::program_options::bool_switch()->notifier([&](bool){flight_mode = false;}),
-      "Browse the scenery without simulation")
-    ("model", boost::program_options::value<std::string>()->value_name("NAME")->notifier([&](std::string const &name){
-      selected = flanker::lower_ascii(name);
-      model_view = true;
+  uint16_t network_port{10325}, local_port{10325}; std::string bind_address;
+  auto const port_value{[](std::string const &s,bool zero){ size_t end{0}; auto const n{std::stoul(s,&end)}; if(end != s.size() || n > 65535 || (!n && !zero)) { throw std::invalid_argument{"invalid UDP port"}; } return static_cast<uint16_t>(n); }};
+  for(int i{1}; i < argc; ++i) {
+    std::string const option{argv[i]};
+    auto const value{[&]()->std::string {
+      if(++i >= argc) {
+        throw std::invalid_argument{"missing value for " + option};
+      }
+      return argv[i];
+    }};
+    if(option == "--check-data") {
+      check_data = true;
+    } else if(option == "--flight") {
+      flight_mode = true;
+    } else if(option == "--inspect") {
       flight_mode = false;
     }), "Open the model inspector")
     ("renderer", boost::program_options::value<std::string>()->value_name("MODE")->notifier([&](std::string const &name){
@@ -130,7 +99,7 @@ int main(int const argc, char const *const *const argv) try {
         << "--mirrors        Enable cockpit rear-view mirrors\n"
         << "--no-sound       Disable audio output\n"
         << "WASD/QE: move camera; drag/arrows: look; M: model/scene; PgUp/PgDn: model; Esc: exit\n";
-      return 0;
+      return EXIT_SUCCESS;
     } else {
       throw std::invalid_argument{"unknown option: " + option};
     }
@@ -172,7 +141,7 @@ int main(int const argc, char const *const *const argv) try {
   flanker::window display{scale,video.resolution};
   std::unique_ptr<flanker::opengl_scene> smooth_scene;
   flanker::framebuffer frame, scene_frame;
-  auto const configure_rendering{[&](bool legacy) {
+  auto const configure_rendering{[&](bool legacy){
     if(settings.smooth && !smooth_scene) {
       try {
         smooth_scene = std::make_unique<flanker::opengl_scene>();
@@ -209,11 +178,7 @@ int main(int const argc, char const *const *const argv) try {
   if(flight_mode) {
     editor = std::make_unique<flanker::mission_editor>(data, mission, !direct_mission, directory);
     editor->configure(&settings);
-    if(direct_mission) {
-      editor->open(mission_path);
-    } else {
-      editor->command(57601);
-    }
+    if(direct_mission) { editor->open(mission_path); } else { editor->command(57601); }
   }
   bool browsing{flight_mode && !direct_mission};
   std::string flight_notice;
@@ -231,9 +196,7 @@ int main(int const argc, char const *const *const argv) try {
     auto result{mission};
     if(!playback) {
       auto const seed{static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count())};
-      for(size_t j{0}; j < 4; ++j) {
-        result.header[6 + j] = static_cast<uint8_t>(seed >> (j * 8));
-      }
+      for(size_t j{0}; j < 4; ++j) { result.header[6 + j] = static_cast<uint8_t>(seed >> (j * 8)); }
     }
     return result;
   }};
@@ -257,16 +220,9 @@ int main(int const argc, char const *const *const argv) try {
     }
   }};
   auto const disconnect{[&]{
-    if(peer && network_runtime) {
-      network_ended = true;
-      runtime->network_leave();
-    }
-    if(peer) {
-      peer->leave();
-    }
-    peer.reset();
-    network_runtime = false;
-    network_audio_attempted = false;
+    if(peer && network_runtime) { network_ended = true; runtime->network_leave(); }
+    if(peer) { peer->leave(); }
+    peer.reset(); network_runtime = false; network_audio_attempted = false;
   }};
   auto const launch_network{[&](flanker::peer_options const &o){
     auto connection{std::make_unique<flanker::network_peer>(o)};
@@ -279,7 +235,7 @@ int main(int const argc, char const *const *const argv) try {
   crash_definition.controls = {{0x50000000,{12,12,186,20},65535,"#130","Return to Mission Editor?"},
     {0x50010001,{42,43,50,14},1,"#128","Yes"},{0x50010000,{118,43,50,14},2,"#128","No"}};
   flanker::gui::dialog crash_dialog{std::move(crash_definition)};
-  auto const launch{[&](bool replaying) {
+  auto const launch{[&](bool replaying){
     crash_at.reset(); crash_prompt = crash_offered = false;
     auto const loading{flanker::decode_image(data.cockpit_resources.at("loading.img"))};
     flanker::framebuffer splash; splash.pixels = loading.pixels;
@@ -347,9 +303,7 @@ int main(int const argc, char const *const *const argv) try {
         exit_menu = false;
         display.capture(false);
         editor->command(57665);
-      } else {
-        break;
-      }
+      } else { break; }
     }
     if(!flight_mode && display.pressed(GLFW_KEY_ESCAPE)) {
       break;
@@ -371,22 +325,11 @@ int main(int const argc, char const *const *const argv) try {
           flight = std::make_unique<flanker::flight_view>(data); flight->horizontal_fov = video.horizontal_fov; network_runtime = true;
         }
         if(network_runtime) {
-          for(auto const &p : peer->take_packets()) {
-            runtime->network_receive(p.sender, p.payload);
-          }
-          if(!runtime->network_ready() && now - join_request_time >= 4.8) {
-            runtime->network_join_request();
-            join_request_time = now;
-          }
-          runtime->network_advance();
-          runtime->network_update();
-          if(runtime->world().get(0x47bac0) == 10) {
-            throw flanker::format_error{"The host has left the mission."};
-          }
-          if(runtime->network_ready() && !network_audio_attempted) {
-            network_audio_attempted = true;
-            start_audio();
-          }
+          for(auto const &p:peer->take_packets()) { runtime->network_receive(p.sender,p.payload); }
+          if(!runtime->network_ready() && now - join_request_time >= 4.8) { runtime->network_join_request(); join_request_time = now; }
+          runtime->network_advance(); runtime->network_update();
+          if(runtime->world().get(0x47bac0) == 10) { throw flanker::format_error{"The host has left the mission."}; }
+          if(runtime->network_ready() && !network_audio_attempted) { network_audio_attempted = true; start_audio(); }
         }
       } catch(std::exception const &error) {
         flight_notice = error.what();
@@ -468,10 +411,9 @@ int main(int const argc, char const *const *const argv) try {
       if(runtime->player_crashed() && display.pressed(GLFW_KEY_ESCAPE)) {
         disconnect(); browsing = true; exit_menu = false; audio.reset(); display.capture(false); continue;
       }
-      if(!runtime->player_crashed()) { crash_at.reset(); crash_prompt = crash_offered = false; }
-      else {
+      if(!runtime->player_crashed()) { crash_at.reset(); crash_prompt = crash_offered = false; } else {
         if(!crash_at) { crash_at = glfwGetTime(); }
-        if(!crash_offered && !exit_menu && !peer && glfwGetTime()-*crash_at >= 6) {
+        if(!crash_offered && !exit_menu && !peer && glfwGetTime() - *crash_at >= 6) {
           crash_prompt = crash_offered = true; runtime->release_keys(); crash_dialog.set_focus(1);
         }
       }
@@ -598,11 +540,7 @@ int main(int const argc, char const *const *const argv) try {
       for(auto const &event : events) {
         flight->event(event);
         if(event.type == flanker::simulation::runtime_event::kind::settings && !runtime->replaying()) {
-          if(event.values[0] == 0) {
-            settings_changed = true;
-          } else if(event.values[0] == 1 && settings.joystick && flanker::calibrate_joystick(settings)) {
-            settings_changed = true;
-          }
+          if(event.values[0] == 0) { settings_changed = true; } else if(event.values[0] == 1 && settings.joystick && flanker::calibrate_joystick(settings)) { settings_changed = true; }
         }
       }
       if(audio) {
@@ -675,7 +613,7 @@ int main(int const argc, char const *const *const argv) try {
         if(frame.backend) { frame.backend->draw(frame,renderer.commands); } else { frame.draw(renderer.commands); }
         display.title("Su-27 Flanker Redux — model preview: " + selected + " | Drag: rotate, wheel: zoom, PgUp/PgDn: model, S: shadow");
         font.draw(frame, 8, 8, "MODEL INSPECTOR: " + selected, 15);
-        font.draw(frame, 8, frame.height-16, "DRAG: ROTATE  WHEEL: ZOOM  PGUP/DN: MODEL  M: SCENE", 15);
+        font.draw(frame, 8, frame.height - 16, "DRAG: ROTATE  WHEEL: ZOOM  PGUP/DN: MODEL  M: SCENE", 15);
       } else {
         camera_pitch += display.mouse_delta[1] * 6 + (display.held(GLFW_KEY_DOWN) - display.held(GLFW_KEY_UP)) * elapsed * 1600;
         camera_pitch = std::clamp(camera_pitch, -4000.0, 4000.0);
@@ -696,7 +634,7 @@ int main(int const argc, char const *const *const argv) try {
         frame.clear(8);
         world.draw(view, camera, frame);
         font.draw(frame, 8, 8, "SCENE INSPECTOR: " + mission.title, 15);
-        font.draw(frame, 8, frame.height-16, "WASD/QE: MOVE  DRAG/ARROWS: LOOK  SHIFT: FAST  M: MODELS", 15);
+        font.draw(frame, 8, frame.height - 16, "WASD/QE: MOVE  DRAG/ARROWS: LOOK  SHIFT: FAST  M: MODELS", 15);
         display.title("Su-27 Flanker Redux — scene inspection: " + mission.title);
       }
     }
@@ -713,7 +651,4 @@ int main(int const argc, char const *const *const argv) try {
   }
   disconnect();
   return EXIT_SUCCESS;
-} catch(std::exception const &error) {
-  std::cerr << error.what() << '\n';
-  return EXIT_FAILURE;
 }

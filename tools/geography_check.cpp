@@ -47,8 +47,5 @@ int main(int const argc, char const *const *const argv) {
       }
       std::cout << '\n';
     }
-  } catch(std::exception const &error) {
-    std::cerr << error.what() << '\n';
-    return EXIT_FAILURE;
-  }
+  } catch(std::exception const &error) { std::cerr << error.what() << '\n'; return EXIT_FAILURE; }
 }

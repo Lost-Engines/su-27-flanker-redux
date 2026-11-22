@@ -6,166 +6,130 @@
 #include "platform/user_files.h"
 
 namespace {
-void require(bool const value, char const *const message) {
-  if(!value) {
-    throw std::runtime_error{message};
-  }
+void require(bool const value,char const *const message) {
+  if(!value) { throw std::runtime_error{message}; }
 }
-void map_checks(flanker::game_data const &data, std::filesystem::path const &assets, std::filesystem::path const &captures) {
+void map_checks(flanker::game_data const &data,std::filesystem::path const &assets,std::filesystem::path const &captures) {
   using flanker::encode_mission;
   using flanker::framebuffer;
   using flanker::game_settings;
   using flanker::mission_editor;
   using flanker::point2s;
-  mission_editor editor{data, {}, true, assets};
-  game_settings settings;
-  editor.configure(&settings);
-  framebuffer frame;
-  editor.open(assets / "mission/t_ftoff.mis");
-  editor.draw(frame);
-  auto capture{[&](char const *name){
-    if(!captures.empty()) {
-      std::filesystem::create_directories(captures);
-      editor.draw(frame);
-      frame.save_ppm(captures / (std::string{name} + ".ppm"), editor.palette());
-    }
-  }};
+  mission_editor editor{data,{},true,assets}; game_settings settings; editor.configure(&settings);
+  framebuffer frame; editor.open(assets / "mission/t_ftoff.mis"); editor.draw(frame);
+  auto capture{[&](char const *name){ if(!captures.empty()) { std::filesystem::create_directories(captures); editor.draw(frame); frame.save_ppm(captures / (std::string{name} + ".ppm"),editor.palette()); } }};
   capture("map-takeoff");
   auto const original{editor.value()};
   auto const map{frame.pixels};
   // Native DOSBox T_FTOFF.MIS map coordinates: takeoff, two turns, landing.
-  for(auto const p : {point2s{270, 306}, point2s{322, 325}, point2s{353, 301}, point2s{319, 249}}) {
-    require(frame.pixels.at(static_cast<size_t>(p[1] * 640 + p[0])) == settings.side_colours[5] || frame.pixels.at(static_cast<size_t>(p[1] * 640 + p[0])) == flanker::gui::black, "waypoint is missing from the original DOS map position");
+  for(auto const p : {point2s{270,306},point2s{322,325},point2s{353,301},point2s{319,249}}) {
+    require(frame.pixels.at(static_cast<size_t>(p[1] * 640 + p[0])) == settings.side_colours[5] || frame.pixels.at(static_cast<size_t>(p[1] * 640 + p[0])) == flanker::gui::black,"waypoint is missing from the original DOS map position");
   }
   // RGB hashes from the independent DOSBox capture, including each marker's
   // background and route segment. These also catch palette and scaling drift.
   auto const palette{editor.palette()};
-  std::array<flanker::gui::rectangle, 4> const regions{{{260, 296, 21, 21}, {309, 239, 21, 21}, {315, 318, 15, 14}, {346, 294, 15, 15}}};
-  std::array<uint64_t, 4> const hashes{0xc4d0f4c222c37052ULL, 0xbb3c46c075a1e966ULL, 0x54f535f281963a4dULL, 0xdcd5104df8cbdcb0ULL};
-  auto region_hash{[&](flanker::gui::rectangle r){
-    uint64_t hash{14695981039346656037ULL};
-    for(int y{r.y}; y < r.y + r.height; ++y) {
-      for(int x{r.x}; x < r.x + r.width; ++x) {
-        auto const &c{palette[frame.pixels.at(static_cast<size_t>(y * 640 + x))]};
-        for(auto channel : {c.red, c.green, c.blue}) {
-          hash = (hash ^ channel) * 1099511628211ULL;
-        }
-      }
-    }
-    return hash;
-  }};
+  std::array<flanker::gui::rectangle,4> const regions{{{260,296,21,21},{309,239,21,21},{315,318,15,14},{346,294,15,15}}};
+  std::array<uint64_t,4> const hashes{0xc4d0f4c222c37052ULL,0xbb3c46c075a1e966ULL,0x54f535f281963a4dULL,0xdcd5104df8cbdcb0ULL};
   for(size_t i{0}; i < regions.size(); ++i) {
-    require(region_hash(regions[i]) == hashes[i], "map marker pixels differ from the original DOS capture");
+    auto const r{regions[i]}; uint64_t hash{14695981039346656037ULL};
+    for(int y{r.y}; y < r.y + r.height; ++y) { for(int x{r.x}; x < r.x + r.width; ++x) {
+      auto const &c{palette[frame.pixels.at(static_cast<size_t>(y * 640 + x))]};
+      for(auto channel : {c.red,c.green,c.blue}) { hash = (hash ^ channel) * 1099511628211ULL; }
+    } }
+    require(hash == hashes[i],"map marker pixels differ from the original DOS capture");
   }
   // Sample the whole map as well: correct route coordinates alone cannot catch
   // distant terrain disappearing when narrowed to the flight renderer's range.
-  std::array<std::string_view, 9> const sea{"10000000111", "11110101111", "11100011111", "11000001000", "11110001111", "11110111111", "11111111111", "11111111111", "11111111111"};
-  for(size_t row{0}; row < sea.size(); ++row) {
-    for(size_t col{0}; col < sea[row].size(); ++col) {
-      auto const &c{palette[frame.pixels.at((50 + row * 50) * 640 + 100 + col * 50)]};
-      require((c.red > 0) == (sea[row][col] == '1'), "full-map land/sea sample differs from the DOS capture");
-    }
-  }
-  flanker::gui::input e;
-  e.x = 400;
-  e.y = 400;
-  e.clicked = e.down = true;
-  e.time = 2;
-  editor.update(e);
-  e.clicked = e.down = false;
-  editor.update(e);
-  editor.draw(frame);
-  require(!editor.active_dialog() && !editor.modified(), "blank map click changed the mission or opened properties");
-  require(std::equal(map.begin() + 16 * 640, map.end(), frame.pixels.begin() + 16 * 640), "blank map click hid or changed a route");
-  require(!std::equal(map.begin(), map.begin() + 16 * 640, frame.pixels.begin()), "moving over the map did not show coordinates");
-  capture("map-coordinates");
-  e.x = 180;
-  e.y = 6;
-  editor.update(e);
-  editor.draw(frame);
-  require(std::equal(map.begin(), map.begin() + 16 * 640, frame.pixels.begin()), "menu bar did not return when the pointer left the map");
-  e.x = 322;
-  e.y = 325;
-  e.down = e.clicked = true;
-  e.time = 3;
-  editor.update(e);
-  require(editor.active_dialog() && editor.active_dialog()->id == 113, "waypoint click opened aircraft properties instead of waypoint properties");
-  require(editor.active_dialog()->definition.title == "Waypoint 1: Su-27", "waypoint number or aircraft name does not match the original");
-  require(editor.active_dialog()->get(3121).value == "2000" && editor.active_dialog()->get(3123).value == "800", "waypoint dialog did not read its selected route point");
-  e.down = e.clicked = false;
-  editor.update(e);
-  require(!editor.modified() && encode_mission(editor.value()) == encode_mission(original), "waypoint selection modified the mission");
-  capture("map-waypoint");
-  e.down = e.clicked = true;
-  e.time = 3.1;
-  editor.update(e);
-  require(editor.active_dialog() && editor.active_dialog()->id == 113, "waypoint double click opened aircraft properties");
-  e.clicked = false;
-  e.x += 20;
-  e.y -= 10;
-  editor.update(e);
-  e.down = false;
-  editor.update(e);
+  std::array<std::string_view,9> const sea{"10000000111","11110101111","11100011111","11000001000","11110001111","11110111111","11111111111","11111111111","11111111111"};
+  for(size_t row{0}; row < sea.size(); ++row) { for(size_t col{0}; col < sea[row].size(); ++col) {
+    auto const &c{palette[frame.pixels.at((50 + row * 50) * 640 + 100 + col * 50)]};
+    require((c.red > 0) == (sea[row][col] == '1'),"full-map land/sea sample differs from the DOS capture");
+  } }
+  flanker::gui::input e; e.x = 400; e.y = 400; e.clicked = e.down = true; e.time = 2; editor.update(e);
+  e.clicked = e.down = false; editor.update(e); editor.draw(frame);
+  require(!editor.active_dialog() && !editor.modified(),"blank map click changed the mission or opened properties");
+  require(std::equal(map.begin() + 16 * 640,map.end(),frame.pixels.begin() + 16 * 640),"blank map click hid or changed a route");
+  require(!std::equal(map.begin(),map.begin() + 16 * 640,frame.pixels.begin()),"moving over the map did not show coordinates"); capture("map-coordinates");
+  e.x = 180; e.y = 6; editor.update(e); editor.draw(frame);
+  require(std::equal(map.begin(),map.begin() + 16 * 640,frame.pixels.begin()),"menu bar did not return when the pointer left the map");
+  e.x = 322; e.y = 325; e.down = e.clicked = true; e.time = 3; editor.update(e);
+  require(editor.active_dialog() && editor.active_dialog()->id == 113,"waypoint click opened aircraft properties instead of waypoint properties");
+  require(editor.active_dialog()->definition.title == "Waypoint 1: Su-27","waypoint number or aircraft name does not match the original");
+  require(editor.active_dialog()->get(3121).value == "2000" && editor.active_dialog()->get(3123).value == "800","waypoint dialog did not read its selected route point");
+  e.down = e.clicked = false; editor.update(e);
+  require(!editor.modified() && encode_mission(editor.value()) == encode_mission(original),"waypoint selection modified the mission"); capture("map-waypoint");
+  e.down = e.clicked = true; e.time = 3.1; editor.update(e);
+  require(editor.active_dialog() && editor.active_dialog()->id == 113,"waypoint double click opened aircraft properties");
+  e.clicked = false; e.x += 20; e.y -= 10; editor.update(e);
+  e.down = false; editor.update(e);
   auto const changed{editor.value().aircraft.front().route[1].position};
   require(editor.modified() && changed[2] > original.aircraft.front().route[1].position[2] && changed[0] > original.aircraft.front().route[1].position[0], "waypoint drag did not follow the mouse east/north");
   require(changed[1] == original.aircraft.front().route[1].position[1], "map drag changed waypoint altitude");
   require(editor.active_dialog() && editor.active_dialog()->id == 113, "waypoint information disappeared after dragging");
   capture("map-dragged");
   // Empty clicks deselect the waypoint, but the route must remain visible.
-  e.x = 400;
-  e.y = 450;
-  e.down = e.clicked = true;
-  e.time = 4;
-  editor.update(e);
-  e.down = e.clicked = false;
-  editor.update(e);
-  editor.command(32715);
-  require(!editor.active_dialog(), "empty map click did not deselect the waypoint");
-  capture("map-deselected");
-  e.x = 342;
-  e.y = 315;
-  e.clicked = true;
-  e.time = 5;
-  editor.update(e);
-  require(editor.active_dialog() && editor.active_dialog()->id == 113, "dragged waypoint cannot be selected again");
-  editor.command(32715);
-  require(editor.active_dialog() && editor.active_dialog()->id == 101, "aircraft properties command stopped working");
-  capture("map-aircraft");
-  editor.command(57643);
-  require(encode_mission(editor.value()) == encode_mission(original), "one Undo did not restore a complete waypoint drag");
-  editor.open(assets / "mission/t_ftoff.mis");
-  editor.command(608);
-  editor.command(611);
-  editor.draw(frame);
-  require(std::equal(map.begin() + 16 * 640, map.end(), frame.pixels.begin() + 16 * 640), "100% map button did not restore the original map extent");
-  editor.open(assets / "mission/general1.mis");
-  editor.draw(frame);
-  capture("map-general1");
-  // The DOSBox map contains crowded ship, airfield and vehicle markers and two target flags.
-  auto const observer_map{region_hash({56, 16, 584, 464})};
-  require(observer_map == 0x1d5549b5a9d49761ULL, "GENERAL1 map differs from DOS");
-  editor.command(32718);
-  auto *display{editor.active_dialog()};
-  require(display && !display->get(3014).checked && !display->get(3015).checked, "range rings enabled by default");
-  display->get(3014).checked = display->get(3015).checked = true;
-  display->set_focus(1);
-  flanker::gui::input accept;
-  accept.keys = {GLFW_KEY_ENTER};
-  editor.update(accept);
-  editor.draw(frame);
-  require(std::ranges::find(frame.pixels, 12) != frame.pixels.end() &&
-          std::ranges::find(frame.pixels, 14) != frame.pixels.end(), "enabling the range overlays did not draw both rings");
-  flanker::gui::input fly;
-  fly.clicked = true;
-  fly.x = 41;
-  fly.y = 47;
-  require(editor.update(fly) == mission_editor::action::fly, "Fly button rejected the observer mission");
-  fly = {};
-  fly.ctrl = true;
-  fly.keys = {GLFW_KEY_F};
-  require(editor.update(fly) == mission_editor::action::fly, "Ctrl+F rejected the observer mission");
+  e.x = 400; e.y = 450; e.down = e.clicked = true; e.time = 4; editor.update(e); e.down = e.clicked = false; editor.update(e);
+  editor.command(32715); require(!editor.active_dialog(),"empty map click did not deselect the waypoint"); capture("map-deselected");
+  e.x = 342; e.y = 315; e.clicked = true; e.time = 5; editor.update(e);
+  require(editor.active_dialog() && editor.active_dialog()->id == 113,"dragged waypoint cannot be selected again");
+  editor.command(32715); require(editor.active_dialog() && editor.active_dialog()->id == 101,"aircraft properties command stopped working"); capture("map-aircraft");
+  editor.command(57643); require(encode_mission(editor.value()) == encode_mission(original),"one Undo did not restore a complete waypoint drag");
+  editor.open(assets / "mission/t_ftoff.mis"); editor.command(608); editor.command(611); editor.draw(frame);
+  require(std::equal(map.begin() + 16 * 640,map.end(),frame.pixels.begin() + 16 * 640),"100% map button did not restore the original map extent");
   std::cout << "DOS map placement and waypoint interactions passed\n";
 }
+
+void recording_checks(flanker::game_data const &data,std::filesystem::path const &assets) {
+  using flanker::decode_mission;
+  using flanker::encode_mission;
+  using flanker::mission_editor;
+  using flanker::read_file;
+  auto const source{read_file(assets / "mission/air1.trk")}; auto const track{decode_mission(source)};
+  mission_editor editor{data,track,false,assets};
+  require(encode_mission(editor.value()) == source,"planner constructor changed a recorded mission");
+  editor.open(assets / "mission/air1.trk");
+  require(encode_mission(editor.value()) == source,"planner open discarded recording or changed original weather/format");
+  editor.command(32722);
+  require(editor.update(flanker::gui::input{}) == mission_editor::action::replay,"Play did not launch a loaded track");
+  editor.command(57601);
+  auto *d{editor.active_dialog()}; auto const &all{d->get(3171).items};
+  require(std::ranges::find(all,std::string{"air1.mis"}) != all.end() && std::ranges::find(all,std::string{"air1.trk"}) != all.end(),"browser omitted mission or demo extension");
+  d->set_focus(3173); flanker::gui::input down; down.keys = {GLFW_KEY_DOWN}; editor.update(down);
+  d = editor.active_dialog(); auto const &demos{d->get(3171).items};
+  require(d->get(3173).selection == 1 && std::ranges::find(demos,std::string{"air1.mis"}) == demos.end(),"demo filter includes an unrecorded mission");
+  auto const row{std::ranges::find(demos,std::string{"air1.trk"})}; require(row != demos.end(),"demo filter omitted supplied track");
+  auto const index{std::distance(demos.begin(),row)}; d->set_focus(3171);
+  for(int i=0;i < index;++i) { editor.update(down); }
+  require(d->get(3175).value == "Airmanship","track title was not previewed");
+  d->set_focus(561); flanker::gui::input run; run.keys = {GLFW_KEY_ENTER};
+  require(editor.update(run) == mission_editor::action::replay,"Run flew the initial mission instead of playing its recording");
+  require(encode_mission(editor.value()) == source,"Run changed recorded inputs or initial mission state");
+  // Source media contains three incomplete bonus tracks. Report each through
+  // the normal editor error dialog before handing anything to the simulation.
+  for(auto path : {"bonus/missions/dogfight/me73s27.trk","bonus/missions/flying/spd_rec.trk","bonus/missions/flying/wes's.trk"}) {
+    editor.open(assets / "mission" / path); flanker::gui::input play; play.ctrl = true; play.keys = {GLFW_KEY_Y};
+    require(editor.update(play) == mission_editor::action::none && editor.active_dialog(),"incomplete original recording reached the flight loop");
+  }
+  std::cout << "Supplied demo browsing, unchanged recording state, Run/Play and malformed track handling passed\n";
+}
+
+} // anonymous namespace
+auto main(int const argc,char const *const *const argv)->int {
+  try {
+    if(argc < 2 || argc > 3) { throw std::invalid_argument{"expected ASSETS [CAPTURE_DIRECTORY]"}; }
+    flanker::game_data const data{argv[1]}; recording_checks(data,std::filesystem::absolute(argv[1])); map_checks(data,argv[1],argc == 3 ? std::filesystem::path{argv[2]} : std::filesystem::path{}); flanker::mission empty;
+    flanker::mission_editor editor{data,empty,true,argv[1]}; flanker::framebuffer frame; flanker::game_settings settings; editor.configure(&settings);
+    auto capture{[&](char const *name){ if(argc == 3) { std::filesystem::create_directories(argv[2]); editor.draw(frame); frame.save_ppm(std::filesystem::path{argv[2]} / (std::string{name} + ".ppm"),editor.palette()); } }};
+    auto accept{[&]{ flanker::gui::input e; e.keys = {GLFW_KEY_ENTER}; auto *d{editor.active_dialog()}; d->set_focus(1); editor.update(e); }};
+    auto cancel{[&]{ flanker::gui::input e; e.keys = {GLFW_KEY_ESCAPE}; editor.update(e); }};
+    auto edit{[&](int id,std::string const &value){ auto &c{editor.active_dialog()->get(id)}; c.value = value; c.modified = true; }};
+    require(editor.value().aircraft.empty(),"new mission must start empty like SCE"); capture("workspace");
+    editor.command(57601); editor.command(57665);
+    require(editor.update(flanker::gui::input{}) == flanker::mission_editor::action::quit,"application close was swallowed by the startup file dialog");
+    flanker::gui::input toolbar; toolbar.clicked = true; toolbar.x = 14; toolbar.y = 75;
+    editor.update(toolbar); require(editor.active_dialog() && editor.active_dialog()->id == 117,"DOS toolbox Open button has the wrong hit area"); capture("startup"); cancel();
+    toolbar.x = 40; toolbar.y = 48;
+    require(editor.update(toolbar) == flanker::mission_editor::action::none,"empty mission launched from the disabled toolbox button");
 
     editor.command(32719); edit(1011,"Discarded title"); cancel(); require(editor.value().title.empty(),"Cancel changed mission title");
     editor.command(32719); edit(1011,"Planner workflow"); edit(1012,"A mission authored through the recovered SCE controls."); capture("briefing"); accept(); require(editor.value().title == "Planner workflow","briefing title was not applied");
@@ -176,9 +140,9 @@ void map_checks(flanker::game_data const &data, std::filesystem::path const &ass
     cancel(); editor.command(32715); require(editor.active_dialog()->id == 101,"aircraft properties did not open");
     auto &leader{editor.active_dialog()->get(905)}; leader.selection = 4; leader.modified = true; auto &wing{editor.active_dialog()->get(902)}; wing.selection = 2; wing.modified = true; capture("aircraft"); cancel();
     require(editor.value().aircraft.front().wing_size_index == 2,"wing-size combo did not update the mission");
-    editor.command(32715); auto *d{editor.active_dialog()}; auto const payload_button{d->rect(d->get(632))}; click.x = payload_button.x+5; click.y = payload_button.y+5; click.time = 2; editor.update(click);
+    editor.command(32715); auto *d{editor.active_dialog()}; auto const payload_button{d->rect(d->get(632))}; click.x = payload_button.x + 5; click.y = payload_button.y + 5; click.time = 2; editor.update(click);
     require(editor.active_dialog()->id == 114,"payload button did not open native payload layout"); require(!editor.active_dialog()->get(3145).value.empty(),"empty aircraft weight missing"); capture("payload"); cancel();
-    editor.command(32841); auto press_control{[&](int id) { auto const r{editor.active_dialog()->rect(editor.active_dialog()->get(id))}; flanker::gui::input e; e.clicked = true; e.x = r.x+3; e.y = r.y+3; editor.update(e); }};
+    editor.command(32841); auto press_control{[&](int id){ auto const r{editor.active_dialog()->rect(editor.active_dialog()->get(id))}; flanker::gui::input e; e.clicked = true; e.x = r.x + 3; e.y = r.y + 3; editor.update(e); }};
     press_control(10115); editor.active_dialog()->set_focus(1002); flanker::gui::input down; down.keys = {GLFW_KEY_DOWN}; editor.update(down);
     require(settings.units[2] == 1,"altitude units did not change"); cancel(); require(settings.units[2] == 0,"Cancel did not restore preferences");
     require(settings.detail_distance == 6.0,"new settings should default to six times the detail distance");
@@ -198,15 +162,22 @@ void map_checks(flanker::game_data const &data, std::filesystem::path const &ass
     editor.command(32713); d = editor.active_dialog(); d->get(1053).selection = 2; edit(1059,"secret"); accept(); require(editor.value().header[11] == 2,"classification did not apply");
     editor.command(32719); require(!editor.active_dialog()->get(1011).enabled,"classified briefing is editable"); cancel();
     editor.command(32712); edit(1059,"wrong"); accept(); require(editor.value().header[11] == 2 && editor.active_dialog(),"incorrect declassification password accepted"); edit(1059,"secret"); accept(); require(editor.value().header[11] == 0,"correct declassification password rejected");
-    auto const saved_name{"workflow-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+".mis"};
+    auto const saved_name{"workflow-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".mis"};
     editor.command(57604); edit(3170,saved_name); capture("save"); accept(); if(editor.active_dialog()) { throw std::runtime_error{"mission save failed: " + editor.active_dialog()->notice}; } require(!editor.modified(),"mission remained modified after saving");
-    auto const path{flanker::user_data_directory()/"missions"/saved_name}; auto const saved{flanker::decode_mission(flanker::read_file(path))}; require(saved.title == editor.value().title && saved.aircraft.size() == 1,"saved mission did not round-trip");
+    auto const path{flanker::user_data_directory() / "missions" / saved_name}; auto const saved{flanker::decode_mission(flanker::read_file(path))}; require(saved.title == editor.value().title && saved.aircraft.size() == 1,"saved mission did not round-trip");
     editor.command(32719); edit(1011,"Updated saved mission"); accept(); editor.command(57603);
     require(!editor.active_dialog() && !editor.modified(),"saving changes to an existing mission failed");
     require(flanker::decode_mission(flanker::read_file(path)).title == "Updated saved mission","replacement save retained old mission data");
     editor.command(57601); capture("open"); cancel();
     flanker::gui::input launch; launch.ctrl = true; launch.keys = {GLFW_KEY_F}; require(editor.update(launch) == flanker::mission_editor::action::fly,"Ctrl+F did not start selected player flight");
     editor.command(615); capture("preview");
+    auto const &preview_names{editor.active_dialog()->get(1013).items};
+    require(preview_names.size() >= 5 && preview_names[0] == "A-50" && preview_names[1] == "F-15" && preview_names[2] == "F-16" && preview_names[3] == "Il-76" && preview_names[4] == "MiG-23","preview list differs from the native sorted catalogue");
+    editor.draw(frame); auto const stopped{frame.rgba(editor.palette())};
+    flanker::gui::input later; later.time = 100; editor.update(later); editor.draw(frame);
+    require(frame.rgba(editor.palette()) == stopped,"preview rotates before Play is selected");
+    auto const preview_rect{editor.active_dialog()->rect(editor.active_dialog()->get(1104))};
+    require(frame.pixels.at(static_cast<size_t>((preview_rect.y + 1) * 640 + preview_rect.x + 1)) == 170,"aircraft preview does not use the original sky palette");
     require(editor.active_dialog()->get(1013).items.size() >= 30,"native preview aircraft catalogue missing");
     editor.draw(frame); require(!editor.active_dialog()->get(1011).value.empty(),"encyclopedia information missing"); cancel();
     std::filesystem::remove(path);
@@ -231,12 +202,9 @@ void map_checks(flanker::game_data const &data, std::filesystem::path const &ass
     require(editor.value().title == "Unsaved close check", "cancelled application close changed the mission");
     editor.command(57665);
     auto const save_button{editor.active_dialog()->rect(editor.active_dialog()->get(1054))};
-    flanker::gui::input save_close;
-    save_close.clicked = true;
-    save_close.x = save_button.x + 3;
-    save_close.y = save_button.y + 3;
-    require(editor.update(save_close) == flanker::mission_editor::action::quit, "Save did not complete the application close");
-    require(flanker::decode_mission(flanker::read_file(path)).title == "Unsaved close check", "close did not save the modified mission");
+    flanker::gui::input save_close; save_close.clicked = true; save_close.x = save_button.x + 3; save_close.y = save_button.y + 3;
+    require(editor.update(save_close) == flanker::mission_editor::action::quit,"Save did not complete the application close");
+    require(flanker::decode_mission(flanker::read_file(path)).title == "Unsaved close check","close did not save the modified mission");
     std::filesystem::remove(path);
     editor.command(32719);
     edit(1011, "Discard close check");

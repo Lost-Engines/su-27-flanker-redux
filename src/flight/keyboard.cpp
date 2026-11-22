@@ -95,10 +95,7 @@ void keyboard::event(uint32_t const raw_code) {
     return;
   }
   bool const active{e.get(0x462428) && !(e.get<uint8_t>(0x463821) & 128) && e.get(0x481dd3) > 0};
-  auto const trim{[&](uint8_t bit, bool down){
-    auto const old{e.get<uint8_t>(0x462a43)};
-    e.put<uint8_t>(0x462a43, down ? old | bit : old & ~bit);
-  }};
+  auto const trim{[&](uint8_t bit, bool down){ auto const old{e.get<uint8_t>(0x462a43)}; e.put<uint8_t>(0x462a43, down ? old | bit : old & ~bit); }};
   if(modifiers & 48) {
     switch(code) {
     case 0x10:
@@ -198,14 +195,8 @@ void keyboard::event(uint32_t const raw_code) {
       break;
     }
   } else if(active) {
-    auto const held{[&](uint16_t bit, bool down){
-      auto const old{e.get<uint16_t>(0x462a32)};
-      e.put<uint16_t>(0x462a32, down ? old | bit : old & ~bit);
-    }};
-    auto const axis{[&](uint8_t bit, bool down){
-      auto const old{e.get<uint8_t>(0x462a42)};
-      e.put<uint8_t>(0x462a42, down ? old | bit : old & ~bit);
-    }};
+    auto const held{[&](uint16_t bit, bool down){ auto const old{e.get<uint16_t>(0x462a32)}; e.put<uint16_t>(0x462a32, down ? old | bit : old & ~bit); }};
+    auto const axis{[&](uint8_t bit, bool down){ auto const old{e.get<uint8_t>(0x462a42)}; e.put<uint8_t>(0x462a42, down ? old | bit : old & ~bit); }};
     switch(code) {
     case 1:
       e.put(0x462da0, 0);
@@ -407,11 +398,7 @@ void keyboard::event(uint32_t const raw_code) {
       e.put<int16_t>(0x481c2c, 0);
     }
   }
-  auto const switch_if_needed{[&]{
-    if(e.get<uint32_t>(0x4643f8) != 0x30314d46 && e.get<uint32_t>(0x46596c) != e.get<uint32_t>(0x465970)) {
-      switch_camera();
-    }
-  }};
+  auto const switch_if_needed{[&]{ if(e.get<uint32_t>(0x4643f8) != 0x30314d46 && e.get<uint32_t>(0x46596c) != e.get<uint32_t>(0x465970)) { switch_camera(); } }};
   switch(code) {
   case 0x14:
     smoke();

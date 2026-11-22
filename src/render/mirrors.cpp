@@ -55,29 +55,23 @@ bool mirror_geometry::visible(framebuffer const &target,std::array<int,2> const 
   if(x >= target.width || y >= target.height || x + width <= 0 || y + height <= 0) { return false; }
   // The rectangular resource includes space outside the curved glass. Avoid a
   // complete scene render when only that empty border intersects the screen.
-  return std::ranges::any_of(spans,[&](auto const &span) {
+  return std::ranges::any_of(spans,[&](auto const &span){
     int const row{y + span[0]};
     return row >= 0 && row < target.height && x + span[1] < target.width && x + span[2] >= 0;
   });
 }
 
 void mirror_geometry::blit(framebuffer &target,framebuffer const &source,std::array<int,2> const origin) const {
-  blit(target,source,origin,{0,0,target.width-1,target.height-1});
+  blit(target,source,origin,{0,0,target.width - 1,target.height - 1});
 }
 
 void mirror_geometry::blit(framebuffer &target,framebuffer const &source,std::array<int,2> const origin,std::array<int,4> const clip) const {
   if(source.width < width || source.height < height) { throw format_error{"mirror source is too small"}; }
   int const x{position[0] + origin[0]},y{position[1] + origin[1]};
   for(auto const &span : spans) {
-    int const row{y + span[0]};
-    if(row < std::max(0, clip[1]) || row > std::min(target.height - 1, clip[3])) {
-      continue;
-    }
-    int const left{std::max({int{span[1]}, clip[0] - x, -x})};
-    int const right{std::min({int{span[2]}, clip[2] - x, target.width - 1 - x})};
-    if(left <= right) {
-      target.copy_span(static_cast<size_t>(row * target.width + x + left), source, static_cast<size_t>(span[0] * source.width + left), static_cast<size_t>(right - left + 1));
-    }
+    int const row{y + span[0]}; if(row < std::max(0,clip[1]) || row > std::min(target.height - 1,clip[3])) { continue; }
+    int const left{std::max({int{span[1]},clip[0] - x,-x})}, right{std::min({int{span[2]},clip[2] - x,target.width - 1 - x})};
+    if(left <= right) { target.copy_span(static_cast<size_t>(row * target.width + x + left),source,static_cast<size_t>(span[0] * source.width + left),static_cast<size_t>(right - left + 1)); }
   }
 }
 } // namespace flanker

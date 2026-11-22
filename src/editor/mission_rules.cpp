@@ -3,7 +3,7 @@
 
 namespace flanker::editor {
 uint32_t permissions(uint8_t const classification) {
-  std::array<uint32_t, 5> constexpr masks{0xfffff, 0x3951c, 0, 0x38520, 0x3fd63};
+  std::array<uint32_t,5> constexpr masks{0xfffff,0x3951c,0,0x38520,0x3fd63};
   return classification < masks.size() ? masks[classification] : 0;
 }
 uint16_t classify_object(uint16_t const flags, uint16_t const kind, uint8_t const side, uint8_t const leader, uint8_t const mission_side, uint8_t const classification) {
@@ -11,16 +11,8 @@ uint16_t classify_object(uint16_t const flags, uint16_t const kind, uint8_t cons
     return flags | 0x30;
   }
   if(kind == 1) {
-    if(side != mission_side || (classification != 4 && (classification != 3 || leader != 4))) {
-      return flags | 0x10;
-    }
-  } else if(kind == 2) {
-    if(side != mission_side || classification != 4) {
-      return flags | 0x10;
-    }
-  } else {
-    return flags | 0x10;
-  }
+    if(side != mission_side || (classification != 4 && (classification != 3 || leader != 4))) { return flags | 0x10; }
+  } else if(kind == 2) { if(side != mission_side || classification != 4) { return flags | 0x10; } } else { return flags | 0x10; }
   return flags;
 }
 bytes encode_password(std::string_view const password) {

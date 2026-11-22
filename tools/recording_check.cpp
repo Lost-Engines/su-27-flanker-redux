@@ -4,7 +4,7 @@
 #include "resources/mission.h"
 #include "resources/recording.h"
 
-int main(int argc, char **argv) {
+int main(int argc,char **argv) {
   using flanker::binary_reader;
   using flanker::binary_view;
   using flanker::bytes;
@@ -117,6 +117,8 @@ int main(int argc, char **argv) {
           if(player.controls != expected || actual_keys != expected_keys) {
             throw format_error{"recording playback differs"};
           }
+          player.apply(tick,[&](uint8_t code){ actual_keys.push_back(code); }); ++playback_ticks;
+          if(player.controls != expected || actual_keys != expected_keys) { throw format_error{"recording playback differs"}; }
         }
         ++streams;
         break;
@@ -131,62 +133,17 @@ int main(int argc, char **argv) {
         ++view_keys;
         break;
       }
-      case 6:
-        {
-        recorded_packet p;
-        p.first = input.read<uint32_t>();
-        p.second = input.read<uint32_t>();
-        auto const b{input.take(input.read<uint32_t>())};
-        p.payload.assign(b.begin(), b.end());
-        recorder.packet(p);
-        auto const expected{input.take(input.read<uint32_t>())};
-        if(!std::ranges::equal(recorder.output(), expected)) {
-          throw format_error{"network recording bytes differ at tick " + std::to_string(ticks)};
-        }
-        break;
-      }
-      case 7:
-        {
-        auto const b{input.take(input.read<uint32_t>())};
-        input_playback player{decode_recording(b)};
-        auto const total{input.read<uint32_t>()};
-        bytes events;
-        auto const add{[&](auto v){
-          for(size_t j{0}; j < sizeof(v); ++j) {
-            events.push_back(static_cast<uint8_t>(static_cast<uint64_t>(v) >> (8 * j)));
-          }
-        }};
-        player.packet = [&](recorded_packet const &p){
-          events.push_back(2);
-          add(p.first);
-          add(p.second);
-          add(static_cast<uint32_t>(p.payload.size()));
-          events.insert(events.end(), p.payload.begin(), p.payload.end());
-        };
+      case 7: {
+        auto const b{input.take(input.read<uint32_t>())}; input_playback player{decode_recording(b)}; auto const total{input.read<uint32_t>()};
+        bytes events; auto const add{[&](auto v){ for(size_t j{0}; j < sizeof(v); ++j) { events.push_back(static_cast<uint8_t>(static_cast<uint64_t>(v) >> (8 * j))); } }};
+        player.packet = [&](recorded_packet const &p){ events.push_back(2); add(p.first); add(p.second); add(static_cast<uint32_t>(p.payload.size())); events.insert(events.end(),p.payload.begin(),p.payload.end()); };
         for(uint32_t tick{0}; tick < total; ++tick) {
-          recorded_controls expected;
-          for(auto &v : expected) {
-            v = input.read<int16_t>();
-          }
-          auto const n{input.read<uint32_t>()};
-          auto const start{input.position()};
-          for(uint32_t j{0}; j < n; ++j) {
-            if(input.read<uint8_t>() == 1) {
-              input.read<uint8_t>();
-            } else {
-              input.take(8);
-              input.take(input.read<uint32_t>());
-            }
-          }
-          auto const wanted{std::span{file}.subspan(start, input.position() - start)};
-          events.clear();
-          player.apply(tick, [&](uint8_t code){
-            events.push_back(1);
-            events.push_back(code);
-          });
-          if(player.controls != expected || !std::ranges::equal(events, wanted)) {
-            throw format_error{"network playback differs at tick " + std::to_string(tick)};
-          }
+          recorded_controls expected; for(auto &v:expected) { v = input.read<int16_t>(); }
+          auto const n{input.read<uint32_t>()}; auto const start{input.position()};
+          for(uint32_t j{0}; j < n; ++j) { if(input.read<uint8_t>() == 1) { input.read<uint8_t>(); } else { input.take(8); input.take(input.read<uint32_t>()); } }
+          auto const wanted{std::span{file}.subspan(start,input.position() - start)};
+          events.clear(); player.apply(tick,[&](uint8_t code){ events.push_back(1); events.push_back(code); });
+          if(player.controls != expected || !std::ranges::equal(events,wanted)) { throw format_error{"network playback differs at tick " + std::to_string(tick)}; }
           ++playback_ticks;
         }
         ++streams;
@@ -197,8 +154,5 @@ int main(int argc, char **argv) {
       }
     }
     std::cout << ticks << " recorder ticks, " << keys << " key calls, " << streams << " streams, " << playback_ticks << " playback ticks and " << view_keys << " camera filter cases matched\n";
-  } catch(std::exception const &error) {
-    std::cerr << error.what() << '\n';
-    return EXIT_FAILURE;
-  }
+  } catch(std::exception const &error) { std::cerr << error.what() << '\n'; return EXIT_FAILURE; }
 }

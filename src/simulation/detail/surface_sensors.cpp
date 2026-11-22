@@ -32,24 +32,10 @@ bool surface_sensors::detect(uint32_t const d, uint32_t const owner, uint32_t co
   int32_t maximum{e.get(d + (acquisition ? 6 : 22))};
   int32_t minimum{e.get(d + (acquisition ? 10 : 26))};
   auto const flags{e.get<uint16_t>(d)};
-  if(flags & 16) {
-    maximum = radar(target, direction, maximum, ignore_ecm);
-  } else if(flags & 32) {
-    maximum = (e.get<uint8_t>(target + 0x8c) & 63) * 384000;
-    if(!maximum) {
-      maximum = 256000;
-    }
-  } else {
-    throw format_error{"surface sensor has no range mode"};
-  }
-  auto const altitude{e.get(target + 0x29)};
-  auto const speed{e.get(target + 0x91)};
-  if(altitude < 32000) {
-    maximum = std::min(maximum, shift_left(narrow32(int64_t{altitude} + 2500), 7));
-  }
-  if(distance > maximum || distance < minimum || speed < e.get(d + 34) || (acquisition && speed > e.get(d + 30))) {
-    return false;
-  }
+  if(flags & 16) { maximum = radar(target, direction, maximum, ignore_ecm); } else if(flags & 32) { maximum = (e.get<uint8_t>(target + 0x8c) & 63) * 384000; if(!maximum) { maximum = 256000; } } else { throw format_error{"surface sensor has no range mode"}; }
+  auto const altitude{e.get(target + 0x29)}, speed{e.get(target + 0x91)};
+  if(altitude < 32000) { maximum = std::min(maximum, shift_left(narrow32(int64_t{altitude} + 2500), 7)); }
+  if(distance > maximum || distance < minimum || speed < e.get(d + 34) || (acquisition && speed > e.get(d + 30))) { return false; }
   auto minimum_altitude{e.get(d + 18)};
   if(distance < 65536) {
     minimum_altitude = narrow32(int64_t{minimum_altitude} * (distance >> 8)) >> 8;
@@ -255,14 +241,8 @@ bool surface_sensors::acquire(uint32_t const p, uint32_t const target) {
   auto const d{e.get<uint32_t>(p + 200)};
   bool accepted{!direction};
   if(direction) {
-    vector3s v;
-    int32_t distance;
-    if(free) {
-      bool const visible{detect(d, owner, target, v, distance, false, true, false)};
-      accepted = visible && dot14(v, *direction) > e.get(d + 46);
-    } else {
-      v = ai_unit(ai_difference(e.vector<int32_t>(target + 0x25), e.vector<int32_t>(owner + 0x25))).first;
-    }
+    vector3s v; int32_t distance;
+    if(free) { bool const visible{detect(d, owner, target, v, distance, false, true, false)}; accepted = visible && dot14(v, *direction) > e.get(d + 46); } else { v = ai_unit(ai_difference(e.vector<int32_t>(target + 0x25), e.vector<int32_t>(owner + 0x25))).first; }
     for(int j{0}; j < channels(p); ++j) {
       auto const other{e.get<uint32_t>(p + 28 + static_cast<uint32_t>(j) * 30)};
       if(!other) {

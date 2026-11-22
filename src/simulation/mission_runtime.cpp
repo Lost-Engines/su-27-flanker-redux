@@ -58,9 +58,7 @@ mission_runtime::implementation::implementation(game_data const &data, mission c
   e.blocks.emplace(0x462000, data.image.read(0x462000, 0xb9024));
   // Native stack records must not consume persistent actor addresses each tick.
   e.allocate_temporary = [this](size_t size){
-    if(!size || size > 65536) {
-      throw format_error{"invalid temporary mission record"};
-    }
+    if(!size || size > 65536) { throw format_error{"invalid temporary mission record"}; }
     uint32_t p{0x2ff00000};
     for(auto it{e.blocks.lower_bound(p)}; it != e.blocks.end() && p + size > it->first; ++it) {
       p = (it->first + static_cast<uint32_t>(it->second.size()) + 15) & ~15U;
@@ -121,28 +119,15 @@ void mission_runtime::implementation::register_side(uint8_t const side) {
 }
 
 void mission_runtime::implementation::initialise() {
-  e.put(0x4645e0, 1);
-  e.put(0x4659c8, ground_detail);
-  e.put(0x482860, 0);
-  e.put(0x462b7c, 0);
-  e.put(0x462bac, 5);
-  e.put<uint16_t>(0x462ba8, 1);                                                // Original timer startup, 0x416c30.
-  e.put<uint32_t>(0x465de4, e.allocate(12));
-  guard = e.allocate(4);
-  for(auto const &[model, name] : data.registry) {
-    auto const &m{data.metadata.at(model)};
-    auto const p{0x47e9a8 + model * 18U};
-    e.put<int16_t>(p + 4, m.radius);
-    e.put<int16_t>(p + 6, m.field_02);
-    e.put<int16_t>(p + 8, m.maximum_distance);
-    e.put<uint16_t>(p + 10, m.flags);
-    for(uint32_t j{0}; j < 6; ++j) {
-      e.put<uint8_t>(p + 12 + j, m.remaining[j]);
-    }
-    e.put<uint8_t>(p + 15, data.model_resources.at(name + ".ssh").at(7));
-    for(uint32_t j{0}; j < 3; ++j) {
-      e.put<int16_t>(std::array<uint32_t, 3>{0x480330, 0x4808e0, 0x480608}[j] + model * 2U, m.extents[j]);
-    }
+  e.put(0x4645e0,1); e.put(0x4659c8,ground_detail); e.put(0x482860,0);
+  e.put(0x462b7c,0); e.put(0x462bac,5); e.put<uint16_t>(0x462ba8,1);           // Original timer startup, 0x416c30.
+  e.put<uint32_t>(0x465de4,e.allocate(12)); guard = e.allocate(4);
+  for(auto const &[model,name] : data.registry) {
+    auto const &m{data.metadata.at(model)}; auto const p{0x47e9a8 + model * 18U};
+    e.put<int16_t>(p + 4,m.radius); e.put<int16_t>(p + 6,m.field_02); e.put<int16_t>(p + 8,m.maximum_distance); e.put<uint16_t>(p + 10,m.flags);
+    for(uint32_t j{0}; j < 6; ++j) { e.put<uint8_t>(p + 12 + j,m.remaining[j]); }
+    e.put<uint8_t>(p + 15,data.model_resources.at(name + ".ssh").at(7));
+    for(uint32_t j{0}; j < 3; ++j) { e.put<int16_t>(std::array<uint32_t,3>{0x480330,0x4808e0,0x480608}[j] + model * 2U,m.extents[j]); }
   }
   // 0x419810 calls 0x41c8c0 before loading a mission. Damage to a runway
   // uses its approach record even when no aircraft has requested an approach.
@@ -191,32 +176,16 @@ void mission_runtime::implementation::populate(bool const client) {
       continue;
     }
     if(r.kind == 1) {
-      if(flight_index < scenario.aircraft.size()) {
-        spawner.prepare(e.allocate(26), scenario.aircraft[flight_index++]);
-      }
-    } else if(r.kind == 2) {
-      surface(r.payload);
-    } else if(r.kind == 21 || r.kind == 22) {
-      history.load(r);
-    } else if(r.kind == 8) {
-      special_tasks.load_failure(e.allocate(18), r.payload);
-    } else if(r.kind == 12) {
-      special_tasks.load_target(e.allocate(25), r.payload);
-    } else if(r.kind == 30) {
-      auto const end{std::ranges::find(r.payload, uint8_t{0})};
-      if(r.payload.size() != 11 || end == r.payload.end()) {
-        throw format_error{"invalid mission player callsign"};
-      }
+      if(flight_index < scenario.aircraft.size()) { spawner.prepare(e.allocate(26),scenario.aircraft[flight_index++]); }
+    } else if(r.kind == 2) { surface(r.payload); } else if(r.kind == 21 || r.kind == 22) { history.load(r); } else if(r.kind == 8) { special_tasks.load_failure(e.allocate(18),r.payload); } else if(r.kind == 12) { special_tasks.load_target(e.allocate(25),r.payload); } else if(r.kind == 30) {
+      auto const end{std::ranges::find(r.payload,uint8_t{0})};
+      if(r.payload.size() != 11 || end == r.payload.end()) { throw format_error{"invalid mission player callsign"}; }
       // 0x42b69b replaces the optional actor label, including an empty callsign.
       auto const size{static_cast<size_t>(end - r.payload.begin()) + 1};
-      e.blocks.erase(e.get<uint32_t>(player_address + 0x17d));
-      auto const label{e.allocate(size)};
-      std::copy_n(r.payload.begin(), size, e.mutable_bytes(label, size).begin());
-      e.put<uint32_t>(player_address + 0x17d, label);
+      e.blocks.erase(e.get<uint32_t>(player_address + 0x17d)); auto const label{e.allocate(size)};
+      std::copy_n(r.payload.begin(),size,e.mutable_bytes(label,size).begin()); e.put<uint32_t>(player_address + 0x17d,label);
     } else if(r.kind == 10) {
-      if(r.payload.size() != 52) {
-        throw format_error{"invalid mission weather record"};
-      }
+      if(r.payload.size() != 52) { throw format_error{"invalid mission weather record"}; }
       // The editor has already derived the atmosphere words. The flight loader
       // copies them verbatim, including authored values in older missions.
       std::ranges::copy(r.payload, e.mutable_bytes(0x465770, 52).begin());
@@ -229,9 +198,8 @@ void mission_runtime::implementation::populate(bool const client) {
   }
   if(client) {
     // 0x42a910 writes the host header and only the aircraft records to replay.
-    std::ranges::copy(e.read_bytes(0x482360, 39), scenario.header.begin());
-    flight_log.header = scenario.header;
-    scenario.records.erase(std::remove_if(scenario.records.begin(), scenario.records.end(), [](auto const &r){return r.kind != 1;}), scenario.records.end());
+    std::ranges::copy(e.read_bytes(0x482360,39),scenario.header.begin()); flight_log.header = scenario.header;
+    scenario.records.erase(std::remove_if(scenario.records.begin(),scenario.records.end(),[](auto const &r){ return r.kind != 1; }),scenario.records.end());
     recorder = input_recorder{};
   }
   // Programmatically authored flights may have no original record slots yet.
@@ -295,18 +263,10 @@ void mission_runtime::implementation::surface(std::span<uint8_t const> descripto
     e.register_actor(a);
   }
   auto const kind{flags & 15};
-  if(kind == 1) {
-    auto const a{allocate_actor(251)};
-    surface_unit{e, a, data.trigonometry, scenery, surface_sensors, surface_weapons}.initialise(definition, adjusted);
-    e.register_actor(a);
-  } else if(kind >= 2 && kind <= 7) {
-    std::array<size_t, 6> const sizes{259, 463, 223, 407, 427, 223};
-    auto const a{allocate_actor(sizes[static_cast<size_t>(kind - 2)])};
-    construct_surface_component(e, scenery, surface_sensors, surface_weapons, data.trigonometry, a, definition, adjusted, false);
-    e.register_actor(a);
-  } else {
-    throw format_error{"unknown mission surface class"};
-  }
+  if(kind == 1) { auto const a{allocate_actor(251)}; surface_unit{e,a,data.trigonometry,scenery,surface_sensors,surface_weapons}.initialise(definition,adjusted); e.register_actor(a); } else if(kind >= 2 && kind <= 7) {
+    std::array<size_t,6> const sizes{259,463,223,407,427,223}; auto const a{allocate_actor(sizes[static_cast<size_t>(kind - 2)])};
+    construct_surface_component(e,scenery,surface_sensors,surface_weapons,data.trigonometry,a,definition,adjusted,false); e.register_actor(a);
+  } else { throw format_error{"unknown mission surface class"}; }
 }
 
 void mission_runtime::implementation::step() {
@@ -315,22 +275,11 @@ void mission_runtime::implementation::step() {
   }
   if(!fine) {
     if(playback) {
-      bool const more{playback->apply(e.get<uint32_t>(0x462b70) - start_tick, [&](uint8_t code){keys.event(code);})};
-      for(uint32_t j{0}; j < 6; ++j) {
-        e.put<int16_t>(0x462a30 + j * 2, playback->controls[j]);
-      }
-      e.put<int16_t>(0x481c04, playback->controls[6]);
-      e.put<int16_t>(0x481c06, playback->controls[7]);
-      input.pitch = playback->controls[2];
-      input.roll = playback->controls[3];
-      input.rudder = playback->controls[4];
-      read_input();
-      if(!more) {
-        playback_complete = true;
-        e.put<uint16_t>(0x462ba8, 0);
-        e.put(0x47bac0, 7);
-        return;
-      }
+      bool const more{playback->apply(e.get<uint32_t>(0x462b70) - start_tick,[&](uint8_t code){ keys.event(code); })};
+      for(uint32_t j{0}; j < 6; ++j) { e.put<int16_t>(0x462a30 + j * 2,playback->controls[j]); }
+      e.put<int16_t>(0x481c04,playback->controls[6]); e.put<int16_t>(0x481c06,playback->controls[7]);
+      input.pitch = playback->controls[2]; input.roll = playback->controls[3]; input.rudder = playback->controls[4]; read_input();
+      if(!more) { playback_complete = true; e.put<uint16_t>(0x462ba8,0); e.put(0x47bac0,7); return; }
     } else {
       // 0x438451 gates device polling and trim accumulation after pilot loss.
       if(e.get(0x481dd3) > 0 && !(e.get<uint8_t>(0x463821) & 128)) {
@@ -401,12 +350,9 @@ mission_runtime::mission_runtime(game_data const &data, mission const &scenario,
     s.network_wall_base = s.online->milliseconds();
   }
   if(replay && scenario.network_slot) {
-    s.e.put<uint8_t>(0x482860, s.e.get<uint8_t>(0x482860) | 16);
-    if(*scenario.network_slot) {
-      s.playback->initial_network_packets([&]{return (s.e.get<uint8_t>(0x482860) & 4) != 0;});
-    }
-    s.e.put<uint8_t>(0x482860, (s.e.get<uint8_t>(0x482860) & ~4U) | 32);
-    s.start_tick = s.e.get<uint32_t>(0x462b70);
+    s.e.put<uint8_t>(0x482860,s.e.get<uint8_t>(0x482860) | 16);
+    if(*scenario.network_slot) { s.playback->initial_network_packets([&]{ return (s.e.get<uint8_t>(0x482860) & 4) != 0; }); }
+    s.e.put<uint8_t>(0x482860,(s.e.get<uint8_t>(0x482860) & ~4U) | 32); s.start_tick = s.e.get<uint32_t>(0x462b70);
   }
 }
 mission_runtime::~mission_runtime() = default;
@@ -469,16 +415,9 @@ void mission_runtime::key(uint32_t const raw) {
   auto const code{static_cast<uint8_t>(raw)};
   auto &s{*state};
   if(s.playback) {
-    auto const modifier{[&](uint8_t down, uint8_t up, uint32_t bit){
-      if(code == down) {
-        s.host_modifiers |= bit;
-        return true;
-      }
-      if(code == up) {
-        s.host_modifiers &= ~bit;
-        return true;
-      }
-      return false;
+    auto const modifier{[&](uint8_t down,uint8_t up,uint32_t bit){
+      if(code == down) { s.host_modifiers |= bit; return true; }
+      if(code == up) { s.host_modifiers &= ~bit; return true; } return false;
     }};
     if(modifier(0x1d, 0x9d, 16) || modifier(0x38, 0xb8, 16) || modifier(0x6a, 0xea, 32) || modifier(0x75, 0xf5, 32) || modifier(0x2a, 0xaa, 1) || modifier(0x36, 0xb6, 2)) {
       return;
@@ -513,7 +452,7 @@ void mission_runtime::prepare_frame() {
   int16_t milliseconds{0};
   if(state->e.get<uint8_t>(0x462b9c) && ticks() > 0) {
     // The original compatibility timer clamps extrapolation to 20 ms (416bf9).
-    milliseconds = static_cast<int16_t>(std::min(20, int(state->fine ? state->fine : 8) * 1000 / 128));
+    milliseconds = static_cast<int16_t>(std::min(20,int(state->fine ? state->fine : 8) * 1000 / 128));
   }
   prepare_frame(milliseconds);
 }
@@ -600,10 +539,43 @@ void mission_runtime::resume() {
   state->e.put<int16_t>(0x462ba8, 1);
   state->e.put(0x47bac0, 0);
 }
+bool mission_runtime::fast_forward() const {
+  return state->e.get<uint8_t>(0x462ba0) != 0;
+}
+int mission_runtime::speed() const {
+  return state->e.get<uint16_t>(0x462ba8);
+}
+void mission_runtime::pause() {
+  state->keys.event(0x1f);
+}
+void mission_runtime::resume() {
+  state->e.put<int16_t>(0x462ba8,1);
+  state->e.put(0x47bac0,0);
+}
 void mission_runtime::command(uint16_t const actions, uint16_t const navigation) {
   auto &e{state->e};
   e.put<uint16_t>(0x462a30, e.get<uint16_t>(0x462a30) | actions);
   e.put<uint16_t>(0x462a32, e.get<uint16_t>(0x462a32) | navigation);
+}
+int32_t mission_runtime::ticks() const {
+  return narrow32(state->e.get<uint32_t>(0x462b70) - state->start_tick);
+}
+uint8_t mission_runtime::substep() const {
+  return state->fine;
+}
+bool mission_runtime::player_present() const {
+  return state->e.get(0x462428) != 0;
+}
+detail::world_state const &mission_runtime::world() const {
+  return state->e;
+}
+detail::world_state &mission_runtime::presentation_state() {
+  return state->e;
+}
+std::vector<runtime_event> mission_runtime::take_events() {
+  auto result{std::move(state->events)};
+  state->events.clear();
+  return result;
 }
 int32_t mission_runtime::ticks() const {
   return narrow32(state->e.get<uint32_t>(0x462b70) - state->start_tick);

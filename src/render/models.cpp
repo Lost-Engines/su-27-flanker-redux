@@ -5,7 +5,6 @@
 #include <utility>
 #include "math/attitude.h"
 #include "render/clip.h"
-#include "simulation/detail/presentation.h"
 
 namespace flanker {
 namespace {
@@ -331,13 +330,13 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
   std::vector<bool> ground(vertex_count,false);
   if(view.shadows) {
     double height{view.ground_plane[3]}; std::array<double,3> slope{};
-    for(size_t j{0};j<3;++j) {
-      height += view.ground_plane[j]*transform.position[j];
-      for(size_t k{0};k<3;++k) { slope[k] += view.ground_plane[j]*transform.basis[k][j]/16384; }
+    for(size_t j{0};j < 3;++j) {
+      height += view.ground_plane[j] * transform.position[j];
+      for(size_t k{0};k < 3;++k) { slope[k] += view.ground_plane[j] * transform.basis[k][j] / 16384; }
     }
-    for(size_t i{0};i<vertex_count;++i) {
-      double h{height}; for(size_t j{0};j<3;++j) { h += slope[j]*node.vertices[i][j]*double(uint32_t{1} << (node.coordinate_shift&31)); }
-      ground[i] = std::abs(h) <= 8; // A quarter metre allows authored decals and transform rounding.
+    for(size_t i{0};i < vertex_count;++i) {
+      double h{height}; for(size_t j{0};j < 3;++j) { h += slope[j] * node.vertices[i][j] * double(uint32_t{1} << (node.coordinate_shift & 31)); }
+      ground[i] = std::abs(h) <= 8;                                            // A quarter metre allows authored decals and transform rounding.
     }
   }
   std::vector<uint16_t> sequential(surface_count);
@@ -413,19 +412,12 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
         bool varied{false};
         if(vertex_shading && (material & 0x4000) && (detail_flags & 4)) {
           auto const count{surface.indices.size() - 1};
-          if(count > shade_buffer.size() || xy.size() > shade_buffer.size()) {
-            throw format_error{"excessive vertex shade count"};
-          }
+          if(count > shade_buffer.size() || xy.size() > shade_buffer.size()) { throw format_error{"excessive vertex shade count"}; }
           for(size_t i{0}; i < count; ++i) {
             auto normal{normalise14(node.vertices.at(static_cast<size_t>(surface.indices[i]) + 1)).first};
-            if(sign < 0) {
-              for(auto &v : normal) {
-                v = narrow16(-v);
-              }
-            }
-            colour = colours.normal(material, view, transform.basis, normal);
-            shade_buffer[i] = colour;
-            shade_written[i] = true;
+            if(sign < 0) { for(auto &v : normal) { v = narrow16(-v); } }
+            colour = colours.normal(material,view,transform.basis,normal);
+            shade_buffer[i] = colour; shade_written[i] = true;
             varied |= colour != shade_buffer[0];
           }
         }
@@ -436,9 +428,7 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
           // The native clipped shape reuses authored shades and can read beyond
           // them. Retain previously assigned slots; define unwritten ones using
           // the final authored colour instead of uninitialised stack memory.
-          for(size_t i{0}; i < out.size(); ++i) {
-            out[i] = shade_written[i] ? shade_buffer[i] : colour;
-          }
+          for(size_t i{0}; i < out.size(); ++i) { out[i] = shade_written[i] ? shade_buffer[i] : colour; }
         }
       }
     } else if(surface.kind == 3) {
@@ -480,9 +470,9 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
     }
     if(view.shadows) {
       auto indices{std::span{surface.indices}};
-      if(view.smooth && surface.vertex_normals && !indices.empty()) { indices = indices.first(indices.size()-1); }
-      bool const receiver{!indices.empty() && std::ranges::all_of(indices,[&](auto i) { return i<ground.size() && ground[i]; })};
-      for(size_t i{first_command};i<commands.size();++i) { commands[i].shadow = receiver ? shadow_layer::receiver : shadow_layer::occluder; }
+      if(view.smooth && surface.vertex_normals && !indices.empty()) { indices = indices.first(indices.size() - 1); }
+      bool const receiver{!indices.empty() && std::ranges::all_of(indices,[&](auto i){ return i < ground.size() && ground[i]; })};
+      for(size_t i{first_command};i < commands.size();++i) { commands[i].shadow = receiver ? shadow_layer::receiver : shadow_layer::occluder; }
     }
   }
   flags = saved;

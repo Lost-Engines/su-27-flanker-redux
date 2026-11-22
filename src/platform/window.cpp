@@ -7,16 +7,10 @@
 namespace flanker {
 
 std::optional<uint8_t> flight_key_code(int const key) {
-  if(key >= GLFW_KEY_1 && key <= GLFW_KEY_9) {
-    return static_cast<uint8_t>(key - GLFW_KEY_1 + 2);
-  }
-  if(key >= GLFW_KEY_F1 && key <= GLFW_KEY_F10) {
-    return static_cast<uint8_t>(key - GLFW_KEY_F1 + 0x3b);
-  }
-  std::array<uint8_t, 26> constexpr letters{0x1e, 0x30, 0x2e, 0x20, 0x12, 0x21, 0x22, 0x23, 0x17, 0x24, 0x25, 0x26, 0x32, 0x31, 0x18, 0x19, 0x10, 0x13, 0x1f, 0x14, 0x16, 0x2f, 0x11, 0x2d, 0x15, 0x2c};
-  if(key >= GLFW_KEY_A && key <= GLFW_KEY_Z) {
-    return letters[static_cast<size_t>(key - GLFW_KEY_A)];
-  }
+  if(key >= GLFW_KEY_1 && key <= GLFW_KEY_9) { return static_cast<uint8_t>(key - GLFW_KEY_1 + 2); }
+  if(key >= GLFW_KEY_F1 && key <= GLFW_KEY_F10) { return static_cast<uint8_t>(key - GLFW_KEY_F1 + 0x3b); }
+  std::array<uint8_t,26> constexpr letters{0x1e,0x30,0x2e,0x20,0x12,0x21,0x22,0x23,0x17,0x24,0x25,0x26,0x32,0x31,0x18,0x19,0x10,0x13,0x1f,0x14,0x16,0x2f,0x11,0x2d,0x15,0x2c};
+  if(key >= GLFW_KEY_A && key <= GLFW_KEY_Z) { return letters[static_cast<size_t>(key - GLFW_KEY_A)]; }
   switch(key) {
   case GLFW_KEY_ESCAPE:
     return 1;
@@ -151,14 +145,14 @@ window::window(int const scale, std::optional<point2s> const fixed_size) {
   int available_width{1280},available_height{960};
   if(auto *monitor{glfwGetPrimaryMonitor()}) {
     int x{},y{}; glfwGetMonitorWorkarea(monitor,&x,&y,&available_width,&available_height);
-    available_width = std::max(320,available_width-64); available_height = std::max(320,available_height-96);
+    available_width = std::max(320,available_width - 64); available_height = std::max(320,available_height - 96);
   }
   auto const initial{fixed_size.value_or(point2s{640,480})};
-  int width{scale > 0 ? initial[0]*scale : fixed_size ? initial[0] : available_width};
-  int height{scale > 0 ? initial[1]*scale : fixed_size ? initial[1] : available_height};
+  int width{scale > 0 ? initial[0] * scale : fixed_size ? initial[0] : available_width};
+  int height{scale > 0 ? initial[1] * scale : fixed_size ? initial[1] : available_height};
   if(scale == 0 && fixed_size) {
-    double const fit{std::min({1.,double(available_width)/width,double(available_height)/height})};
-    width = static_cast<int>(width*fit); height = static_cast<int>(height*fit);
+    double const fit{std::min({1.,double(available_width) / width,double(available_height) / height})};
+    width = static_cast<int>(width * fit); height = static_cast<int>(height * fit);
   }
   handle.reset(glfwCreateWindow(width,height,"Su-27 Flanker Redux",nullptr,nullptr));
   if(!handle) {
@@ -182,7 +176,7 @@ window::window(int const scale, std::optional<point2s> const fixed_size) {
       }
     }
   });
-  glfwSetCharCallback(handle.get(), [](GLFWwindow *const target, unsigned int const codepoint){
+  glfwSetCharCallback(handle.get(), [](GLFWwindow *const target,unsigned int const codepoint){
     static_cast<window *>(glfwGetWindowUserPointer(target))->characters.push_back(codepoint);
   });
   glfwSetMouseButtonCallback(handle.get(), [](GLFWwindow *const target, int const button, int const action, int){
@@ -246,7 +240,7 @@ bool window::poll() {
 }
 
 void window::present(std::span<uint32_t const> const pixels, point2s const size) {
-  if(size[0] < 1 || size[1] < 1 || pixels.size() != static_cast<size_t>(size[0])*static_cast<size_t>(size[1])) {
+  if(size[0] < 1 || size[1] < 1 || pixels.size() != static_cast<size_t>(size[0]) * static_cast<size_t>(size[1])) {
     throw std::invalid_argument{"display image dimensions do not match"};
   }
   int width{0};
@@ -293,9 +287,9 @@ point2s window::resolution() const {
 
 std::array<int,4> window::viewport(point2s const source) const {
   int width{},height{}; glfwGetFramebufferSize(handle.get(),&width,&height);
-  double const fit{std::min(double(width)/source[0],double(height)/source[1])};
-  int const w{std::max(1,static_cast<int>(source[0]*fit))},h{std::max(1,static_cast<int>(source[1]*fit))};
-  return {(width-w)/2,(height-h)/2,w,h};
+  double const fit{std::min(double(width) / source[0],double(height) / source[1])};
+  int const w{std::max(1,static_cast<int>(source[0] * fit))},h{std::max(1,static_cast<int>(source[1] * fit))};
+  return {(width - w) / 2,(height - h) / 2,w,h};
 }
 
 std::optional<std::array<int,2>> window::pointer() const {
@@ -305,11 +299,11 @@ std::optional<std::array<int,2>> window::pointer() const {
   if(width <= 0 || height <= 0 || pixels_x <= 0 || pixels_y <= 0) { return {}; }
   double x{0},y{0}; glfwGetCursorPos(handle.get(), &x, &y);
   auto const area{viewport(texture_size)};
-  x = (x*pixels_x/width-area[0])*texture_size[0]/area[2];
-  y = (y*pixels_y/height-(pixels_y-area[1]-area[3]))*texture_size[1]/area[3];
-  double const fit{std::min(texture_size[0]/640.,texture_size[1]/480.)};
-  x = (x-(texture_size[0]-640*fit)/2)/fit;
-  y = (y-(texture_size[1]-480*fit)/2)/fit;
+  x = (x * pixels_x / width - area[0]) * texture_size[0] / area[2];
+  y = (y * pixels_y / height - (pixels_y - area[1] - area[3])) * texture_size[1] / area[3];
+  double const fit{std::min(texture_size[0] / 640.,texture_size[1] / 480.)};
+  x = (x - (texture_size[0] - 640 * fit) / 2) / fit;
+  y = (y - (texture_size[1] - 480 * fit) / 2) / fit;
   if(x < 0 || y < 0 || x >= 640 || y >= 480) { return {}; }
   return std::array<int,2>{static_cast<int>(x),static_cast<int>(y)};
 }

@@ -9,8 +9,8 @@ std::optional<actor_projection> project_actor(actor_view const &actor,
   model_transform const &camera, uint8_t const detail_shift, uint8_t const palette_base) {
   vector3i difference;
   for(size_t i{0}; i < 3; ++i) { difference[i] = narrow32(int64_t{view.camera_position[i]} - actor.pose.position[i]); }
-  double const physical_distance{static_cast<double>(approximate_distance(difference))/static_cast<double>(uint64_t{1} << (view.detail_shift & 31))};
-  int32_t const depth{static_cast<int32_t>(std::min(32767.0,physical_distance/view.detail_distance))};
+  double const physical_distance{static_cast<double>(approximate_distance(difference)) / static_cast<double>(uint64_t{1} << (view.detail_shift & 31))};
+  int32_t const depth{static_cast<int32_t>(std::min(32767.0,physical_distance / view.detail_distance))};
   int32_t const maximum{metadata.maximum_distance};
   if(depth > maximum) {
     return {};
@@ -61,16 +61,9 @@ cloud_layer::cloud_layer(game_data const &data) {
 }
 
 void cloud_layer::create(int32_t const weather, int32_t const height, uint32_t const initial_seed) {
-  if(present || weather != 1) {
-    return;
-  }
-  present = true;
-  level = std::clamp(height, 64000, 128000);
-  seed = initial_seed;
-  auto const random{[&]{
-    seed = seed * 0x15a4e35U + 1;
-    return seed;
-  }};
+  if(present || weather != 1) { return; }
+  present = true; level = std::clamp(height, 64000, 128000); seed = initial_seed;
+  auto const random{[&]{ seed = seed * 0x15a4e35U + 1; return seed; }};
   for(auto &a : objects) {
     a.model = models[random() & 7];
     a.pose.position = {static_cast<int32_t>(random() & 0xfffff), level, static_cast<int32_t>(random() & 0xfffff)};

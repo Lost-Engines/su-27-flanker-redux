@@ -37,7 +37,7 @@ void bitmap_font::draw(framebuffer &target, int x, int y, std::string_view const
       auto const bits{glyphs[code * static_cast<size_t>(height) + static_cast<size_t>(row)]};
       for(int column{0}; column < width; ++column) {
         if(x + column >= 0 && x + column < target.width && (bits & (128 >> column))) {
-          target.write(static_cast<size_t>((y + row) * target.width + x + column), colour);
+          target.write(static_cast<size_t>((y + row) * target.width + x + column),colour);
         }
       }
     }

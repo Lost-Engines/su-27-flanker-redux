@@ -6,14 +6,11 @@
 namespace flanker::simulation::detail {
 
 player_aircraft::player_aircraft(world_state &world, game_data const &data, weapon_catalogue const &weapons)
-  : environment{data.image, world.blocks},
-    e{world},
-    data{data},
-    weapons{weapons} {
-  request = [](player_request, std::span<int32_t const>)->int32_t {throw format_error{"player system interface is not connected"};};
-  random = [](int16_t)->int16_t {throw format_error{"player random source is not connected"};};
-  reset_input = []{throw format_error{"player input setup is not connected"};};
-  reset_sensors = []{throw format_error{"player sensor reset is not connected"};};
+  : environment{data.image, world.blocks}, e{world}, data{data}, weapons{weapons} {
+  request = [](player_request, std::span<int32_t const>)->int32_t { throw format_error{"player system interface is not connected"}; };
+  random = [](int16_t)->int16_t { throw format_error{"player random source is not connected"}; };
+  reset_input = []{ throw format_error{"player input setup is not connected"}; };
+  reset_sensors = []{ throw format_error{"player sensor reset is not connected"}; };
 }
 
 void player_aircraft::radio_member(int32_t const member) {
