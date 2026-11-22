@@ -80,11 +80,11 @@ void mission_editor::validate() {
   // The native surface writer derives its shape word from the unit catalogue.
   // Type 255 carries an explicit shape instead and must retain that word.
   for(auto &r : scenario.records) { if(r.kind == 2 && r.payload[3] < 30) {
-    auto const shape{binary_view{data.image.read(0x468b90 + uint32_t{r.payload[3]} * 36,2)}.read<uint16_t>(0)};
+    auto const shape{binary_view{data.image.read(0x468b90+uint32_t{r.payload[3]}*36,2)}.read<uint16_t>(0)};
     put(r.payload,19,shape);
   } }
   scenario = simulation::prepare_live_mission(scenario,data.trigonometry);
-  form();                                                                      // Preparation replaces record storage; refresh callbacks into it.
+  form();                                                                       // Preparation replaces record storage; refresh callbacks into it.
 }
 void mission_editor::add_aircraft() {
   aircraft_definition a; a.side = 0; a.skills = {1,1,1,1}; a.sortie = 0;

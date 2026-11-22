@@ -12,7 +12,7 @@ struct game_settings {
   int sound{0}, detail{3}, device_index{-1}, dead_zone{2};
   double detail_distance{default_detail_distance};
   std::string device_guid,device_name;
-  std::array<int,4> units{1,0,0,0};                                            // Speed, weight, altitude, distance (editor only).
+  std::array<int,4> units{1,0,0,0};                                             // Speed, weight, altitude, distance (editor only).
   std::array<uint8_t,10> side_colours{231,221,222,220,227,232,223,233,224,225};
   std::array<int,4> axes{0,1,-1,-1};
   std::array<bool,4> invert{false,false,false,true};
