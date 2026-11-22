@@ -47,11 +47,27 @@ int selected_device(game_settings const &s) {
   return -1;
 }
 void validate(game_settings const &s) {
-  if(!std::isfinite(s.detail_distance) || s.detail_distance < minimum_detail_distance || s.detail_distance > maximum_detail_distance) { throw format_error{"invalid detail distance"}; }
-  if(s.sound < 0 || s.sound > 2 || s.detail < 0 || s.detail > 3 || s.dead_zone < 0 || s.dead_zone > 20 || s.device_index < -1 || s.device_index > GLFW_JOYSTICK_LAST || s.device_guid.size() > 256 || s.device_name.size() > 1024) { throw format_error{"invalid saved settings"}; }
-  for(size_t j{0}; j < s.units.size(); ++j) { if(s.units[j] < 0 || s.units[j] > (j ? 1 : 4)) { throw format_error{"invalid editor units"}; } }
-  for(int axis : s.axes) { if(axis < -1 || axis >= 64) { throw format_error{"invalid joystick axis"}; } }
-  for(auto centre : s.centres) { if(std::abs(int{centre}) > 12000) { throw format_error{"joystick centre outside calibration range"}; } }
+  if(!std::isfinite(s.detail_distance) || s.detail_distance < minimum_detail_distance || s.detail_distance > maximum_detail_distance) {
+    throw format_error{"invalid detail distance"};
+  }
+  if(s.sound < 0 || s.sound > 2 || s.detail < 0 || s.detail > 3 || s.dead_zone < 0 || s.dead_zone > 20 || s.device_index < -1 || s.device_index > GLFW_JOYSTICK_LAST || s.device_guid.size() > 256 || s.device_name.size() > 1024) {
+    throw format_error{"invalid saved settings"};
+  }
+  for(size_t j{0}; j < s.units.size(); ++j) {
+    if(s.units[j] < 0 || s.units[j] > (j ? 1 : 4)) {
+      throw format_error{"invalid editor units"};
+    }
+  }
+  for(int axis : s.axes) {
+    if(axis < -1 || axis >= 64) {
+      throw format_error{"invalid joystick axis"};
+    }
+  }
+  for(auto centre : s.centres) {
+    if(std::abs(int{centre}) > 12000) {
+      throw format_error{"joystick centre outside calibration range"};
+    }
+  }
 }
 
 } // anonymous namespace
@@ -73,24 +89,11 @@ game_settings load_settings() {
     return s;
   }
   try {
-    std::string magic,key; int version; if(!(in >> magic >> version) || magic != "FLANKER_OPTIONS" || version != 1) { throw format_error{"unsupported settings file"}; }
-    while(in >> key) {
-      if(key == "joystick") { in >> s.joystick; }
-      else if(key == "mirrors") { in >> s.mirrors; }
-      else if(key == "smooth") { in >> s.smooth; }
-      else if(key == "sound") { in >> s.sound; }
-      else if(key == "detail") { in >> s.detail; }
-      else if(key == "detail_distance") { in >> s.detail_distance; }
-      else if(key == "device") { in >> s.device_index >> std::quoted(s.device_guid) >> std::quoted(s.device_name); }
-      else if(key == "units") { for(auto &x : s.units) { in >> x; } }
-      else if(key == "side_colours") { for(auto &x : s.side_colours) { unsigned v{}; in >> v; if(v > 239) { throw format_error{"invalid editor colour"}; } x = static_cast<uint8_t>(v); } }
-      else if(key == "axes") { for(auto &x : s.axes) { in >> x; } }
-      else if(key == "invert") { for(size_t j{0}; j < s.invert.size(); ++j) { bool v{false}; in >> v; s.invert[j] = v; } }
-      else if(key == "centres") { for(auto &x : s.centres) { in >> x; } }
-      else if(key == "dead_zone") { in >> s.dead_zone; }
-      else if(key == "buttons") { for(auto &x : s.buttons) { in >> x; } }
-      else { throw format_error{"unknown saved setting: " + key}; }
-      if(!in) { throw format_error{"truncated or invalid settings"}; }
+    std::string magic;
+    std::string key;
+    int version;
+    if(!(in >> magic >> version) || magic != "FLANKER_OPTIONS" || version != 1) {
+      throw format_error{"unsupported settings file"};
     }
     while(in >> key) {
       if(key == "joystick") {
@@ -103,6 +106,8 @@ game_settings load_settings() {
         in >> s.sound;
       } else if(key == "detail") {
         in >> s.detail;
+      } else if(key == "detail_distance") {
+        in >> s.detail_distance;
       } else if(key == "device") {
         in >> s.device_index >> std::quoted(s.device_guid) >> std::quoted(s.device_name);
       } else if(key == "units") {
@@ -158,11 +163,31 @@ void save_settings(game_settings const &s) {
   std::filesystem::create_directories(directory);
   std::ostringstream out;
   out << "FLANKER_OPTIONS 1\njoystick " << s.joystick << "\nmirrors " << s.mirrors << "\nsmooth " << s.smooth << "\nsound " << s.sound << "\ndetail " << s.detail << "\ndevice " << s.device_index << ' ' << std::quoted(s.device_guid) << ' ' << std::quoted(s.device_name) << "\naxes";
-  for(auto x : s.axes) { out << ' ' << x; } out << "\ninvert";
-  for(auto x : s.invert) { out << ' ' << x; } out << "\ncentres";
-  for(auto x : s.centres) { out << ' ' << x; } out << "\ndead_zone " << s.dead_zone << "\nbuttons";
-  for(auto x : s.buttons) { out << ' ' << x; } out << '\n';
-  out << "units"; for(auto x : s.units) { out << ' ' << x; } out << "\nside_colours"; for(auto x : s.side_colours) { out << ' ' << unsigned{x}; } out << '\n';
+  for(auto x : s.axes) {
+    out << ' ' << x;
+  }
+  out << "\ninvert";
+  for(auto x : s.invert) {
+    out << ' ' << x;
+  }
+  out << "\ncentres";
+  for(auto x : s.centres) {
+    out << ' ' << x;
+  }
+  out << "\ndead_zone " << s.dead_zone << "\nbuttons";
+  for(auto x : s.buttons) {
+    out << ' ' << x;
+  }
+  out << '\n';
+  out << "units";
+  for(auto x : s.units) {
+    out << ' ' << x;
+  }
+  out << "\nside_colours";
+  for(auto x : s.side_colours) {
+    out << ' ' << unsigned{x};
+  }
+  out << '\n';
   out << "detail_distance " << std::setprecision(17) << s.detail_distance << '\n';
   auto const text{out.str()};
   save_file(directory / "settings", {reinterpret_cast<uint8_t const *>(text.data()), text.size()});

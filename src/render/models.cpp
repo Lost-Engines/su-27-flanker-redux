@@ -5,7 +5,6 @@
 #include <utility>
 #include "math/attitude.h"
 #include "render/clip.h"
-#include "simulation/detail/presentation.h"
 
 namespace flanker {
 namespace {
@@ -67,17 +66,6 @@ model_renderer::model_renderer(game_data const &data, view_context view)
   : view{std::move(view)},
     data{data},
     colours{data.image} {
-}
-
-void model_renderer::draw_preview(std::string const &name, model_transform const &transform, uint32_t const tick) {
-  simulation::detail::animate_parameters(globals, tick);
-  std::vector<int16_t> parameters;
-  if(name == "tu95" || name == "tu95c" || name == "tu142") {
-    // Use the moving propeller rows in the inspector. Flight supplies its own aircraft state.
-    parameters = data.models.at(name).nodes.at(0).parameters;
-    parameters.at(0) |= 16;
-  }
-  draw(name, transform, parameters, 0, true);
 }
 
 void model_renderer::reset() {
@@ -308,8 +296,9 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
   size_t surface_count{node.surfaces.size()};
   size_t vertex_count{node.vertices.size()};
   if(!node.lod.empty()) {
-    auto const lod_distance{screen_lod_distance(view,transform.position,distance_key)};
-    shape_lod const *selected{nullptr}; bool visible{force};
+    auto const lod_distance{screen_lod_distance(view, transform.position, distance_key)};
+    shape_lod const *selected{nullptr};
+    bool visible{force};
     for(auto const &level : node.lod) {
       visible = visible || distance_key < level.threshold;
       if(lod_distance < level.threshold) {
@@ -317,7 +306,9 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
       }
     }
     if(selected == nullptr) {
-      if(!visible) { return; }
+      if(!visible) {
+        return;
+      }
       selected = &node.lod.front();
     }
     detail_flags = selected->flags;
@@ -328,16 +319,22 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
     throw format_error{"LOD count exceeds model tables"};
   }
   auto const projected{project_vertices(prepared, std::span{node.vertices}.first(vertex_count))};
-  std::vector<bool> ground(vertex_count,false);
+  std::vector<bool> ground(vertex_count, false);
   if(view.shadows) {
-    double height{view.ground_plane[3]}; std::array<double,3> slope{};
-    for(size_t j{0};j<3;++j) {
-      height += view.ground_plane[j]*transform.position[j];
-      for(size_t k{0};k<3;++k) { slope[k] += view.ground_plane[j]*transform.basis[k][j]/16384; }
+    double height{view.ground_plane[3]};
+    std::array<double, 3> slope{};
+    for(size_t j{0}; j < 3; ++j) {
+      height += view.ground_plane[j] * transform.position[j];
+      for(size_t k{0}; k < 3; ++k) {
+        slope[k] += view.ground_plane[j] * transform.basis[k][j] / 16384;
+      }
     }
-    for(size_t i{0};i<vertex_count;++i) {
-      double h{height}; for(size_t j{0};j<3;++j) { h += slope[j]*node.vertices[i][j]*double(uint32_t{1} << (node.coordinate_shift&31)); }
-      ground[i] = std::abs(h) <= 8; // A quarter metre allows authored decals and transform rounding.
+    for(size_t i{0}; i < vertex_count; ++i) {
+      double h{height};
+      for(size_t j{0}; j < 3; ++j) {
+        h += slope[j] * node.vertices[i][j] * double(uint32_t{1} << (node.coordinate_shift & 31));
+      }
+      ground[i] = std::abs(h) <= 8;                                            // A quarter metre allows authored decals and transform rounding.
     }
   }
   std::vector<uint16_t> sequential(surface_count);
@@ -480,9 +477,13 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
     }
     if(view.shadows) {
       auto indices{std::span{surface.indices}};
-      if(view.smooth && surface.vertex_normals && !indices.empty()) { indices = indices.first(indices.size()-1); }
-      bool const receiver{!indices.empty() && std::ranges::all_of(indices,[&](auto i) { return i<ground.size() && ground[i]; })};
-      for(size_t i{first_command};i<commands.size();++i) { commands[i].shadow = receiver ? shadow_layer::receiver : shadow_layer::occluder; }
+      if(view.smooth && surface.vertex_normals && !indices.empty()) {
+        indices = indices.first(indices.size() - 1);
+      }
+      bool const receiver{!indices.empty() && std::ranges::all_of(indices, [&](auto i){return i < ground.size() && ground[i];})};
+      for(size_t i{first_command}; i < commands.size(); ++i) {
+        commands[i].shadow = receiver ? shadow_layer::receiver : shadow_layer::occluder;
+      }
     }
   }
   flags = saved;

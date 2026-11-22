@@ -1,7 +1,7 @@
 #include "geometry.h"
-#include <cmath>
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <cstdlib>
 #include <stdexcept>
 
@@ -113,10 +113,13 @@ void set_projection(view_context &view, point2s const viewport, vector3s const f
   if(viewport[0] <= 0 || viewport[1] <= 0 || frustum[0] <= 0 || frustum[1] <= 0 || frustum[2] <= 0) {
     throw std::invalid_argument{"projection dimensions must be positive"};
   }
-  int32_t const near{std::min({frustum[0],frustum[1],frustum[2]}) * 16384};
-  view.viewport_size = viewport; view.frustum = frustum;
-  view.centre = {narrow16(viewport[0] / 2 + 1),narrow16(viewport[1] / 2 + 1)};
-  for(size_t i{0}; i < 3; ++i) { view.scales[i] = narrow16(divide(near,frustum[i])); }
+  int32_t const near{std::min({frustum[0], frustum[1], frustum[2]}) * 16384};
+  view.viewport_size = viewport;
+  view.frustum = frustum;
+  view.centre = {narrow16(viewport[0] / 2 + 1), narrow16(viewport[1] / 2 + 1)};
+  for(size_t i{0}; i < 3; ++i) {
+    view.scales[i] = narrow16(divide(near, frustum[i]));
+  }
 }
 
 prepared_model prepare(model_transform const &model, view_context const &view, int16_t const coordinate_shift) {
@@ -236,8 +239,8 @@ int32_t model_distance(prepared_model const &model, vector3s const &point, int16
   if(distance_multiplier != 1.0) {
     // Scale before the original 16-bit cap, or distant objects stop getting
     // farther away at 32767 and can never reach their enlarged cutoff.
-    double const distance{std::ldexp(static_cast<double>(value),shift)};
-    return static_cast<int32_t>(std::clamp(distance/distance_multiplier,0.0,32767.0));
+    double const distance{std::ldexp(static_cast<double>(value), shift)};
+    return static_cast<int32_t>(std::clamp(distance / distance_multiplier, 0.0, 32767.0));
   }
   return shift > 0 ? std::min(32767, shift_left(value, static_cast<unsigned>(shift))) : value >> ((-shift) & 31);
 }
@@ -246,16 +249,20 @@ int32_t screen_lod_distance(view_context const &view, vector3i const &position, 
   // Retain twice the original 640x480/60-degree pixel detail. Increasing draw
   // distance alone need not retain every tiny surface, while zooming in or
   // increasing resolution earns proportionally more of the authored detail.
-  constexpr double reference_focal{321.0 * 12288 / 7094};
+  double constexpr reference_focal{321.0 * 12288 / 7094};
   double const focal{double(view.centre[0]) * view.scales[0] / view.scales[2]};
-  double const pixel_range{std::max(1.0,2 * focal / reference_focal)};
-  if(view.detail_distance <= pixel_range || position[2] <= 0 || distance <= 0) { return distance; }
+  double const pixel_range{std::max(1.0, 2 * focal / reference_focal)};
+  if(view.detail_distance <= pixel_range || position[2] <= 0 || distance <= 0) {
+    return distance;
+  }
   auto const radial{approximate_distance(position)};
-  if(radial <= 0) { return distance; }
+  if(radial <= 0) {
+    return distance;
+  }
   // At a wide FOV the sides project larger than a radial-distance test suggests.
   // Use camera depth to avoid simplifying those objects too early.
-  double const factor{std::max(1.0,view.detail_distance / pixel_range * position[2] / radial)};
-  return static_cast<int32_t>(std::min(65535.0,distance * factor));
+  double const factor{std::max(1.0, view.detail_distance / pixel_range * position[2] / radial)};
+  return static_cast<int32_t>(std::min(65535.0, distance * factor));
 }
 
 } // namespace flanker

@@ -43,7 +43,6 @@ mission_editor::mission_editor(game_data const &data, mission source, bool const
     scenario.header = editor::default_header();
     scenario.records.push_back(editor::default_weather(data.trigonometry));
   }
-  side_hidden.fill(hidden);
   terrain.editor_map = true;
   original = scenario;
   menus.enabled = [this](int id){return enabled(id);};
@@ -55,7 +54,7 @@ mission_editor::mission_editor(game_data const &data, mission source, bool const
 auto mission_editor::palette() const->std::array<rgb, 256> {
   auto colours{detail::map_palette(data)};
   // The DOS planner loads these into six-bit VGA DAC registers.
-  auto dac{[](uint8_t const v){return static_cast<uint8_t>((v & 0xfc) | (v >> 6));}};
+  auto dac{[](uint8_t const v){return static_cast<uint8_t>(((v >> 2) * 255 + 31) / 63);}};
   for(auto &c : colours) {
     c = {dac(c.red), dac(c.green), dac(c.blue)};
   }
@@ -91,12 +90,14 @@ void mission_editor::validate() {
   }
   // The native surface writer derives its shape word from the unit catalogue.
   // Type 255 carries an explicit shape instead and must retain that word.
-  for(auto &r : scenario.records) { if(r.kind == 2 && r.payload[3] < 30) {
-    auto const shape{binary_view{data.image.read(0x468b90+uint32_t{r.payload[3]}*36,2)}.read<uint16_t>(0)};
-    put(r.payload,19,shape);
-  } }
-  scenario = simulation::prepare_live_mission(scenario,data.trigonometry);
-  form();                                                                       // Preparation replaces record storage; refresh callbacks into it.
+  for(auto &r : scenario.records) {
+    if(r.kind == 2 && r.payload[3] < 30) {
+      auto const shape{binary_view{data.image.read(0x468b90 + uint32_t{r.payload[3]} * 36, 2)}.read<uint16_t>(0)};
+      put(r.payload, 19, shape);
+    }
+  }
+  scenario = simulation::prepare_live_mission(scenario, data.trigonometry);
+  form();                                                                      // Preparation replaces record storage; refresh callbacks into it.
 }
 void mission_editor::add_aircraft() {
   aircraft_definition a;

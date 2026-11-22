@@ -5,15 +5,25 @@
 #include <set>
 #include "platform/opengl_scene.h"
 #include "platform/window.h"
-#include "render/flight_view.h"
 #include "flight/airports.h"
+#include "render/flight_view.h"
+
+using flanker::world_renderer;
 
 namespace flanker {
-struct flight_view_probe { static auto &state(flight_view &view) { return view.cameras; } };
+struct flight_view_probe {
+  static auto &state(flight_view &view) {
+    return view.cameras;
+  }
+};
 struct world_renderer_probe {
-  static std::vector<draw_command> sky(world_renderer &world,view_context const &view) {
-    world.queue.clear(); world.sky(view); std::vector<draw_command> commands;
-    for(auto const &item : world.queue) { commands.insert(commands.end(),item.commands.begin(),item.commands.end()); }
+  static std::vector<draw_command> sky(world_renderer &world, view_context const &view) {
+    world.queue.clear();
+    world.sky(view);
+    std::vector<draw_command> commands;
+    for(auto const &item : world.queue) {
+      commands.insert(commands.end(), item.commands.begin(), item.commands.end());
+    }
     return commands;
   }
 };
@@ -30,6 +40,8 @@ uint32_t rgba(uint8_t r, uint8_t g, uint8_t b) {
 }
 }
 int main(int argc, char const *const *argv) {
+  using flanker::basis3s;
+  using flanker::camera_transform;
   using flanker::cockpit_renderer;
   using flanker::decode_mission;
   using flanker::draw_command;
@@ -37,6 +49,7 @@ int main(int argc, char const *const *argv) {
   using flanker::find_file;
   using flanker::flight_camera;
   using flanker::flight_view;
+  using flanker::flight_view_probe;
   using flanker::format_error;
   using flanker::framebuffer;
   using flanker::game_data;
@@ -44,12 +57,18 @@ int main(int argc, char const *const *argv) {
   using flanker::narrow16;
   using flanker::normalise14;
   using flanker::opengl_scene;
+  using flanker::perspective;
   using flanker::point2s;
   using flanker::read_file;
+  using flanker::rgb;
+  using flanker::rotate;
   using flanker::scene_backend;
+  using flanker::shadow_layer;
   using flanker::vector3i;
   using flanker::vector3s;
+  using flanker::view_context;
   using flanker::window;
+  using flanker::world_renderer_probe;
   std::cout << std::unitbuf;
   try {
     window display{1};
@@ -109,107 +128,239 @@ int main(int argc, char const *const *argv) {
     }
     // A ground shadow submitted after a tank must leave its visible surfaces
     // alone, while still darkening the runway and surrounding ground.
-    for(uint8_t mode : {uint8_t{0},uint8_t{6}}) {
-      framebuffer flat{128,96},smooth{128,96}; flat.clear(1); smooth.clear(1);
-      for(size_t j{0};j<256;++j) { flat.scene_palette[j] = {static_cast<uint8_t>(j),static_cast<uint8_t>(j),static_cast<uint8_t>(j)}; }
+    for(uint8_t mode : {uint8_t{0}, uint8_t{6}}) {
+      framebuffer flat{128, 96};
+      framebuffer smooth{128, 96};
+      flat.clear(1);
+      smooth.clear(1);
+      for(size_t j{0}; j < 256; ++j) {
+        flat.scene_palette[j] = {static_cast<uint8_t>(j), static_cast<uint8_t>(j), static_cast<uint8_t>(j)};
+      }
       smooth.scene_palette = flat.scene_palette;
-      draw_command ground; ground.points = {{-50,-35},{50,-35},{50,35},{-50,35}}; ground.colour = 60; ground.shadow = shadow_layer::receiver;
-      draw_command tank; tank.points = {{-5,-5},{5,-5},{5,5},{-5,5}}; tank.colour = 220; tank.shadow = shadow_layer::occluder;
-      draw_command shadow; shadow.points = {{-30,-20},{30,-20},{30,20},{-30,20}}; shadow.colour = 10; shadow.mode = mode; shadow.pattern.fill(255); shadow.shadow = shadow_layer::shadow;
-      std::array commands{ground,tank,shadow}; flat.draw(commands); renderer.draw(smooth,commands);
-      for(auto const &[x,y,colour] : {std::array{64,48,220},std::array{80,48,10},std::array{105,48,60}}) {
-        auto const at{static_cast<size_t>(y*128+x)};
-        check(flat.pixels[at] == colour && smooth.rgba(smooth.scene_palette)[at] == rgba(static_cast<uint8_t>(colour),static_cast<uint8_t>(colour),static_cast<uint8_t>(colour)),"ground shadow painted over a tank or failed to reach the runway");
+      draw_command ground;
+      ground.points = {{-50, -35}, {50, -35}, {50, 35}, {-50, 35}};
+      ground.colour = 60;
+      ground.shadow = shadow_layer::receiver;
+      draw_command tank;
+      tank.points = {{-5, -5}, {5, -5}, {5, 5}, {-5, 5}};
+      tank.colour = 220;
+      tank.shadow = shadow_layer::occluder;
+      draw_command shadow;
+      shadow.points = {{-30, -20}, {30, -20}, {30, 20}, {-30, 20}};
+      shadow.colour = 10;
+      shadow.mode = mode;
+      shadow.pattern.fill(255);
+      shadow.shadow = shadow_layer::shadow;
+      std::array commands{ground, tank, shadow};
+      flat.draw(commands);
+      renderer.draw(smooth, commands);
+      for(auto const &[x, y, colour] : {std::array{64, 48, 220}, std::array{80, 48, 10}, std::array{105, 48, 60}}) {
+        auto const at{static_cast<size_t>(y * 128 + x)};
+        check(flat.pixels[at] == colour && smooth.rgba(smooth.scene_palette)[at] == rgba(static_cast<uint8_t>(colour), static_cast<uint8_t>(colour), static_cast<uint8_t>(colour)), "ground shadow painted over a tank or failed to reach the runway");
       }
       // Ground submitted later restores its eligibility to receive a shadow.
-      commands = {tank,ground,shadow}; flat.draw(commands); renderer.draw(smooth,commands);
-      check(flat.pixels[48*128+64] == 10 && smooth.rgba(smooth.scene_palette)[48*128+64] == rgba(10,10,10),"nearer ground retained a hidden object's shadow mask");
+      commands = {tank, ground, shadow};
+      flat.draw(commands);
+      renderer.draw(smooth, commands);
+      check(flat.pixels[48 * 128 + 64] == 10 && smooth.rgba(smooth.scene_palette)[48 * 128 + 64] == rgba(10, 10, 10), "nearer ground retained a hidden object's shadow mask");
     }
     // Odd-sized windows must use all physical pixels, including after resize.
-    glfwSetWindowSize(display.get(),1193,677);
-    int ww{},wh{},pw{},ph{};
-    double const resize_deadline{glfwGetTime()+2};
+    glfwSetWindowSize(display.get(), 1193, 677);
+    int ww{0};
+    int wh{0};
+    int pw{0};
+    int ph{0};
+    double const resize_deadline{glfwGetTime() + 2};
     do {
-      glfwWaitEventsTimeout(.01); glfwGetWindowSize(display.get(),&ww,&wh); glfwGetFramebufferSize(display.get(),&pw,&ph);
-    } while((ww!=1193 || wh!=677 || pw==640) && glfwGetTime()<resize_deadline);
-    check(display.resolution()==point2s{static_cast<int16_t>(pw),static_cast<int16_t>(ph)} && pw!=640,"window resolution was quantised to the old scale");
-    framebuffer resized{pw,ph}; resized.clear(1); display.present(resized.rgba(resized.scene_palette),display.resolution());
-    framebuffer fixed{1920,1080}; fixed.clear(1); display.present(fixed.rgba(fixed.scene_palette),{1920,1080});
-    double const fit{std::min(pw/1920.,ph/1080.)}; int const w{int(1920*fit)},h{int(1080*fit)};
+      glfwWaitEventsTimeout(.01);
+      glfwGetWindowSize(display.get(), &ww, &wh);
+      glfwGetFramebufferSize(display.get(), &pw, &ph);
+    } while((ww != 1193 || wh != 677 || pw == 640) && glfwGetTime() < resize_deadline);
+    check(display.resolution() == point2s{static_cast<int16_t>(pw), static_cast<int16_t>(ph)} && pw != 640, "window resolution was quantised to the old scale");
+    framebuffer resized{pw, ph};
+    resized.clear(1);
+    display.present(resized.rgba(resized.scene_palette), display.resolution());
+    framebuffer fixed{1920, 1080};
+    fixed.clear(1);
+    display.present(fixed.rgba(fixed.scene_palette), {1920, 1080});
+    double const fit{std::min(pw / 1920., ph / 1080.)};
+    int const w{int(1920 * fit)};
+    int const h{int(1080 * fit)};
     // UI point (72,132), through both the fixed render surface and window fit.
-    double const x{((pw-w)/2+402.*w/1920)*ww/pw},y{((ph-h)/2+297.*h/1080)*wh/ph};
-    glfwSetCursorPos(display.get(),x,y); glfwPollEvents();
+    double const x{((pw - w) / 2 + 402. * w / 1920) * ww / pw};
+    double const y{((ph - h) / 2 + 297. * h / 1080) * wh / ph};
+    glfwSetCursorPos(display.get(), x, y);
+    glfwPollEvents();
     auto const pointer{display.pointer()};
-    check(pointer && std::abs((*pointer)[0]-72)<=1 && std::abs((*pointer)[1]-132)<=1,"scaled menu pointer coordinates disagree with presentation");
-    check(glGetError()==GL_NO_ERROR,"resized texture presentation failed");
-    if(argc>1) {
-      game_data const data{argv[1],false,true}; auto const directory{std::filesystem::path{argv[1]}};
+    check(pointer && std::abs((*pointer)[0] - 72) <= 1 && std::abs((*pointer)[1] - 132) <= 1, "scaled menu pointer coordinates disagree with presentation");
+    check(glGetError() == GL_NO_ERROR, "resized texture presentation failed");
+    // Ground-detail batches may begin outside the viewport while later marks
+    // remain visible. Smooth must use the same clipped sample as Flat.
+    size_t ground_cases{0};
+    auto const ground_case{[&](point2s size, point2s first, uint8_t background){
+      int const w{size[0]};
+      int const h{size[1]};
+      int const ox{w / 2};
+      int const oy{h / 2};
+      framebuffer reference{w, h};
+      framebuffer smooth{w, h};
+      for(size_t i{0}; i < 256; ++i) {
+        reference.scene_palette[i] = {static_cast<uint8_t>(i), static_cast<uint8_t>(255 - i), static_cast<uint8_t>(i * 71)};
+      }
+      smooth.scene_palette = reference.scene_palette;
+      reference.clear(background);
+      smooth.clear(background);
+      draw_command marks;
+      marks.kind = drawing_kind::ground_detail;
+      marks.ground_bitmaps[1] = {3, 0, 3, 0, 1, 0, 1, 0, 1, 0, 0xe0, 0xa0, 0xe0};
+      marks.ground_marks = {{0, first[0], first[1]}, {0, 0, 0},
+        {1, narrow16(-ox), narrow16(-oy)}, {1, narrow16(w - ox - 1), narrow16(-oy)},
+        {1, narrow16(-ox), narrow16(h - oy - 1)}, {1, narrow16(w - ox - 1), narrow16(h - oy - 1)}};
+      reference.draw(std::span{&marks, size_t{1}});
+      renderer.draw(smooth, std::span{&marks, size_t{1}});
+      check(smooth.rgba(smooth.scene_palette) == reference.rgba(reference.scene_palette), "Smooth ground-detail edge pixels differ from Flat");
+      ++ground_cases;
+    }};
+    // Exercise every sample direction/background at main-view and mirror sizes.
+    // One 4K case retains the large-stride check without repeating full image
+    // uploads, readbacks and RGBA comparisons for the entire matrix at 4K.
+    for(auto size : {point2s{640, 480}, point2s{128, 96}}) {
+      int const w{size[0]};
+      int const h{size[1]};
+      int const ox{w / 2};
+      int const oy{h / 2};
+      for(auto first : {point2s{narrow16(-ox - 1), 0}, point2s{narrow16(w - ox), 0},
+                        point2s{0, narrow16(-oy - 1)}, point2s{0, narrow16(h - oy)},
+                        point2s{narrow16(220 - ox), narrow16(-oy - 1)}, point2s{narrow16(226 - ox), narrow16(h - oy)}, point2s{0, 0}}) {
+        for(uint8_t background : {uint8_t{8}, uint8_t{220}, uint8_t{226}}) {
+          ground_case(size, first, background);
+        }
+      }
+    }
+    ground_case({3840, 2160}, {-1921, 0}, 226);
+    std::cout << ground_cases << " ground-detail edge cases match Flat rendering\n";
+    if(argc > 1) {
+      game_data const data{argv[1], false, true};
+      auto const directory{std::filesystem::path{argv[1]}};
       std::filesystem::path missions;
-      for(auto const &entry : std::filesystem::directory_iterator{directory}) { if(entry.is_directory() && lower_ascii(entry.path().filename().string())=="mission") { missions = entry.path(); break; } }
-      if(missions.empty()) { throw format_error{"missing mission directory"}; }
+      for(auto const &entry : std::filesystem::directory_iterator{directory}) {
+        if(entry.is_directory() && lower_ascii(entry.path().filename().string()) == "mission") {
+          missions = entry.path();
+          break;
+        }
+      }
+      if(missions.empty()) {
+        throw format_error{"missing mission directory"};
+      }
       // Use contrasting palettes to check the smooth sky/sea boundary against
       // independent camera rays, including tower height and a banked 4K view.
-      world_renderer horizon_world{data}; size_t sea_samples{};
-      for(auto const size : {point2s{640,480},point2s{3840,2160}}) {
-        for(int metres : {20,2500}) { for(int bank : {-600,600}) {
-          view_context horizon; perspective(horizon,size,90.); horizon.smooth = true;
-          basis3s basis{{{0,0,16384},{0,-16384,0},{16384,0,0}}}; rotate(basis,2,bank,data.trigonometry);
-          camera_transform(horizon,{0,metres*32,0},basis,{0,16384,0});
-          framebuffer ocean{size[0],size[1]}; ocean.clear(0);
-          for(size_t j{0};j<256;++j) { ocean.scene_palette[j] = j>=173 ? rgb{0,0,255} : rgb{255,0,0}; }
-          renderer.draw(ocean,world_renderer_probe::sky(horizon_world,horizon)); auto const pixels{ocean.rgba(ocean.scene_palette)};
-          for(int y{4};y<size[1]-4;y+=11) { for(int x{4};x<size[0]-4;x+=19) {
-            double const rx{double(x-ocean.origin[0])*horizon.frustum[0]/(double(size[0])/2*horizon.frustum[2])};
-            double const ry{double(y-ocean.origin[1])*horizon.frustum[1]/(double(size[1])/2*horizon.frustum[2])};
-            double const world_y{rx*basis[0][1]+ry*basis[1][1]+basis[2][1]};
-            if(std::abs(world_y)<128) { continue; }
-            check(pixels[static_cast<size_t>(y*size[0]+x)] == (world_y<0 ? rgba(0,0,255) : rgba(255,0,0)),"smooth sea horizon is detached from the terrain plane");
+      world_renderer horizon_world{data};
+      size_t sea_samples{0};
+      // Cover both bank directions and altitudes at native size. One banked
+      // 4K frame checks the expanded physical viewport without multiplying the
+      // expensive full-buffer conversion and readback across the whole matrix.
+      struct horizon_case {
+        point2s size;
+        int metres;
+        int bank;
+      };
+      std::array<horizon_case, 5> const horizons{{
+        {{640, 480}, 20, -600}, {{640, 480}, 20, 600},
+        {{640, 480}, 2500, -600}, {{640, 480}, 2500, 600},
+        {{3840, 2160}, 2500, 600},
+      }};
+      for(auto const &[size, metres, bank] : horizons) {
+        view_context horizon;
+        perspective(horizon, size, 90.);
+        horizon.smooth = true;
+        basis3s basis{{{0, 0, 16384}, {0, -16384, 0}, {16384, 0, 0}}};
+        rotate(basis, 2, bank, data.trigonometry);
+        camera_transform(horizon, {0, metres * 32, 0}, basis, {0, 16384, 0});
+        framebuffer ocean{size[0], size[1]};
+        ocean.clear(0);
+        for(size_t j{0}; j < 256; ++j) {
+          ocean.scene_palette[j] = j >= 173 ? rgb{0, 0, 255} : rgb{255, 0, 0};
+        }
+        renderer.draw(ocean, world_renderer_probe::sky(horizon_world, horizon));
+        auto const pixels{ocean.rgba(ocean.scene_palette)};
+        for(int y{4}; y < size[1] - 4; y += 11) {
+          for(int x{4}; x < size[0] - 4; x += 19) {
+            double const rx{double(x - ocean.origin[0]) * horizon.frustum[0] / (double(size[0]) / 2 * horizon.frustum[2])};
+            double const ry{double(y - ocean.origin[1]) * horizon.frustum[1] / (double(size[1]) / 2 * horizon.frustum[2])};
+            double const world_y{rx * basis[0][1] + ry * basis[1][1] + basis[2][1]};
+            if(std::abs(world_y) < 128) {
+              continue;
+            }
+            check(pixels[static_cast<size_t>(y * size[0] + x)] == (world_y < 0 ? rgba(0, 0, 255) : rgba(255, 0, 0)), "smooth sea horizon is detached from the terrain plane");
             ++sea_samples;
-          } }
-        } }
+          }
+        }
       }
       std::cout << sea_samples << " smooth sky/sea ray samples passed\n";
       // This airfield angle exposes a ground shadow over the fuel tanks. Render
       // the same commands with and without receiver masking to exercise the
       // classification of actual runway polygons and child model surfaces.
       struct shadow_capture final : scene_backend {
-        opengl_scene &renderer; framebuffer before,after; size_t receivers{},occluders{},shadows{};
+        opengl_scene &renderer;
+        framebuffer before;
+        framebuffer after;
+        size_t receivers{0};
+        size_t occluders{0};
+        size_t shadows{0};
         explicit shadow_capture(opengl_scene &r) : renderer{r} {}
-        void draw(framebuffer &target,std::span<draw_command const> commands) override {
-          before = target; before.backend = nullptr;
-          std::vector<draw_command> original{commands.begin(),commands.end()};
+        void draw(framebuffer &target, std::span<draw_command const> commands) override {
+          before = target;
+          before.backend = nullptr;
+          std::vector<draw_command> original{commands.begin(), commands.end()};
           for(auto &c : original) {
-            receivers += c.shadow == shadow_layer::receiver; occluders += c.shadow == shadow_layer::occluder; shadows += c.shadow == shadow_layer::shadow;
+            receivers += c.shadow == shadow_layer::receiver;
+            occluders += c.shadow == shadow_layer::occluder;
+            shadows += c.shadow == shadow_layer::shadow;
             c.shadow = shadow_layer::none;
           }
-          renderer.draw(before,original); renderer.draw(target,commands); after = target; after.backend = nullptr;
+          renderer.draw(before, original);
+          renderer.draw(target, commands);
+          after = target;
+          after.backend = nullptr;
         }
       } shadow_scene{renderer};
-      simulation::mission_runtime takeoff{data,decode_mission(read_file(find_file(missions,"t_ftoff.mis")))};
-      flight_view airfield{data}; airfield.select(flight_camera::outside); framebuffer airport_frame{1280,960}; airport_frame.backend = &shadow_scene;
-      airfield.draw(airport_frame,takeoff);
+      flanker::simulation::mission_runtime takeoff{data, decode_mission(read_file(find_file(missions, "t_ftoff.mis")))};
+      flight_view airfield{data};
+      airfield.select(flight_camera::outside);
+      framebuffer airport_frame{1280, 960};
+      airport_frame.backend = &shadow_scene;
+      airfield.draw(airport_frame, takeoff);
       auto &orbit_camera{flight_view_probe::state(airfield)};
-      orbit_camera.put<int16_t>(0x484dcc,512);
+      orbit_camera.put<int16_t>(0x484dcc, 512);
       size_t corrected{0};
-      auto subject{takeoff.telemetry()}; flight::airports airports{data.image};
-      auto const *airport{airports.find(0x463488)}; check(airport != nullptr,"missing shadow regression airfield");
-      subject.position = airport->centre; orbit_camera.put<int16_t>(0x484dd0,1000); orbit_camera.put<int16_t>(0x484dce,2048);
-      orbit_camera.outside_key(0x484dc0,0); airfield.draw(airport_frame,subject,0);
-      auto old_pixels{shadow_scene.before.rgba(airfield.palette())},new_pixels{shadow_scene.after.rgba(airfield.palette())};
-      for(size_t i{0};i<new_pixels.size();++i) {
-        auto const rgb{std::bit_cast<std::array<uint8_t,4>>(new_pixels[i])};
-        corrected += old_pixels[i]!=new_pixels[i] && rgb[0]>160 && rgb[1]>160 && rgb[2]>160;
+      auto subject{takeoff.telemetry()};
+      flanker::flight::airports airports{data.image};
+      auto const *airport{airports.find(0x463488)};
+      check(airport != nullptr, "missing shadow regression airfield");
+      subject.position = airport->centre;
+      orbit_camera.put<int16_t>(0x484dd0, 1000);
+      orbit_camera.put<int16_t>(0x484dce, 2048);
+      orbit_camera.outside_key(0x484dc0, 0);
+      airfield.draw(airport_frame, subject, 0);
+      auto old_pixels{shadow_scene.before.rgba(airfield.palette())};
+      auto new_pixels{shadow_scene.after.rgba(airfield.palette())};
+      for(size_t i{0}; i < new_pixels.size(); ++i) {
+        auto const rgb{std::bit_cast<std::array<uint8_t, 4>>(new_pixels[i])};
+        corrected += old_pixels[i] != new_pixels[i] && rgb[0] > 160 && rgb[1] > 160 && rgb[2] > 160;
       }
-      check(shadow_scene.receivers && shadow_scene.occluders && shadow_scene.shadows,"airfield did not classify runway, solid models and shadows");
-      check(corrected>0,"airfield capture did not exercise a shadow overlapping solid scenery");
-      if(argc>2) {
+      check(shadow_scene.receivers && shadow_scene.occluders && shadow_scene.shadows, "airfield did not classify runway, solid models and shadows");
+      check(corrected > 0, "airfield capture did not exercise a shadow overlapping solid scenery");
+      if(argc > 2) {
         std::filesystem::create_directories(argv[2]);
-        shadow_scene.before.save_ppm(std::filesystem::path{argv[2]}/"shadow-before.ppm",airfield.palette());
-        shadow_scene.after.save_ppm(std::filesystem::path{argv[2]}/"shadow-after.ppm",airfield.palette());
+        shadow_scene.before.save_ppm(std::filesystem::path{argv[2]} / "shadow-before.ppm", airfield.palette());
+        shadow_scene.after.save_ppm(std::filesystem::path{argv[2]} / "shadow-after.ppm", airfield.palette());
       }
       std::cout << corrected << " airfield pixels protected from overlapping ground shadows\n";
-      simulation::mission_runtime run{data,decode_mission(read_file(find_file(missions,"t_freef.mis")))};
-      for(int j{0}; j<256; ++j) { run.step(); } run.take_events();
+      flanker::simulation::mission_runtime run{data, decode_mission(read_file(find_file(missions, "t_freef.mis")))};
+      for(int j{0}; j < 256; ++j) {
+        run.step();
+      }
+      run.take_events();
       struct observed_scene final : scene_backend {
         opengl_scene &renderer;
         size_t subviews{0};

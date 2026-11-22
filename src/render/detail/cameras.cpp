@@ -158,7 +158,9 @@ int camera_state::initialise(uint32_t const c, std::function<void(int)> const &c
 void camera_state::outside_key(uint32_t const c, int const key) {
   auto p{u(c + 8)};
   bool const inspecting{inspect_crash && p == 0x481d50 && !(u(p + 0x87) & 0x8000)};
-  if(inspecting && (key == 0x37 || key == 0x74)) { crash_manual = true; }
+  if(inspecting && (key == 0x37 || key == 0x74)) {
+    crash_manual = true;
+  }
   bool const ship{p && (u(p + 0x87) & 0x200)};
   switch(key) {
   case 0:
@@ -234,7 +236,10 @@ void camera_state::outside_key(uint32_t const c, int const key) {
   }
   p = u(c + 8);
   if((!p || !(u(p + 0x87) & 0x8000)) && !inspecting) {
-    if(!get(0x4643e0) || narrow16(int64_t{get(0x4643e0)} - get(0x462b70)) < 1) { next(c, [&](int k) { outside_key(c, k); }); return; }
+    if(!get(0x4643e0) || narrow16(int64_t{get(0x4643e0)} - get(0x462b70)) < 1) {
+      next(c, [&](int k){outside_key(c, k);});
+      return;
+    }
     hput(c + 12, 512);
   }
   if(!p) {
@@ -414,20 +419,34 @@ void camera_state::handoff(uint32_t const c, std::function<void(int)> const &com
 }
 
 void camera_state::outside_frame(uint32_t const c) {
-  auto p{u(c + 8)}; auto const command{[&](int k) { outside_key(c, k); }};
+  auto p{u(c + 8)};
+  auto const command{[&](int k){outside_key(c, k);}};
   if(inspect_crash && p == 0x481d50 && !(u(p + 0x87) & 0x8000)) {
-    if(!crash_tick) { crash_tick = get(0x462b70); crash_distance = h(c + 12); }
+    if(!crash_tick) {
+      crash_tick = get(0x462b70);
+      crash_distance = h(c + 12);
+    }
     // Hold the close view for three seconds, then pull back over three more.
     // Zoom keys take over permanently; inspecting the wreck never cycles away.
     if(!crash_manual) {
-      int const elapsed{std::clamp(get(0x462b70)-*crash_tick-48,0,48)};
-      hput(c + 12,crash_distance+(512-crash_distance)*elapsed/48);
+      int const elapsed{std::clamp(get(0x462b70) - *crash_tick - 48, 0, 48)};
+      hput(c + 12, crash_distance + (512 - crash_distance) * elapsed / 48);
     }
     command(0);
   } else if(!p || !(u(p + 0x87) & 0x8000)) {
-    if(p && !get(0x4643e0)) { int const duration{actor_class(p) == 0x3007 && (get<uint8_t>(u(p + 0xc6) + 0x44) & 16) ? 48 : 288}; put(0x4643e0, int64_t{get(0x462b70)} + duration); command(0); }
-    else if(!p || narrow16(int64_t{get(0x4643e0)} - get(0x462b70)) <= 0) { next(c, command); if(!u(c + 8)) { return; } }
-  } else { handoff(c, command); }
+    if(p && !get(0x4643e0)) {
+      int const duration{actor_class(p) == 0x3007 && (get<uint8_t>(u(p + 0xc6) + 0x44) & 16) ? 48 : 288};
+      put(0x4643e0, int64_t{get(0x462b70)} + duration);
+      command(0);
+    } else if(!p || narrow16(int64_t{get(0x4643e0)} - get(0x462b70)) <= 0) {
+      next(c, command);
+      if(!u(c + 8)) {
+        return;
+      }
+    }
+  } else {
+    handoff(c, command);
+  }
   vector3i pos;
   for(;;) {
     p = u(c + 8);

@@ -188,40 +188,68 @@ void rendering_tests() {
 }
 
 void pattern_span_tests() {
-  using namespace flanker;
+  using flanker::bytes;
+  using flanker::draw_command;
+  using flanker::framebuffer;
+  using flanker::narrow16;
+  using flanker::shadow_layer;
   // Captured from the previous scalar rasteriser. Odd strides, clipping,
   // concave edges and receiver/occluder/shadow order exercise more than colour.
-  constexpr std::array<std::array<uint64_t,3>,8> expected{{
-    {3817295200057226897ULL,14796107467124873060ULL,9034690848098885311ULL},
-    {3569778098050974024ULL,14796107467124873060ULL,9034690848098885311ULL},
-    {4343193508484433981ULL,14796107467124873060ULL,9034690848098885311ULL},
-    {6613619412791400545ULL,14796107467124873060ULL,9034690848098885311ULL},
-    {5723293283051411016ULL,13814012696543380128ULL,2200380667740799000ULL},
-    {8561493778393349921ULL,846378234552502182ULL,12498117797781866530ULL},
-    {3082701852504253724ULL,11258875270493952299ULL,7454190183083377211ULL},
-    {11209020350333227078ULL,15773871807986534510ULL,10317786844218448814ULL}
+  std::array<std::array<uint64_t, 3>, 8> constexpr expected{{
+    {3817295200057226897ULL, 14796107467124873060ULL, 9034690848098885311ULL},
+    {3569778098050974024ULL, 14796107467124873060ULL, 9034690848098885311ULL},
+    {4343193508484433981ULL, 14796107467124873060ULL, 9034690848098885311ULL},
+    {6613619412791400545ULL, 14796107467124873060ULL, 9034690848098885311ULL},
+    {5723293283051411016ULL, 13814012696543380128ULL, 2200380667740799000ULL},
+    {8561493778393349921ULL, 846378234552502182ULL, 12498117797781866530ULL},
+    {3082701852504253724ULL, 11258875270493952299ULL, 7454190183083377211ULL},
+    {11209020350333227078ULL, 15773871807986534510ULL, 10317786844218448814ULL}
   }};
-  auto const hash{[](bytes const &data) {
-    uint64_t h{14695981039346656037ULL}; for(auto b : data) { h = (h ^ b) * 1099511628211ULL; } return h;
-  }};
-  uint32_t seed{12345}; size_t sample{};
-  auto const next{[&] { seed = seed * 1664525U + 1013904223U; return seed; }};
-  for(int width : {31,64}) { for(int mode : {1,4}) { for(bool masked : {false,true}) {
-    framebuffer frame{width,width*3/4}; frame.origin = {0,0}; frame.clear(5);
-    frame.coverage.resize(frame.pixels.size(),0);
-    frame.colour_coverage.resize(frame.pixels.size(),1); frame.colour_pixels.resize(frame.pixels.size(),0x12345678);
-    std::vector<draw_command> commands;
-    for(int i{0};i<12;++i) {
-      draw_command c; c.mode = static_cast<uint8_t>(mode); c.colour = static_cast<uint8_t>(next()); c.background = 5;
-      for(auto &b : c.pattern) { b = static_cast<uint8_t>(next() >> 24); }
-      int const vertices{3+int(next()%6)};
-      for(int j{0};j<vertices;++j) { c.points.push_back({narrow16(int(next()%unsigned(width+40))-20),narrow16(int(next()%unsigned(frame.height+40))-20)}); }
-      if(masked) { c.shadow = static_cast<shadow_layer>(1+i%3); }
-      commands.push_back(std::move(c));
+  auto const hash{[](bytes const &data){
+    uint64_t h{14695981039346656037ULL};
+    for(auto b : data) {
+      h = (h ^ b) * 1099511628211ULL;
     }
-    frame.draw(commands);
-    check(std::array{hash(frame.pixels),hash(frame.coverage),hash(frame.colour_coverage)} == expected[sample++],"pattern span changed colour, coverage or shadow masking");
-  } } }
+    return h;
+  }};
+  uint32_t seed{12345};
+  size_t sample{0};
+  auto const next{[&]{
+    seed = seed * 1664525U + 1013904223U;
+    return seed;
+  }};
+  for(int width : {31, 64}) {
+    for(int mode : {1, 4}) {
+      for(bool masked : {false, true}) {
+        framebuffer frame{width, width * 3 / 4};
+        frame.origin = {0, 0};
+        frame.clear(5);
+        frame.coverage.resize(frame.pixels.size(), 0);
+        frame.colour_coverage.resize(frame.pixels.size(), 1);
+        frame.colour_pixels.resize(frame.pixels.size(), 0x12345678);
+        std::vector<draw_command> commands;
+        for(int i{0}; i < 12; ++i) {
+          draw_command c;
+          c.mode = static_cast<uint8_t>(mode);
+          c.colour = static_cast<uint8_t>(next());
+          c.background = 5;
+          for(auto &b : c.pattern) {
+            b = static_cast<uint8_t>(next() >> 24);
+          }
+          int const vertices{3 + int(next() % 6)};
+          for(int j{0}; j < vertices; ++j) {
+            c.points.push_back({narrow16(int(next() % unsigned(width + 40)) - 20), narrow16(int(next() % unsigned(frame.height + 40)) - 20)});
+          }
+          if(masked) {
+            c.shadow = static_cast<shadow_layer>(1 + i % 3);
+          }
+          commands.push_back(std::move(c));
+        }
+        frame.draw(commands);
+        check(std::array{hash(frame.pixels), hash(frame.coverage), hash(frame.colour_coverage)} == expected[sample++], "pattern span changed colour, coverage or shadow masking");
+      }
+    }
+  }
 }
 
 void flight_tests() {
@@ -405,44 +433,85 @@ void colour_layer_tests() {
 }
 
 void scaling_tests() {
-  using namespace flanker;
+  using flanker::framebuffer;
+  using flanker::indexed_image;
+  using flanker::rgb;
   // Previous rasteriser output: fractional scaling, transparent index zero,
   // true-colour layers and bitmaps clipped on both sides of an odd-sized view.
-  constexpr std::array<uint64_t,12> expected{{
-    11896161230457590576ULL,16859882474855209746ULL,8354510409192405510ULL,
-    3797917567103172035ULL,8493512683087974413ULL,11268141198787915863ULL,
-    2855155940656041727ULL,2507910741348280502ULL,6550230898143449146ULL,
-    12089154904846146627ULL,17037806946034276294ULL,2389464469256582442ULL,
+  std::array<uint64_t, 12> constexpr expected{{
+    11896161230457590576ULL, 16859882474855209746ULL, 8354510409192405510ULL,
+    3797917567103172035ULL, 8493512683087974413ULL, 11268141198787915863ULL,
+    2855155940656041727ULL, 2507910741348280502ULL, 6550230898143449146ULL,
+    12089154904846146627ULL, 17037806946034276294ULL, 2389464469256582442ULL,
   }};
-  std::array<rgb,256> palette;
-  for(size_t i{0};i<256;++i) { palette[i] = {static_cast<uint8_t>(i),static_cast<uint8_t>(255-i),static_cast<uint8_t>(i^85)}; }
-  size_t sample{}; std::vector<uint32_t> presentation(300,0);
-  for(double scale : {.6,1.,1.75,4.5}) { for(int kind{0};kind<3;++kind) {
-    framebuffer source{7,5},target{15,11};
-    for(size_t i{0};i<source.pixels.size();++i) { source.pixels[i] = static_cast<uint8_t>(i*13); }
-    for(size_t i{0};i<target.pixels.size();++i) { target.pixels[i] = static_cast<uint8_t>(i*17); }
-    if(kind) {
-      source.coverage.resize(source.pixels.size());
-      for(size_t i{0};i<source.pixels.size();++i) { source.coverage[i] = i%3 != 1; }
+  std::array<rgb, 256> palette;
+  for(size_t i{0}; i < 256; ++i) {
+    palette[i] = {static_cast<uint8_t>(i), static_cast<uint8_t>(255 - i), static_cast<uint8_t>(i ^ 85)};
+  }
+  size_t sample{0};
+  std::vector<uint32_t> presentation(300, 0);
+  for(double scale : {.6, 1., 1.75, 4.5}) {
+    for(int kind{0}; kind < 3; ++kind) {
+      framebuffer source{7, 5};
+      framebuffer target{15, 11};
+      for(size_t i{0}; i < source.pixels.size(); ++i) {
+        source.pixels[i] = static_cast<uint8_t>(i * 13);
+      }
+      for(size_t i{0}; i < target.pixels.size(); ++i) {
+        target.pixels[i] = static_cast<uint8_t>(i * 17);
+      }
+      if(kind) {
+        source.coverage.resize(source.pixels.size());
+        for(size_t i{0}; i < source.pixels.size(); ++i) {
+          source.coverage[i] = i % 3 != 1;
+        }
+      }
+      if(kind == 2) {
+        source.colour_coverage.resize(source.pixels.size());
+        source.colour_pixels.resize(source.pixels.size());
+        for(size_t i{0}; i < source.pixels.size(); ++i) {
+          source.colour_coverage[i] = i % 2;
+          source.colour_pixels[i] = 0xff55aa00 + static_cast<uint32_t>(i);
+        }
+      }
+      target.coverage.resize(target.pixels.size());
+      target.colour_coverage.resize(target.pixels.size(), 1);
+      target.colour_pixels.resize(target.pixels.size(), 0xff123456);
+      target.composite(source, scale);
+      indexed_image image;
+      image.width = 7;
+      image.height = 4;
+      image.origin_x = 2;
+      image.origin_y = -1;
+      image.pixels.resize(28);
+      image.coverage.resize(28);
+      for(size_t i{0}; i < 28; ++i) {
+        image.pixels[i] = static_cast<uint8_t>(i * 7);
+        image.coverage[i] = i % 4 != 2;
+      }
+      target.image(image, {-7, -5});
+      target.image(image, {6, 3});
+      uint64_t hash{14695981039346656037ULL};
+      auto const add{[&](uint8_t b){hash = (hash ^ b) * 1099511628211ULL;}};
+      for(auto const *v : {&target.pixels, &target.coverage, &target.colour_coverage}) {
+        for(auto b : *v) {
+          add(b);
+        }
+      }
+      target.rgba(palette, presentation);
+      check(presentation.size() == target.pixels.size(), "presentation buffer did not resize");
+      for(auto pixel : presentation) {
+        for(auto b : std::bit_cast<std::array<uint8_t, 4>>(pixel)) {
+          add(b);
+        }
+      }
+      check(hash == expected[sample++], "scaled cockpit image or colour layers changed");
     }
-    if(kind == 2) {
-      source.colour_coverage.resize(source.pixels.size()); source.colour_pixels.resize(source.pixels.size());
-      for(size_t i{0};i<source.pixels.size();++i) { source.colour_coverage[i] = i%2; source.colour_pixels[i] = 0xff55aa00+static_cast<uint32_t>(i); }
-    }
-    target.coverage.resize(target.pixels.size()); target.colour_coverage.resize(target.pixels.size(),1); target.colour_pixels.resize(target.pixels.size(),0xff123456);
-    target.composite(source,scale);
-    indexed_image image; image.width = 7; image.height = 4; image.origin_x = 2; image.origin_y = -1; image.pixels.resize(28); image.coverage.resize(28);
-    for(size_t i{0};i<28;++i) { image.pixels[i] = static_cast<uint8_t>(i*7); image.coverage[i] = i%4 != 2; }
-    target.image(image,{-7,-5}); target.image(image,{6,3});
-    uint64_t hash{14695981039346656037ULL}; auto const add{[&](uint8_t b) { hash = (hash ^ b) * 1099511628211ULL; }};
-    for(auto const *v : {&target.pixels,&target.coverage,&target.colour_coverage}) { for(auto b : *v) { add(b); } }
-    target.rgba(palette,presentation);
-    check(presentation.size() == target.pixels.size(),"presentation buffer did not resize");
-    for(auto pixel : presentation) { for(auto b : std::bit_cast<std::array<uint8_t,4>>(pixel)) { add(b); } }
-    check(hash == expected[sample++],"scaled cockpit image or colour layers changed");
-  } }
-  framebuffer flat{3,2}; flat.clear(7); flat.rgba(palette,presentation);
-  check(presentation.size() == 6 && presentation[0] == std::bit_cast<uint32_t>(std::array<uint8_t,4>{7,248,82,255}),"reused presentation buffer retained old colours");
+  }
+  framebuffer flat{3, 2};
+  flat.clear(7);
+  flat.rgba(palette, presentation);
+  check(presentation.size() == 6 && presentation[0] == std::bit_cast<uint32_t>(std::array<uint8_t, 4>{7, 248, 82, 255}), "reused presentation buffer retained old colours");
 }
 
 void mission_tests() {

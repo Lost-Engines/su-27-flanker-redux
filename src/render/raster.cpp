@@ -1,7 +1,7 @@
 #include "raster.h"
 #include <algorithm>
-#include <cstdlib>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <optional>
@@ -72,94 +72,160 @@ framebuffer::framebuffer(int const width, int const height)
 }
 
 void framebuffer::clear(uint8_t const colour) {
-  std::fill(pixels.begin(), pixels.end(), colour); colour_pixels.clear(); colour_coverage.clear();
-  std::fill(coverage.begin(),coverage.end(),uint8_t{0});
+  std::fill(pixels.begin(), pixels.end(), colour);
+  colour_pixels.clear();
+  colour_coverage.clear();
+  std::fill(coverage.begin(), coverage.end(), uint8_t{0});
 }
 
 void framebuffer::resize(int const new_width, int const new_height) {
-  if(width == new_width && height == new_height) { return; }
-  framebuffer replacement{new_width,new_height}; replacement.inherit_backend(*this);
+  if(width == new_width && height == new_height) {
+    return;
+  }
+  framebuffer replacement{new_width, new_height};
+  replacement.inherit_backend(*this);
   *this = std::move(replacement);
 }
 
 void framebuffer::composite(framebuffer const &source, double const scale) {
-  if(!std::isfinite(scale) || scale <= 0) { throw std::invalid_argument{"invalid layer scale"}; }
-  if(!source.colour_coverage.empty() && colour_coverage.empty()) { colour_pixels.resize(pixels.size()); colour_coverage.resize(pixels.size()); }
-  double const left{width/2. - source.width*scale/2.},top{height/2. - source.height*scale/2.};
-  int const x0{std::max(0,static_cast<int>(std::ceil(left-.5)))},y0{std::max(0,static_cast<int>(std::ceil(top-.5)))};
-  int const x1{std::min(width,static_cast<int>(std::ceil(left+source.width*scale-.5)))},y1{std::min(height,static_cast<int>(std::ceil(top+source.height*scale-.5)))};
+  if(!std::isfinite(scale) || scale <= 0) {
+    throw std::invalid_argument{"invalid layer scale"};
+  }
+  if(!source.colour_coverage.empty() && colour_coverage.empty()) {
+    colour_pixels.resize(pixels.size());
+    colour_coverage.resize(pixels.size());
+  }
+  double const left{width / 2. - source.width * scale / 2.};
+  double const top{height / 2. - source.height * scale / 2.};
+  int const x0{std::max(0, static_cast<int>(std::ceil(left - .5)))};
+  int const y0{std::max(0, static_cast<int>(std::ceil(top - .5)))};
+  int const x1{std::min(width, static_cast<int>(std::ceil(left + source.width * scale - .5)))};
+  int const y1{std::min(height, static_cast<int>(std::ceil(top + source.height * scale - .5)))};
   if(source.colour_coverage.empty() && active_shadow != shadow_layer::shadow && &source != this) {
     // Upscaled indexed artwork repeats source pixels across several columns
     // and rows. Map columns once, then merge equal colours into spans. This
     // also skips transparent stretches without visiting each destination pixel.
-    struct column { int source,begin,end; };
-    struct run { int begin,end; uint8_t colour; };
-    std::vector<column> columns; columns.reserve(static_cast<size_t>(std::max(0,x1-x0)));
-    for(int x{x0};x<x1;++x) {
-      int const sx{std::clamp(static_cast<int>((x+.5-left)/scale),0,source.width-1)};
-      if(!columns.empty() && columns.back().source == sx) { columns.back().end = x+1; }
-      else { columns.push_back({sx,x,x+1}); }
+    struct column {
+      int source;
+      int begin;
+      int end;
+    };
+    struct run {
+      int begin;
+      int end;
+      uint8_t colour;
+    };
+    std::vector<column> columns;
+    columns.reserve(static_cast<size_t>(std::max(0, x1 - x0)));
+    for(int x{x0}; x < x1; ++x) {
+      int const sx{std::clamp(static_cast<int>((x + .5 - left) / scale), 0, source.width - 1)};
+      if(!columns.empty() && columns.back().source == sx) {
+        columns.back().end = x + 1;
+      } else {
+        columns.push_back({sx, x, x + 1});
+      }
     }
-    std::vector<run> runs; runs.reserve(columns.size());
-    for(int y{y0};y<y1;) {
-      int const sy{std::clamp(static_cast<int>((y+.5-top)/scale),0,source.height-1)};
-      int end{y+1};
-      while(end<y1 && std::clamp(static_cast<int>((end+.5-top)/scale),0,source.height-1) == sy) { ++end; }
+    std::vector<run> runs;
+    runs.reserve(columns.size());
+    for(int y{y0}; y < y1;) {
+      int const sy{std::clamp(static_cast<int>((y + .5 - top) / scale), 0, source.height - 1)};
+      int end{y + 1};
+      while(end < y1 && std::clamp(static_cast<int>((end + .5 - top) / scale), 0, source.height - 1) == sy) {
+        ++end;
+      }
       runs.clear();
       for(auto const &c : columns) {
-        auto const from{static_cast<size_t>(sy*source.width+c.source)};
-        if(!source.coverage.empty() && !source.coverage[from]) { continue; }
+        auto const from{static_cast<size_t>(sy * source.width + c.source)};
+        if(!source.coverage.empty() && !source.coverage[from]) {
+          continue;
+        }
         auto const colour{source.pixels[from]};
-        if(!runs.empty() && runs.back().end == c.begin && runs.back().colour == colour) { runs.back().end = c.end; }
-        else { runs.push_back({c.begin,c.end,colour}); }
+        if(!runs.empty() && runs.back().end == c.begin && runs.back().colour == colour) {
+          runs.back().end = c.end;
+        } else {
+          runs.push_back({c.begin, c.end, colour});
+        }
       }
-      for(;y<end;++y) { for(auto const &r : runs) { fill(static_cast<size_t>(y*width+r.begin),static_cast<size_t>(r.end-r.begin),r.colour); } }
+      for(; y < end; ++y) {
+        for(auto const &r : runs) {
+          fill(static_cast<size_t>(y * width + r.begin), static_cast<size_t>(r.end - r.begin), r.colour);
+        }
+      }
     }
     return;
   }
   for(int y{y0}; y < y1; ++y) {
-    int const sy{std::clamp(static_cast<int>((y+.5-top)/scale),0,source.height-1)};
+    int const sy{std::clamp(static_cast<int>((y + .5 - top) / scale), 0, source.height - 1)};
     for(int x{x0}; x < x1; ++x) {
-      int const sx{std::clamp(static_cast<int>((x+.5-left)/scale),0,source.width-1)};
-      auto const from{static_cast<size_t>(sy*source.width+sx)},to{static_cast<size_t>(y*width+x)};
-      if(!source.coverage.empty() && !source.coverage[from]) { continue; }
-      write(to,source.pixels[from]);
-      if(!source.colour_coverage.empty() && source.colour_coverage[from]) { colour_pixels[to] = source.colour_pixels[from]; colour_coverage[to] = 1; }
+      int const sx{std::clamp(static_cast<int>((x + .5 - left) / scale), 0, source.width - 1)};
+      auto const from{static_cast<size_t>(sy * source.width + sx)};
+      auto const to{static_cast<size_t>(y * width + x)};
+      if(!source.coverage.empty() && !source.coverage[from]) {
+        continue;
+      }
+      write(to, source.pixels[from]);
+      if(!source.colour_coverage.empty() && source.colour_coverage[from]) {
+        colour_pixels[to] = source.colour_pixels[from];
+        colour_coverage[to] = 1;
+      }
     }
   }
 }
-void framebuffer::fit(framebuffer const &source) { composite(source,std::min(double(width)/source.width,double(height)/source.height)); }
-
-void framebuffer::tint_colours(int32_t strength,std::array<int32_t,3> const &colour) {
-  if(!strength) { return; }
-  for(size_t i{0}; i<colour_coverage.size(); ++i) { if(colour_coverage[i]) {
-    auto pixel{std::bit_cast<std::array<uint8_t,4>>(colour_pixels[i])};
-    for(size_t j{0}; j<3; ++j) { pixel[j] = static_cast<uint8_t>(pixel[j]-(narrow32(int64_t{pixel[j]-colour[j]}*strength)>>14)); }
-    colour_pixels[i] = std::bit_cast<uint32_t>(pixel);
-  } }
+void framebuffer::fit(framebuffer const &source) {
+  composite(source, std::min(double(width) / source.width, double(height) / source.height));
 }
 
-void framebuffer::mark_span(size_t const at,size_t const count) {
-  if(!shadow_receivers.empty() && (active_shadow == shadow_layer::receiver || active_shadow == shadow_layer::occluder)) {
-    std::fill_n(shadow_receivers.begin()+static_cast<ptrdiff_t>(at),count,static_cast<uint8_t>(active_shadow == shadow_layer::receiver));
+void framebuffer::tint_colours(int32_t strength, std::array<int32_t, 3> const &colour) {
+  if(!strength) {
+    return;
   }
-  if(!coverage.empty()) { std::fill_n(coverage.begin()+static_cast<ptrdiff_t>(at),count,uint8_t{1}); }
-  if(!colour_coverage.empty()) { std::fill_n(colour_coverage.begin()+static_cast<ptrdiff_t>(at),count,uint8_t{0}); }
+  for(size_t i{0}; i < colour_coverage.size(); ++i) {
+    if(colour_coverage[i]) {
+      auto pixel{std::bit_cast<std::array<uint8_t, 4>>(colour_pixels[i])};
+      for(size_t j{0}; j < 3; ++j) {
+        pixel[j] = static_cast<uint8_t>(pixel[j] - (narrow32(int64_t{pixel[j] - colour[j]} * strength) >> 14));
+      }
+      colour_pixels[i] = std::bit_cast<uint32_t>(pixel);
+    }
+  }
 }
 
-void framebuffer::fill(size_t const at,size_t const count,uint8_t const colour) {
-  if(active_shadow == shadow_layer::shadow) { for(size_t i{at};i<at+count;++i) { write(i,colour); } return; }
-  mark_span(at,count);
-  std::fill_n(pixels.begin()+static_cast<ptrdiff_t>(at),count,colour);
+void framebuffer::mark_span(size_t const at, size_t const count) {
+  if(!shadow_receivers.empty() && (active_shadow == shadow_layer::receiver || active_shadow == shadow_layer::occluder)) {
+    std::fill_n(shadow_receivers.begin() + static_cast<ptrdiff_t>(at), count, static_cast<uint8_t>(active_shadow == shadow_layer::receiver));
+  }
+  if(!coverage.empty()) {
+    std::fill_n(coverage.begin() + static_cast<ptrdiff_t>(at), count, uint8_t{1});
+  }
+  if(!colour_coverage.empty()) {
+    std::fill_n(colour_coverage.begin() + static_cast<ptrdiff_t>(at), count, uint8_t{0});
+  }
 }
 
-void framebuffer::copy_span(size_t at,framebuffer const &source,size_t from,size_t count) {
-  if(at>pixels.size() || count>pixels.size()-at || from>source.pixels.size() || count>source.pixels.size()-from) { throw format_error{"framebuffer copy outside surface"}; }
-  std::copy_n(source.pixels.begin()+static_cast<ptrdiff_t>(from),count,pixels.begin()+static_cast<ptrdiff_t>(at));
+void framebuffer::fill(size_t const at, size_t const count, uint8_t const colour) {
+  if(active_shadow == shadow_layer::shadow) {
+    for(size_t i{at}; i < at + count; ++i) {
+      write(i, colour);
+    }
+    return;
+  }
+  mark_span(at, count);
+  std::fill_n(pixels.begin() + static_cast<ptrdiff_t>(at), count, colour);
+}
+
+void framebuffer::copy_span(size_t at, framebuffer const &source, size_t from, size_t count) {
+  if(at > pixels.size() || count > pixels.size() - at || from > source.pixels.size() || count > source.pixels.size() - from) {
+    throw format_error{"framebuffer copy outside surface"};
+  }
+  std::copy_n(source.pixels.begin() + static_cast<ptrdiff_t>(from), count, pixels.begin() + static_cast<ptrdiff_t>(at));
   if(!source.coverage.empty()) {
-    if(coverage.empty()) { coverage.resize(pixels.size(),1); }
-    std::copy_n(source.coverage.begin()+static_cast<ptrdiff_t>(from),count,coverage.begin()+static_cast<ptrdiff_t>(at));
-  } else if(!coverage.empty()) { std::fill_n(coverage.begin()+static_cast<ptrdiff_t>(at),count,uint8_t{1}); }
+    if(coverage.empty()) {
+      coverage.resize(pixels.size(), 1);
+    }
+    std::copy_n(source.coverage.begin() + static_cast<ptrdiff_t>(from), count, coverage.begin() + static_cast<ptrdiff_t>(at));
+  } else if(!coverage.empty()) {
+    std::fill_n(coverage.begin() + static_cast<ptrdiff_t>(at), count, uint8_t{1});
+  }
   if(!source.colour_coverage.empty()) {
     if(colour_coverage.empty()) {
       colour_coverage.resize(pixels.size(), 0);
@@ -254,9 +320,13 @@ void framebuffer::polygon(draw_command const &command) {
   for(;;) {
     // Active edges are almost sorted and usually contain only two entries.
     // Stable insertion avoids a temporary heap allocation on every scanline.
-    for(size_t i{1}; i<active.size(); ++i) {
-      auto value{active[i]}; size_t j{i};
-      while(j && active[j-1].x>value.x) { active[j] = active[j-1]; --j; }
+    for(size_t i{1}; i < active.size(); ++i) {
+      auto value{active[i]};
+      size_t j{i};
+      while(j && active[j - 1].x > value.x) {
+        active[j] = active[j - 1];
+        --j;
+      }
       active[j] = value;
     }
     for(size_t i{0}; i + 1 < active.size(); i += 2) {
@@ -275,18 +345,21 @@ void framebuffer::polygon(draw_command const &command) {
         // Opaque stipples repeat every four/eight pixels. Write the repeated
         // bytes in spans, keeping the original absolute pattern phase and the
         // same coverage/shadow bookkeeping as a solid fill.
-        auto const count{static_cast<size_t>(x1-x0+1)};
-        mark_span(begin,count);
+        auto const count{static_cast<size_t>(x1 - x0 + 1)};
+        mark_span(begin, count);
         int const period{mode == 1 ? 4 : 8};
-        auto const bits{command.pattern[static_cast<size_t>(y & (period-1))]};
+        auto const bits{command.pattern[static_cast<size_t>(y & (period - 1))]};
         size_t const phase{mode == 1 ? begin : static_cast<size_t>(x0)};
-        std::array<uint8_t,8> repeated;
-        for(size_t i{0};i<repeated.size();++i) { repeated[i] = bits & (1U<<((phase+i)&static_cast<size_t>(period-1))) ? command.colour : command.background; }
-        auto written{std::min(count,repeated.size())};
-        std::memcpy(pixels.data()+begin,repeated.data(),written);
-        while(written<count) {
-          auto const chunk{std::min(written,count-written)};
-          std::memcpy(pixels.data()+begin+written,pixels.data()+begin,chunk); written += chunk;
+        std::array<uint8_t, 8> repeated;
+        for(size_t i{0}; i < repeated.size(); ++i) {
+          repeated[i] = bits & (1U << ((phase + i) & static_cast<size_t>(period - 1))) ? command.colour : command.background;
+        }
+        auto written{std::min(count, repeated.size())};
+        std::memcpy(pixels.data() + begin, repeated.data(), written);
+        while(written < count) {
+          auto const chunk{std::min(written, count - written)};
+          std::memcpy(pixels.data() + begin + written, pixels.data() + begin, chunk);
+          written += chunk;
         }
         continue;
       }
@@ -349,7 +422,7 @@ void framebuffer::line(point2s a, point2s b, uint8_t const colour) {
   int const step{dx < 0 ? -1 : 1};
   dx = std::abs(dx);
   if(dy == 0) {
-    fill(static_cast<size_t>(y * width + std::min(a[0], b[0])),static_cast<size_t>(dx + 1),colour);
+    fill(static_cast<size_t>(y * width + std::min(a[0], b[0])), static_cast<size_t>(dx + 1), colour);
   } else if(dx > dy) {
     int error{dx >> 1};
     for(int i{0}; i <= dx; ++i) {
@@ -412,22 +485,35 @@ void framebuffer::point(point2s const point, uint8_t const colour) {
 }
 
 void framebuffer::image(indexed_image const &source, std::array<int, 2> const position) {
-  int const x0{position[0] + origin[0] - source.origin_x}, y0{position[1] + origin[1] - source.origin_y};
-  int const left{std::max(0,-x0)},right{std::min(int{source.width},width-x0)};
-  for(int y{std::max(0,-y0)};y<std::min(int{source.height},height-y0);++y) {
-    auto const source_row{static_cast<size_t>(y*source.width)};
-    auto const target_row{static_cast<size_t>((y+y0)*width)};
+  int const x0{position[0] + origin[0] - source.origin_x};
+  int const y0{position[1] + origin[1] - source.origin_y};
+  int const left{std::max(0, -x0)};
+  int const right{std::min(int{source.width}, width - x0)};
+  for(int y{std::max(0, -y0)}; y < std::min(int{source.height}, height - y0); ++y) {
+    auto const source_row{static_cast<size_t>(y * source.width)};
+    auto const target_row{static_cast<size_t>((y + y0) * width)};
     if(active_shadow == shadow_layer::shadow) {
-      for(int x{left};x<right;++x) { if(source.coverage[source_row+static_cast<size_t>(x)]) { write(target_row+static_cast<size_t>(x+x0),source.pixels[source_row+static_cast<size_t>(x)]); } }
+      for(int x{left}; x < right; ++x) {
+        if(source.coverage[source_row + static_cast<size_t>(x)]) {
+          write(target_row + static_cast<size_t>(x + x0), source.pixels[source_row + static_cast<size_t>(x)]);
+        }
+      }
     } else {
-      for(int x{left};x<right;) {
-        while(x<right && !source.coverage[source_row+static_cast<size_t>(x)]) { ++x; }
+      for(int x{left}; x < right;) {
+        while(x < right && !source.coverage[source_row + static_cast<size_t>(x)]) {
+          ++x;
+        }
         int const begin{x};
-        while(x<right && source.coverage[source_row+static_cast<size_t>(x)]) { ++x; }
-        if(x == begin) { break; }
-        auto const to{target_row+static_cast<size_t>(begin+x0)},count{static_cast<size_t>(x-begin)};
-        mark_span(to,count);
-        std::copy_n(source.pixels.begin()+static_cast<ptrdiff_t>(source_row+static_cast<size_t>(begin)),count,pixels.begin()+static_cast<ptrdiff_t>(to));
+        while(x < right && source.coverage[source_row + static_cast<size_t>(x)]) {
+          ++x;
+        }
+        if(x == begin) {
+          break;
+        }
+        auto const to{target_row + static_cast<size_t>(begin + x0)};
+        auto const count{static_cast<size_t>(x - begin)};
+        mark_span(to, count);
+        std::copy_n(source.pixels.begin() + static_cast<ptrdiff_t>(source_row + static_cast<size_t>(begin)), count, pixels.begin() + static_cast<ptrdiff_t>(to));
       }
     }
   }
@@ -443,9 +529,13 @@ uint8_t framebuffer::ground_detail_colour(point2s const position) const {
   return static_cast<uint8_t>(underneath == 220 || underneath == 226 ? 7 : 0);
 }
 
-void framebuffer::draw(std::span<draw_command const> const commands,std::vector<uint8_t> *const ground_colours) {
-  if(ground_colours) { ground_colours->clear(); }
-  if(std::ranges::any_of(commands,[](auto const &c) { return c.shadow == shadow_layer::shadow; })) { shadow_receivers.assign(pixels.size(),1); }
+void framebuffer::draw(std::span<draw_command const> const commands, std::vector<uint8_t> *const ground_colours) {
+  if(ground_colours) {
+    ground_colours->clear();
+  }
+  if(std::ranges::any_of(commands, [](auto const &c){return c.shadow == shadow_layer::shadow;})) {
+    shadow_receivers.assign(pixels.size(), 1);
+  }
   for(auto const &command : commands) {
     active_shadow = shadow_receivers.empty() ? shadow_layer::none : command.shadow;
     switch(command.kind) {
@@ -475,8 +565,10 @@ void framebuffer::draw(std::span<draw_command const> const commands,std::vector<
     case drawing_kind::ground_detail:
       if(!command.ground_marks.empty()) {
         auto const &first{command.ground_marks.front()};
-        uint8_t const colour{ground_detail_colour({first[1],first[2]})};
-        if(ground_colours) { ground_colours->push_back(colour); }
+        uint8_t const colour{ground_detail_colour({first[1], first[2]})};
+        if(ground_colours) {
+          ground_colours->push_back(colour);
+        }
         for(auto const &mark : command.ground_marks) {
           if(mark[0] < 1) {
             point({mark[1], mark[2]}, colour);
@@ -493,7 +585,8 @@ void framebuffer::draw(std::span<draw_command const> const commands,std::vector<
       break;
     }
   }
-  active_shadow = shadow_layer::none; shadow_receivers.clear();
+  active_shadow = shadow_layer::none;
+  shadow_receivers.clear();
 }
 
 void framebuffer::save_ppm(std::filesystem::path const &path, std::array<rgb, 256> const &palette) const {
@@ -518,22 +611,28 @@ void framebuffer::save_indices(std::filesystem::path const &path) const {
   }
 }
 
-void framebuffer::rgba(std::array<rgb,256> const &palette,std::vector<uint32_t> &result) const {
-  std::array<uint32_t,256> colours;
-  for(size_t i{0};i<colours.size();++i) {
+void framebuffer::rgba(std::array<rgb, 256> const &palette, std::vector<uint32_t> &result) const {
+  std::array<uint32_t, 256> colours;
+  for(size_t i{0}; i < colours.size(); ++i) {
     auto const &p{palette[i]};
-    colours[i] = std::bit_cast<uint32_t>(std::array<uint8_t,4>{p.red,p.green,p.blue,255});
+    colours[i] = std::bit_cast<uint32_t>(std::array<uint8_t, 4>{p.red, p.green, p.blue, 255});
   }
   result.resize(pixels.size());
   if(colour_coverage.empty()) {
-    for(size_t i{0};i<pixels.size();++i) { result[i] = colours[pixels[i]]; }
+    for(size_t i{0}; i < pixels.size(); ++i) {
+      result[i] = colours[pixels[i]];
+    }
   } else {
-    for(size_t i{0};i<pixels.size();++i) { result[i] = colour_coverage[i] ? colour_pixels[i] : colours[pixels[i]]; }
+    for(size_t i{0}; i < pixels.size(); ++i) {
+      result[i] = colour_coverage[i] ? colour_pixels[i] : colours[pixels[i]];
+    }
   }
 }
 
-std::vector<uint32_t> framebuffer::rgba(std::array<rgb,256> const &palette) const {
-  std::vector<uint32_t> result; rgba(palette,result); return result;
+std::vector<uint32_t> framebuffer::rgba(std::array<rgb, 256> const &palette) const {
+  std::vector<uint32_t> result;
+  rgba(palette, result);
+  return result;
 }
 
 } // namespace flanker

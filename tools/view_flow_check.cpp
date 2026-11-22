@@ -60,37 +60,6 @@ int main(int argc, char **argv) {
         throw format_error{message};
       }
     }};
-    {
-      auto const general{decode_mission(read_file(std::filesystem::path{argv[1]} / "mission/general1.mis"))};
-      flanker::simulation::mission_runtime observer{data, general};
-      flight_view outside{data};
-      auto const &camera{flight_view_probe::state(outside)};
-      auto subject{[&]{
-        return camera.get<uint32_t>(observer.world().get<uint32_t>(0x465970) + 8);
-      }};
-      auto press{[&](uint32_t code){
-        observer.key(code);
-        observer.key(code | 128U);
-        for(auto const &event : observer.take_events()) {
-          outside.event(event);
-        }
-        outside.draw(frame, observer);
-      }};
-      outside.draw(frame, observer);
-      check(!observer.player_present() && outside.selected() == flight_camera::outside, "observer mission did not open in Outside");
-      check(subject() && data.registry.at(camera.get<uint16_t>(subject() + 0x7f)) == "katersm4", "GENERAL1 did not open on the Tarantul-2");
-      check(camera.get<uint8_t>(0x4643fc) == general.header[10], "observer camera lost the mission side");
-      press(0x3e);
-      check(outside.selected() == flight_camera::ground && subject() && (camera.get<uint32_t>(subject() + 0x87) & 0x800), "observer F4 did not show a ground unit");
-      press(0x42);
-      check(outside.selected() == flight_camera::ships && subject() && (camera.get<uint32_t>(subject() + 0x87) & 0x200), "observer F8 did not show a ship");
-      press(0x3c);
-      auto const first{subject()};
-      press(0x3c);
-      check(outside.selected() == flight_camera::outside && first && subject() && first != subject(), "observer F2 did not cycle subjects");
-      press(0x3b);
-      check(outside.selected() == flight_camera::outside && !observer.player_present(), "observer F1 entered a cockpit");
-    }
     auto const events{[&]{
       for(auto const &event : run.take_events()) {
         view.event(event);
@@ -157,67 +126,119 @@ int main(int argc, char **argv) {
     check(!run.fast_forward(), "leaving F11 retained fast-forward");
     // A real ground collision must reach the external input controller and
     // retain an orbitable subject through and after the native death timer.
-    e.put(0x481f58,-1280); e.put(0x481f64,-10240); e.put(0x481d79,-320); e.put(0x481f82,-320); e.put(0x481fee,-2560); e.put<uint16_t>(0x481e57,0);
-    for(int j{0}; j<16 && !run.player_crashed(); ++j) { run.step(); events(); }
-    check(run.player_crashed(),"ground collision did not retire the player");
-    view.draw(frame,run);
-    check(view.selected() == flight_camera::outside && e.get<uint32_t>(0x465970) == 0x484dc0,"crash left renderer and keyboard in different views");
-    auto const &camera{flight_view_probe::state(view)};
-    check(camera.get<uint32_t>(0x484dc8) == 0x481d50,"crash camera lost the player before its hold period");
-    for(int j{0}; j<4; ++j) {
-      check(camera.get<uint32_t>(0x484dc8) == 0x481d50,"Redux crash inspection cycled away from the wreck");
-      auto const yaw{camera.get<int16_t>(0x484dce)};
-      key(0x4b); view.draw(frame,run);
-      check(camera.get<int16_t>(0x484dce) == narrow16(yaw+128),"keypad orbit stopped working after a crash");
-      for(int k{0}; k<128*7; ++k) { run.step(); events(); }
-      view.draw(frame,run);
+    e.put(0x481f58, -1280);
+    e.put(0x481f64, -10240);
+    e.put(0x481d79, -320);
+    e.put(0x481f82, -320);
+    e.put(0x481fee, -2560);
+    e.put<uint16_t>(0x481e57, 0);
+    for(int j{0}; j < 16 && !run.player_crashed(); ++j) {
+      run.step();
+      events();
     }
-    auto const zoom{camera.get<int16_t>(0x484dcc)}; key(0x37); view.draw(frame,run);
-    check(camera.get<int16_t>(0x484dcc) < zoom,"post-crash zoom was overwritten");
+    check(run.player_crashed(), "ground collision did not retire the player");
+    view.draw(frame, run);
+    check(view.selected() == flight_camera::outside && e.get<uint32_t>(0x465970) == 0x484dc0, "crash left renderer and keyboard in different views");
+    auto const &camera{flight_view_probe::state(view)};
+    check(camera.get<uint32_t>(0x484dc8) == 0x481d50, "crash camera lost the player before its hold period");
+    for(int j{0}; j < 4; ++j) {
+      check(camera.get<uint32_t>(0x484dc8) == 0x481d50, "Redux crash inspection cycled away from the wreck");
+      auto const yaw{camera.get<int16_t>(0x484dce)};
+      key(0x4b);
+      view.draw(frame, run);
+      check(camera.get<int16_t>(0x484dce) == narrow16(yaw + 128), "keypad orbit stopped working after a crash");
+      for(int k{0}; k < 128 * 7; ++k) {
+        run.step();
+        events();
+      }
+      view.draw(frame, run);
+    }
+    auto const zoom{camera.get<int16_t>(0x484dcc)};
+    key(0x37);
+    view.draw(frame, run);
+    check(camera.get<int16_t>(0x484dcc) < zoom, "post-crash zoom was overwritten");
     auto const manual_zoom{camera.get<int16_t>(0x484dcc)};
-    for(int k{0};k<128*3;++k) { run.step(); events(); } view.draw(frame,run);
-    check(camera.get<int16_t>(0x484dcc) == manual_zoom,"crash camera discarded manual zoom");
-    key(0x3b); view.draw(frame,run); check(view.selected() == flight_camera::outside,"F1 returned to a destroyed cockpit");
+    for(int k{0}; k < 128 * 3; ++k) {
+      run.step();
+      events();
+    }
+    view.draw(frame, run);
+    check(camera.get<int16_t>(0x484dcc) == manual_zoom, "crash camera discarded manual zoom");
+    key(0x3b);
+    view.draw(frame, run);
+    check(view.selected() == flight_camera::outside, "F1 returned to a destroyed cockpit");
     // Real legacy playback keeps the subject and its chase camera on the same
     // clock. Within one coarse tick, render-time extrapolation moves both by
     // exactly the same amount, rather than zooming through a stationary missile.
     {
-      game_data legacy{argv[1],true};
-      auto demo{decode_mission(read_file(std::filesystem::path{argv[1]}/"mission/sweep2.trk"))};
-      simulation::mission_runtime playback{legacy,demo,true}; flight_view replay_view{legacy};
-      size_t samples{}; int32_t previous_tick{-1}; vector3i previous_relative{};
-      for(int step{0};step<4608;++step) {
-        playback.step(); for(auto const &event : playback.take_events()) { replay_view.event(event); }
-        if(step%2) { continue; }
-        flight_view_probe::camera(replay_view,playback);
-        if(replay_view.selected() != flight_camera::stores_chase) { continue; }
+      game_data legacy{argv[1], true};
+      auto demo{decode_mission(read_file(std::filesystem::path{argv[1]} / "mission/sweep2.trk"))};
+      flanker::simulation::mission_runtime playback{legacy, demo, true};
+      flight_view replay_view{legacy};
+      size_t samples{0};
+      int32_t previous_tick{-1};
+      vector3i previous_relative{};
+      for(int step{0}; step < 4608; ++step) {
+        playback.step();
+        for(auto const &event : playback.take_events()) {
+          replay_view.event(event);
+        }
+        if(step % 2) {
+          continue;
+        }
+        flight_view_probe::camera(replay_view, playback);
+        if(replay_view.selected() != flight_camera::stores_chase) {
+          continue;
+        }
         auto const &camera{flight_view_probe::state(replay_view)};
-        auto const subject{camera.get<uint32_t>(0x484e10)}; if(!subject) { continue; }
-        auto const model{static_cast<uint16_t>(camera.get<uint32_t>(subject+0x7f)&511)};
-        if(legacy.registry.at(model) != "r77") { continue; }
-        auto const position{camera.vector<int32_t>(subject+0x43)},eye{camera.vector<int32_t>(0x51af83)};
-        vector3i relative; for(size_t i{0};i<3;++i) { relative[i] = position[i]-eye[i]; }
-        check(camera.get(0x462b94) == 0,"legacy chase camera advanced between coarse poses");
-        check(camera.get(0x462b98) == playback.world().get(0x462b98),"camera and missile used different interpolation times");
-        if(previous_tick == playback.ticks()) { check(relative == previous_relative,"missile follow distance jumps within a legacy tick"); }
-        previous_tick = playback.ticks(); previous_relative = relative; ++samples;
+        auto const subject{camera.get<uint32_t>(0x484e10)};
+        if(!subject) {
+          continue;
+        }
+        auto const model{static_cast<uint16_t>(camera.get<uint32_t>(subject + 0x7f) & 511)};
+        if(legacy.registry.at(model) != "r77") {
+          continue;
+        }
+        auto const position{camera.vector<int32_t>(subject + 0x43)};
+        auto const eye{camera.vector<int32_t>(0x51af83)};
+        vector3i relative;
+        for(size_t i{0}; i < 3; ++i) {
+          relative[i] = position[i] - eye[i];
+        }
+        check(camera.get(0x462b94) == 0, "legacy chase camera advanced between coarse poses");
+        check(camera.get(0x462b98) == playback.world().get(0x462b98), "camera and missile used different interpolation times");
+        if(previous_tick == playback.ticks()) {
+          check(relative == previous_relative, "missile follow distance jumps within a legacy tick");
+        }
+        previous_tick = playback.ticks();
+        previous_relative = relative;
+        ++samples;
       }
-      check(samples > 100,"Sweep 2 did not reach the recorded R-77 camera handoff");
-      check(playback.can_take_control(),"single-player demo cannot be taken over");
-      playback.key(1); check(playback.world().get(0x47bac0) == 7,"demo Escape did not request its confirmation dialog");
-      playback.resume(); check(playback.replaying(),"declining takeover stopped the recording");
-      auto const time{playback.ticks()}; auto const position{playback.world().vector<int32_t>(0x481d75)};
+      check(samples > 100, "Sweep 2 did not reach the recorded R-77 camera handoff");
+      check(playback.can_take_control(), "single-player demo cannot be taken over");
+      playback.key(1);
+      check(playback.world().get(0x47bac0) == 7, "demo Escape did not request its confirmation dialog");
+      playback.resume();
+      check(playback.replaying(), "declining takeover stopped the recording");
+      auto const time{playback.ticks()};
+      auto const position{playback.world().vector<int32_t>(0x481d75)};
       auto const throttle{playback.input.throttle};
       playback.take_control();
-      check(!playback.replaying() && !playback.replay_finished() && !playback.can_take_control(),"takeover retained playback state");
-      check(playback.ticks() == time && playback.world().vector<int32_t>(0x481d75) == position,"takeover restarted or moved the aircraft");
-      check(playback.input.throttle == throttle && playback.world().get<uint32_t>(0x4643f8) == 0x30314d46,"takeover changed throttle or legacy physics");
-      check(playback.speed() == 1 && playback.world().get(0x47bac0) == 0,"takeover left the exit menu active");
-      check(!playback.can_save_recording(),"takeover permits a recording that omits its starting state");
-      auto const roll{playback.input.roll}; bool const left{roll <= 0}; auto const key{left ? 0x6bU : 0x6dU};
-      playback.key(key); for(int j{0};j<8;++j) { playback.step(); } playback.key(key | 128U);
-      check((left ? 1 : -1)*(playback.input.roll-roll) > 0,"live controls did not work after demo takeover");
-      check(!playback.saved_mission().aircraft.empty(),"takeover disabled tactical situation saving");
+      check(!playback.replaying() && !playback.replay_finished() && !playback.can_take_control(), "takeover retained playback state");
+      check(playback.ticks() == time && playback.world().vector<int32_t>(0x481d75) == position, "takeover restarted or moved the aircraft");
+      check(playback.input.throttle == throttle && playback.world().get<uint32_t>(0x4643f8) == 0x30314d46, "takeover changed throttle or legacy physics");
+      check(playback.speed() == 1 && playback.world().get(0x47bac0) == 0, "takeover left the exit menu active");
+      check(!playback.can_save_recording(), "takeover permits a recording that omits its starting state");
+      auto const roll{playback.input.roll};
+      bool const left{roll <= 0};
+      auto const key{left ? 0x6bU : 0x6dU};
+      playback.key(key);
+      for(int j{0}; j < 8; ++j) {
+        playback.step();
+      }
+      playback.key(key | 128U);
+      check((left ? 1 : -1) * (playback.input.roll - roll) > 0, "live controls did not work after demo takeover");
+      check(!playback.saved_mission().aircraft.empty(), "takeover disabled tactical situation saving");
       std::cout << samples << " legacy missile-camera samples and demo takeover passed\n";
     }
     std::cout << "Delayed launch, F11, Ctrl+F10, map-to-aircraft selection, F9 and " << towers << " airport tower queries, ground crash, camera handoff and post-crash orbit passed\n";

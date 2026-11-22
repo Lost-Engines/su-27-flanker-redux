@@ -17,19 +17,29 @@
 namespace flanker {
 std::filesystem::path user_data_directory() {
 #ifdef _WIN32
-  if(auto const *p = std::getenv("APPDATA"); p && *p) { return std::filesystem::path{p} / "Lost Engines" / "flanker-redux"; }
+  if(auto const *p = std::getenv("APPDATA"); p && *p) {
+    return std::filesystem::path{p} / "Lost Engines" / "flanker-redux";
+  }
 #else
-  if(auto const *p = std::getenv("XDG_DATA_HOME"); p && *p) { return std::filesystem::path{p} / "flanker-redux"; }
-  if(auto const *p = std::getenv("HOME"); p && *p) { return std::filesystem::path{p} / ".local" / "share" / "flanker-redux"; }
-#endif
+  if(auto const *p = std::getenv("XDG_DATA_HOME"); p && *p) {
+    return std::filesystem::path{p} / "flanker-redux";
+  }
+  if(auto const *p = std::getenv("HOME"); p && *p) {
+    return std::filesystem::path{p} / ".local" / "share" / "flanker-redux";
+  }
+#endif // _WIN32
   throw format_error{"no user data directory is available"};
 }
 std::filesystem::path user_config_directory() {
 #ifdef _WIN32
   return user_data_directory();
 #else
-  if(auto const *p = std::getenv("XDG_CONFIG_HOME"); p && *p) { return std::filesystem::path{p} / "flanker-redux"; }
-  if(auto const *p = std::getenv("HOME"); p && *p) { return std::filesystem::path{p} / ".config" / "flanker-redux"; }
+  if(auto const *p = std::getenv("XDG_CONFIG_HOME"); p && *p) {
+    return std::filesystem::path{p} / "flanker-redux";
+  }
+  if(auto const *p = std::getenv("HOME"); p && *p) {
+    return std::filesystem::path{p} / ".config" / "flanker-redux";
+  }
   throw format_error{"no user configuration directory is available"};
 #endif // _WIN32
 }

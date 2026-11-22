@@ -188,27 +188,14 @@ auto main(int const argc, char const *const *const argv)->int {
     auto const &r{data.editor_ui};
     line_ending_checks(r, flanker::decode_mission(flanker::read_file(std::filesystem::path{argv[1]} / "mission/air1.mis")).briefing, argc == 3 ? std::filesystem::path{argv[2]} : std::filesystem::path{});
     scrollbar_checks(r);
-    require(r.dialogs.size() == 35 && r.bitmaps.size() == 114 && r.menu.size() == 6,"incomplete SCE frontend resources");
-    auto const find_key{[&](int key,int command) { return std::ranges::any_of(r.shortcuts,[&](auto const &a) { return (a.flags&8) && a.key == key && a.command == command; }); }};
-    require(find_key('O',57601) && find_key('F',32720) && find_key('N',57600),"original accelerators were decoded incorrectly");
-    flanker::gui::dialog d{r,102};
-    require(d.get(1012).definition.bounds.width == 283 && d.get(1012).definition.bounds.height == 149,"briefing layout changed");
-    d.get(1011).value = "Before"; d.set_focus(1011);
-    flanker::gui::input e; e.characters = {'A','f','t','e','r'}; d.update(e);
-    require(d.get(1011).value == "After","selected edit text not replaced");
-    d.set_focus(1012); e = {}; e.ctrl = true; e.keys = {GLFW_KEY_V}; e.paste = "First line\r\nSecond line"; d.update(e);
-    require(d.get(1012).value == "First line\nSecond line","multiline clipboard paste lost line breaks");
-    e = {}; e.keys = {GLFW_KEY_HOME}; d.update(e); e.characters = {'X'}; e.keys.clear(); d.update(e);
-    require(d.get(1012).value == "First line\nXSecond line","Home did not move to the start of the current line");
-    // Scroll the long briefing through its visible scrollbar without editing it.
-    auto &briefing{d.get(1012)}; briefing.value.clear();
-    for(int i{0}; i < 60; ++i) { briefing.value += "Briefing line\n"; }
-    auto const text_box{d.rect(briefing)}; e = {}; e.clicked = e.down = true;
-    e.x = text_box.x+text_box.width-8; e.y = text_box.y+text_box.height-8;
-    auto const scroll_event{d.update(e)};
-    require(briefing.scroll == 1 && !scroll_event.activated && !scroll_event.changed,"briefing scrollbar did not scroll without editing");
-    e = {}; e.x = text_box.x+5; e.y = text_box.y+5; e.wheel = -100; d.update(e);
-    require(briefing.scroll > 1 && briefing.scroll < 60,"briefing wheel scrolled past the final page");
+    require(r.dialogs.size() == 35 && r.bitmaps.size() == 114 && r.menu.size() == 6, "incomplete SCE frontend resources");
+    auto const find_key{[&](int key, int command){
+      return std::ranges::any_of(r.shortcuts, [&](auto const &a){return (a.flags & 8) && a.key == key && a.command == command;});
+    }};
+    require(find_key('O', 57601) && find_key('F', 32720) && find_key('N', 57600), "original accelerators were decoded incorrectly");
+    flanker::gui::dialog d{r, 102};
+    require(d.get(1012).definition.bounds.width == 283 && d.get(1012).definition.bounds.height == 149, "briefing layout changed");
+    d.get(1011).value = "Before";
     d.set_focus(1011);
     flanker::gui::input e;
     e.characters = {'A', 'f', 't', 'e', 'r'};
