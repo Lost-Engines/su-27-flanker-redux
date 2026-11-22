@@ -92,8 +92,12 @@ void scenery_history::apply_blast(uint32_t const record) {
   }
 }
 void scenery_history::load(mission_record const &record) {
-  auto const p{remember(record.kind,record.payload)};
-  if(record.kind == 21) { apply_blast(p); } else { scenery.crater(e.get<int16_t>(p + 4),e.vector<int32_t>(p + 6),e.get<int16_t>(p + 18)); }
+  auto const p{remember(record.kind, record.payload)};
+  if(record.kind == 21) {
+    apply_blast(p);
+  } else {
+    scenery.crater(e.get<int16_t>(p + 4), e.vector<int32_t>(p + 6), e.get<int16_t>(p + 18));
+  }
 }
 void scenery_history::restore_surface(std::span<uint8_t const> const descriptor) {
   if(descriptor.size() != 21 || !(descriptor[0] & 128)) {

@@ -14,7 +14,9 @@ bomb_estimate predict_bomb(vector3i const &position, vector3s const &velocity, u
   int32_t const transition{divide(numerator, gravity)};
   int32_t const height{narrow32(int64_t{narrow32(int64_t{vertical} * transition)} - (narrow32(int64_t{narrow32(int64_t{gravity} * transition) >> 4} * transition) >> 11) + position[1])};
   bomb_estimate result;
-  if(height > 0) { result.ticks = narrow32(int64_t{transition} - divide(height, terminal)); } else {
+  if(height > 0) {
+    result.ticks = narrow32(int64_t{transition} - divide(height, terminal));
+  } else {
     int32_t const initial{divide(shift_left(vertical, 14), gravity)};
     int32_t ticks{integer_sqrt(static_cast<uint32_t>(narrow32(int64_t{divide(shift_left(position[1], 9), gravity >> 6)} + narrow32(int64_t{initial} * initial))))};
     if(gravity < 0) {

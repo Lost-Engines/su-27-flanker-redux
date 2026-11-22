@@ -118,38 +118,84 @@ mission decode_mission(std::span<uint8_t const> const data) {
 }
 
 bytes encode_mission(mission const &value) {
-  if(value.format != "FM10" && value.format != "FM11" && value.format != "FM12" && value.format != "FM15") { throw format_error{"unsupported mission output format"}; }
+  if(value.format != "FM10" && value.format != "FM11" && value.format != "FM12" && value.format != "FM15") {
+    throw format_error{"unsupported mission output format"};
+  }
   bytes out;
-  auto const scalar{[](bytes &target,auto number){
-    using T = decltype(number); auto const bits{static_cast<std::make_unsigned_t<T>>(number)};
-    for(size_t j{0}; j < sizeof(T); ++j) { target.push_back(static_cast<uint8_t>(bits >> (8 * j))); }
+  auto const scalar{[](bytes &target, auto number){
+    using T = decltype(number);
+    auto const bits{static_cast<std::make_unsigned_t<T>>(number)};
+    for(size_t j{0}; j < sizeof(T); ++j) {
+      target.push_back(static_cast<uint8_t>(bits >> (8 * j)));
+    }
   }};
   auto const string{[&](std::string const &text){
-    if(text.size() > 65535) { throw format_error{"mission string exceeds format limit"}; }
-    scalar(out,static_cast<uint16_t>(text.size())); out.insert(out.end(),text.begin(),text.end());
+    if(text.size() > 65535) {
+      throw format_error{"mission string exceeds format limit"};
+    }
+    scalar(out, static_cast<uint16_t>(text.size()));
+    out.insert(out.end(), text.begin(), text.end());
   }};
-  if(!value.recording_source.empty()) { out = {'.','m','i','t'}; string(value.recording_source); }
-  if(value.network_slot) {
-    if(*value.network_slot >= 16) { throw format_error{"invalid network recording slot"}; }
-    out.insert(out.end(),{'F','=','1','2'}); scalar(out,uint32_t{*value.network_slot});
+  if(!value.recording_source.empty()) {
+    out = {'.', 'm', 'i', 't'};
+    string(value.recording_source);
   }
-  out.insert(out.end(),value.format.begin(),value.format.end()); scalar(out,uint16_t{39});
-  out.insert(out.end(),value.header.begin(),value.header.end()); string(value.title); string(value.briefing);
-  auto const record{[&](uint16_t kind,bytes const &payload){
-    if(payload.size() > 65533) { throw format_error{"mission record exceeds format limit"}; }
-    scalar(out,static_cast<uint16_t>(payload.size() + 2)); scalar(out,kind); out.insert(out.end(),payload.begin(),payload.end());
+  if(value.network_slot) {
+    if(*value.network_slot >= 16) {
+      throw format_error{"invalid network recording slot"};
+    }
+    out.insert(out.end(), {'F', '=', '1', '2'});
+    scalar(out, uint32_t{*value.network_slot});
+  }
+  out.insert(out.end(), value.format.begin(), value.format.end());
+  scalar(out, uint16_t{39});
+  out.insert(out.end(), value.header.begin(), value.header.end());
+  string(value.title);
+  string(value.briefing);
+  auto const record{[&](uint16_t kind, bytes const &payload){
+    if(payload.size() > 65533) {
+      throw format_error{"mission record exceeds format limit"};
+    }
+    scalar(out, static_cast<uint16_t>(payload.size() + 2));
+    scalar(out, kind);
+    out.insert(out.end(), payload.begin(), payload.end());
   }};
   auto const aircraft{[&](aircraft_definition const &a){
-    if(a.route.size() > 32 || a.payloads.size() > 12) { throw format_error{"aircraft exceeds route or payload limits"}; }
-    bytes b; scalar(b,a.flags); b.insert(b.end(),{a.side,a.type,a.wing_size_index,a.sortie,static_cast<uint8_t>(a.route.size()),static_cast<uint8_t>(a.payloads.size())});
-    b.insert(b.end(),a.skills.begin(),a.skills.end()); scalar(b,a.fuel); scalar(b,a.start_tick);
-    for(auto const &pair : a.payloads) { scalar(b,pair[0]); scalar(b,pair[1]); }
-    for(auto const &w : a.route) { for(auto v : w.position) { scalar(b,v); } scalar(b,w.speed); scalar(b,w.command); scalar(b,w.argument); }
-    if(value.format == "FM15") { scalar(b,a.initial_waypoint); } record(1,b);
+    if(a.route.size() > 32 || a.payloads.size() > 12) {
+      throw format_error{"aircraft exceeds route or payload limits"};
+    }
+    bytes b;
+    scalar(b, a.flags);
+    b.insert(b.end(), {a.side, a.type, a.wing_size_index, a.sortie, static_cast<uint8_t>(a.route.size()), static_cast<uint8_t>(a.payloads.size())});
+    b.insert(b.end(), a.skills.begin(), a.skills.end());
+    scalar(b, a.fuel);
+    scalar(b, a.start_tick);
+    for(auto const &pair : a.payloads) {
+      scalar(b, pair[0]);
+      scalar(b, pair[1]);
+    }
+    for(auto const &w : a.route) {
+      for(auto v : w.position) {
+        scalar(b, v);
+      }
+      scalar(b, w.speed);
+      scalar(b, w.command);
+      scalar(b, w.argument);
+    }
+    if(value.format == "FM15") {
+      scalar(b, a.initial_waypoint);
+    }
+    record(1, b);
   }};
   size_t index{0};
   for(auto const &r : value.records) {
-    if(r.kind == 1) { if(index < value.aircraft.size()) { aircraft(value.aircraft[index++]); } } else { record(r.kind,r.payload); }
+    if(r.kind == 1) {
+      if(index < value.aircraft.size()) {
+        aircraft(value.aircraft[index++]);
+      }
+    } else {
+      record(r.kind, r.payload);
+    }
   }
   while(index < value.aircraft.size()) {
     aircraft(value.aircraft[index++]);

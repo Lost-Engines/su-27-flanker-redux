@@ -42,19 +42,21 @@ mission_spawner::mission_spawner(world_state &world, game_data const &data, weap
     data{data},
     weapons{weapons} {
   auto const raw{data.image.read(0x462658, angles.size() * 2)};
-  for(size_t i{0}; i < angles.size(); ++i) { angles[i] = binary_view{raw}.read<uint16_t>(i * 2); }
-  allocate_actor = [this](size_t size){ return e.allocate(size); };
-  runway = [](vector3i &, int16_t &, int32_t, vector3s &)->bool { throw format_error{"mission runway selection is not connected"}; };
-  player = [](vector3i const &, int16_t, uint32_t, uint32_t, uint32_t, int16_t, uint32_t){ throw format_error{"mission player construction is not connected"}; };
-  player_view = []{ throw format_error{"mission player camera setup is not connected"}; };
-  player_sound = []{ throw format_error{"mission player audio setup is not connected"}; };
-  player_wingman = [](int32_t){ throw format_error{"mission wingman radio setup is not connected"}; };
-  release_data = [this](uint32_t p){ e.blocks.erase(p); };
-  random = [](int16_t)->int16_t { throw format_error{"mission random source is not connected"}; };
-  register_side = [](uint8_t){ throw format_error{"mission country setup is not connected"}; };
-  schedule = [](uint32_t, uint32_t){ throw format_error{"mission task queue is not connected"}; };
-  initial_spawn = [this](uint32_t task){ spawn(task); };
-  network_slot = []()->uint8_t { throw format_error{"network mission launch is not connected"}; };
+  for(size_t i{0}; i < angles.size(); ++i) {
+    angles[i] = binary_view{raw}.read<uint16_t>(i * 2);
+  }
+  allocate_actor = [this](size_t size){return e.allocate(size);};
+  runway = [](vector3i &, int16_t &, int32_t, vector3s &)->bool {throw format_error{"mission runway selection is not connected"};};
+  player = [](vector3i const &, int16_t, uint32_t, uint32_t, uint32_t, int16_t, uint32_t){throw format_error{"mission player construction is not connected"};};
+  player_view = []{throw format_error{"mission player camera setup is not connected"};};
+  player_sound = []{throw format_error{"mission player audio setup is not connected"};};
+  player_wingman = [](int32_t){throw format_error{"mission wingman radio setup is not connected"};};
+  release_data = [this](uint32_t p){e.blocks.erase(p);};
+  random = [](int16_t)->int16_t {throw format_error{"mission random source is not connected"};};
+  register_side = [](uint8_t){throw format_error{"mission country setup is not connected"};};
+  schedule = [](uint32_t, uint32_t){throw format_error{"mission task queue is not connected"};};
+  initial_spawn = [this](uint32_t task){spawn(task);};
+  network_slot = []()->uint8_t {throw format_error{"network mission launch is not connected"};};
 }
 
 void mission_spawner::prepare(uint32_t const task, aircraft_definition const &flight) {
@@ -138,9 +140,20 @@ void mission_spawner::prepare(uint32_t const task, aircraft_definition const &fl
     e.put<int16_t>(route + 32, 0);
     e.put<int16_t>(route + 34, 1);
     e.set_vector(route + 36, vector3i{0, 64000, 0});
-    if(e.get<uint32_t>(0x4643f8) == 0x30314d46) { e.put<int16_t>(route + 48, 0); e.put<int16_t>(route + 50, 2); e.put<int16_t>(route + 52, 1); e.put<uint8_t>(descriptor + 6, 3); } else {
-      e.put<int16_t>(route + 48, 600); e.put<int16_t>(route + 50, 0); e.put<int16_t>(route + 52, 1);
-      e.set_vector(route + 54, vector3i{0, 64000, 0}); e.put<int16_t>(route + 66, 0); e.put<int16_t>(route + 68, 2); e.put<int16_t>(route + 70, 1); e.put<uint8_t>(descriptor + 6, 4);
+    if(e.get<uint32_t>(0x4643f8) == 0x30314d46) {
+      e.put<int16_t>(route + 48, 0);
+      e.put<int16_t>(route + 50, 2);
+      e.put<int16_t>(route + 52, 1);
+      e.put<uint8_t>(descriptor + 6, 3);
+    } else {
+      e.put<int16_t>(route + 48, 600);
+      e.put<int16_t>(route + 50, 0);
+      e.put<int16_t>(route + 52, 1);
+      e.set_vector(route + 54, vector3i{0, 64000, 0});
+      e.put<int16_t>(route + 66, 0);
+      e.put<int16_t>(route + 68, 2);
+      e.put<int16_t>(route + 70, 1);
+      e.put<uint8_t>(descriptor + 6, 4);
     }
   } else {
     e.put<int16_t>(route + 16, e.get<uint8_t>(task + 0x16));
@@ -166,12 +179,12 @@ void mission_spawner::prepare(uint32_t const task, aircraft_definition const &fl
 void mission_spawner::recover(uint32_t const actor) {
   // 0x407dd0 retires the old aircraft and its attached plumes/trails, then
   // schedules a single replacement with the original route and starting stores.
-  auto const retire{[&](uint32_t p){ e.put(0x4645f8,int64_t{e.get(0x4645f8)} + 1); e.put<uint32_t>(p + 0x87,e.get<uint32_t>(p + 0x87) & ~0x8000U); }};
-  if(e.get<uint32_t>(actor + 0x87) & 0x8000) { retire(actor); }
-  auto p{e.get<uint32_t>(0x482450)};
-  for(size_t n{0}; p; p = e.get<uint32_t>(p + 8),++n) {
-    check_chain(n); auto const kind{actor_class(e,p)};
-    if((kind == 0x300d && e.get<uint32_t>(p + 0xa2) == actor) || (kind == 0x300e && e.get<uint32_t>(p + 0xb7) == actor)) { retire(p); }
+  auto const retire{[&](uint32_t p){
+    e.put(0x4645f8, int64_t{e.get(0x4645f8)} + 1);
+    e.put<uint32_t>(p + 0x87, e.get<uint32_t>(p + 0x87) & ~0x8000U);
+  }};
+  if(e.get<uint32_t>(actor + 0x87) & 0x8000) {
+    retire(actor);
   }
   auto p{e.get<uint32_t>(0x482450)};
   for(size_t n{0}; p; p = e.get<uint32_t>(p + 8), ++n) {
@@ -301,9 +314,16 @@ int32_t mission_spawner::spawn(uint32_t const task) {
     }
     if(target_id) {
       e.set_vector(route, position);
-      if(e.get<uint32_t>(0x4643f8) == 0x30314d46) { e.set_vector(route + 18, target_position); e.set_vector(route + 36, position); } else {
-        target_position[1] = std::max(64000, target_position[1]); e.set_vector(route + 18, target_position);
-        auto return_position{position}; return_position[1] = 96000; e.set_vector(route + 36, return_position); e.set_vector(route + 54, position);
+      if(e.get<uint32_t>(0x4643f8) == 0x30314d46) {
+        e.set_vector(route + 18, target_position);
+        e.set_vector(route + 36, position);
+      } else {
+        target_position[1] = std::max(64000, target_position[1]);
+        e.set_vector(route + 18, target_position);
+        auto return_position{position};
+        return_position[1] = 96000;
+        e.set_vector(route + 36, return_position);
+        e.set_vector(route + 54, position);
       }
     }
   }
@@ -341,9 +361,16 @@ int32_t mission_spawner::spawn(uint32_t const task) {
         bytes[j] = e.get<uint8_t>(descriptor + j);
       }
       construct_ai_aircraft(e, actor, position, heading, definition, bytes, route, e.get<int16_t>(task + 0x18), member ? previous : 0, data, weapons);
-      if(!member) { e.put<int16_t>(actor + 0x175, previous ? e.get<int16_t>(previous + 0x10) : 0); } else if(e.get<uint32_t>(previous + 0x7f) == 255) { e.put<uint32_t>(actor + 0x7f, 330); }
-      e.put<uint8_t>(task + 0x17, index + 1); e.put(actor + 0x188, 3 - (skill & 3));
-      for(uint32_t j{0}; j < 3; ++j) { e.put<uint8_t>(actor + 0xae + j, e.get<uint8_t>(actor + 0xae + index + j)); }
+      if(!member) {
+        e.put<int16_t>(actor + 0x175, previous ? e.get<int16_t>(previous + 0x10) : 0);
+      } else if(e.get<uint32_t>(previous + 0x7f) == 255) {
+        e.put<uint32_t>(actor + 0x7f, 330);
+      }
+      e.put<uint8_t>(task + 0x17, index + 1);
+      e.put(actor + 0x188, 3 - (skill & 3));
+      for(uint32_t j{0}; j < 3; ++j) {
+        e.put<uint8_t>(actor + 0xae + j, e.get<uint8_t>(actor + 0xae + index + j));
+      }
       note_player_member(actor);
     }
     if(replacement) {

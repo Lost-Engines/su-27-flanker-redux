@@ -36,29 +36,46 @@ public:
 
 flanker::flight::controls read_controls(binary_reader &r) {
   flanker::flight::controls c;
-  c.pitch = r.read<int16_t>(); c.roll = r.read<int16_t>(); c.rudder = r.read<int16_t>(); c.throttle = r.read<int16_t>();
-  c.trim_roll = r.read<int16_t>(); c.trim_pitch = r.read<int16_t>(); c.trim_rudder = r.read<int16_t>();
-  c.held = r.read<uint16_t>(); c.trim_held = r.read<uint16_t>();
-  c.left_throttle = r.read<int16_t>(); c.right_throttle = r.read<int16_t>();
-  c.pitch_step = r.read<int16_t>(); c.pitch_acceleration = r.read<int16_t>();
+  c.pitch = r.read<int16_t>();
+  c.roll = r.read<int16_t>();
+  c.rudder = r.read<int16_t>();
+  c.throttle = r.read<int16_t>();
+  c.trim_roll = r.read<int16_t>();
+  c.trim_pitch = r.read<int16_t>();
+  c.trim_rudder = r.read<int16_t>();
+  c.held = r.read<uint16_t>();
+  c.trim_held = r.read<uint16_t>();
+  c.left_throttle = r.read<int16_t>();
+  c.right_throttle = r.read<int16_t>();
+  c.pitch_step = r.read<int16_t>();
+  c.pitch_acceleration = r.read<int16_t>();
   return c;
 }
 
 void write_controls(writer &w, flanker::flight::controls const &c) {
-  for(auto const v : {c.pitch, c.roll, c.rudder, c.throttle, c.trim_roll, c.trim_pitch, c.trim_rudder}) { w.put(v); }
-  w.put(c.held); w.put(c.trim_held);
-  for(auto const v : {c.left_throttle, c.right_throttle, c.pitch_step, c.pitch_acceleration}) { w.put(v); }
+  for(auto const v : {c.pitch, c.roll, c.rudder, c.throttle, c.trim_roll, c.trim_pitch, c.trim_rudder}) {
+    w.put(v);
+  }
+  w.put(c.held);
+  w.put(c.trim_held);
+  for(auto const v : {c.left_throttle, c.right_throttle, c.pitch_step, c.pitch_acceleration}) {
+    w.put(v);
+  }
 }
 
 flanker::flight::weather_words read_weather(binary_reader &r) {
   flanker::flight::weather_words weather;
-  for(auto &value : weather) { value = r.read<int16_t>(); }
+  for(auto &value : weather) {
+    value = r.read<int16_t>();
+  }
   return weather;
 }
 
 flanker::flight::engines read_engines(binary_reader &r) {
   flanker::flight::engines e;
-  e.fuel = r.read<int32_t>(); e.dry_limit = r.read<int32_t>(); e.wet_limit = r.read<int32_t>();
+  e.fuel = r.read<int32_t>();
+  e.dry_limit = r.read<int32_t>();
+  e.wet_limit = r.read<int32_t>();
   for(auto *values : {&e.thrust, &e.rpm, &e.temperature, &e.drag}) {
     for(auto &value : *values) {
       value = r.read<int32_t>();
@@ -73,7 +90,9 @@ flanker::flight::engines read_engines(binary_reader &r) {
 }
 
 void write_engines(writer &w, flanker::flight::engines const &e) {
-  w.put(e.fuel); w.put(e.dry_limit); w.put(e.wet_limit);
+  w.put(e.fuel);
+  w.put(e.dry_limit);
+  w.put(e.wet_limit);
   for(auto const *values : {&e.thrust, &e.rpm, &e.temperature, &e.drag}) {
     for(auto const value : *values) {
       w.put(value);
@@ -100,18 +119,29 @@ bytes evaluate(uint32_t const kind, binary_view const input, flanker::flight::en
   case 2:
     {
     std::array<int16_t, 4> calibration;
-    for(auto &value : calibration) { value = r.read<int16_t>(); }
+    for(auto &value : calibration) {
+      value = r.read<int16_t>();
+    }
     w.put(flanker::flight::joystick_response(calibration, r.read<int16_t>()));
     break;
   }
-  case 3: {
+  case 3:
+    {
     auto const weather{flanker::flight::derive_weather(read_weather(r), sines)};
-    int32_t const altitude{r.read<int32_t>()}, speed{r.read<int32_t>()}, y{r.read<int32_t>()};
+    int32_t const altitude{r.read<int32_t>()};
+    int32_t const speed{r.read<int32_t>()};
+    int32_t const y{r.read<int32_t>()};
     auto const [mach, density]{flanker::flight::air_data(weather, altitude, speed)};
     auto const [turbulence, wind]{flanker::flight::wind_at(weather, y)};
-    for(auto const value : weather) { w.put(value); }
-    w.put(mach); w.put(density); w.put(turbulence);
-    for(auto const value : wind) { w.put(value); }
+    for(auto const value : weather) {
+      w.put(value);
+    }
+    w.put(mach);
+    w.put(density);
+    w.put(turbulence);
+    for(auto const value : wind) {
+      w.put(value);
+    }
     break;
   }
   case 4:
@@ -134,8 +164,12 @@ bytes evaluate(uint32_t const kind, binary_view const input, flanker::flight::en
     int32_t const mach{r.read<int32_t>()};
     std::array<size_t, 2> const indices{r.read<uint32_t>(), r.read<uint32_t>()};
     auto const result{flanker::flight::aerodynamic_coefficients(tables, mach, indices)};
-    for(auto const value : result.coefficients) { w.put(value); }
-    for(auto const value : result.segments) { w.put(static_cast<uint32_t>(value)); }
+    for(auto const value : result.coefficients) {
+      w.put(value);
+    }
+    for(auto const value : result.segments) {
+      w.put(static_cast<uint32_t>(value));
+    }
     break;
   }
   case 6:
@@ -143,25 +177,42 @@ bytes evaluate(uint32_t const kind, binary_view const input, flanker::flight::en
   case 8:
     {
     auto environment{motion};
-    environment.side_coefficient = r.read<int32_t>(); environment.rudder = r.read<int32_t>();
-    environment.ground_height = r.read<int32_t>(); environment.ground_origin = r.read<int32_t>();
-    for(auto &value : environment.wheel_offset) { value = r.read<int16_t>(); }
+    environment.side_coefficient = r.read<int32_t>();
+    environment.rudder = r.read<int32_t>();
+    environment.ground_height = r.read<int32_t>();
+    environment.ground_origin = r.read<int32_t>();
+    for(auto &value : environment.wheel_offset) {
+      value = r.read<int16_t>();
+    }
     flanker::flight::detail::player_state p;
     auto const data{r.take(p.data.size())};
     std::copy(data.begin(), data.end(), p.data.begin());
-    if(kind == 6) { flanker::flight::detail::body_transform(p, environment); } else { flanker::flight::detail::movement(p, environment, kind == 7); }
+    if(kind == 6) {
+      flanker::flight::detail::body_transform(p, environment);
+    } else {
+      flanker::flight::detail::movement(p, environment, kind == 7);
+    }
     w.data.assign(p.data.begin(), p.data.end());
     break;
   }
   case 9:
   case 10:
-  case 11: {
+  case 11:
+    {
     flanker::flight::detail::environment environment{image};
-    int32_t const bound{r.read<int32_t>()}, invalid{r.read<int32_t>()}, surface{r.read<int32_t>()};
+    int32_t const bound{r.read<int32_t>()};
+    int32_t const invalid{r.read<int32_t>()};
+    int32_t const surface{r.read<int32_t>()};
     environment.home_distance = r.read<int32_t>();
-    environment.terrain_bound = [bound](flanker::flight::detail::player_state const &){ return bound; };
-    environment.ground_invalid = [invalid](flanker::flight::detail::player_state const &){ return invalid != 0; };
-    environment.landing_surface = [surface](flanker::flight::detail::player_state const &){ return surface; };
+    environment.terrain_bound = [bound](flanker::flight::detail::player_state const &){
+      return bound;
+    };
+    environment.ground_invalid = [invalid](flanker::flight::detail::player_state const &){
+      return invalid != 0;
+    };
+    environment.landing_surface = [surface](flanker::flight::detail::player_state const &){
+      return surface;
+    };
     auto const count{r.read<uint32_t>()};
     if(count > 64) {
       throw format_error{"too many flight fixture blocks"};
@@ -177,10 +228,16 @@ bytes evaluate(uint32_t const kind, binary_view const input, flanker::flight::en
     auto const data{r.take(p.data.size())};
     std::copy(data.begin(), data.end(), p.data.begin());
     int32_t result{0};
-    if(kind == 9) { flanker::flight::detail::preparation(p, environment); } else if(kind == 10) { result = flanker::flight::detail::dynamics(p, environment); } else {
+    if(kind == 9) {
+      flanker::flight::detail::preparation(p, environment);
+    } else if(kind == 10) {
+      result = flanker::flight::detail::dynamics(p, environment);
+    } else {
       int32_t const fuel{r.read<int32_t>()};
       auto const payload_count{r.read<uint32_t>()};
-      if(payload_count > 12) { throw format_error{"too many fixture payloads"}; }
+      if(payload_count > 12) {
+        throw format_error{"too many fixture payloads"};
+      }
       std::vector<flanker::flight::detail::payload_load> payloads;
       for(size_t i{0}; i < payload_count; ++i) {
         payloads.push_back({r.read<uint16_t>(), r.read<int32_t>(), r.read<uint8_t>()});
@@ -201,21 +258,40 @@ bytes evaluate(uint32_t const kind, binary_view const input, flanker::flight::en
     }
     break;
   }
-  case 12: {
+  case 12:
+    {
     flanker::flight::controller c;
-    c.enabled = r.read<uint16_t>(); c.active = r.read<uint16_t>();
-    c.bank_gain = r.read<int16_t>(); c.pitch_gain = r.read<int16_t>();
-    c.target_pitch = r.read<int16_t>(); c.target_bank = r.read<int16_t>();
-    for(auto &v : c.correction) { v = r.read<int16_t>(); }
-    for(auto &v : c.output) { v = r.read<int16_t>(); }
+    c.enabled = r.read<uint16_t>();
+    c.active = r.read<uint16_t>();
+    c.bank_gain = r.read<int16_t>();
+    c.pitch_gain = r.read<int16_t>();
+    c.target_pitch = r.read<int16_t>();
+    c.target_bank = r.read<int16_t>();
+    for(auto &v : c.correction) {
+      v = r.read<int16_t>();
+    }
+    for(auto &v : c.output) {
+      v = r.read<int16_t>();
+    }
     c.target_altitude = r.read<int32_t>();
     flanker::flight::controls manual;
-    manual.pitch = r.read<int16_t>(); manual.roll = r.read<int16_t>(); manual.rudder = r.read<int16_t>(); manual.throttle = r.read<int16_t>();
+    manual.pitch = r.read<int16_t>();
+    manual.roll = r.read<int16_t>();
+    manual.rudder = r.read<int16_t>();
+    manual.throttle = r.read<int16_t>();
     flanker::flight::controller_sample sample;
-    sample.system_flags = r.read<uint32_t>(); sample.damage = r.read<uint32_t>();
-    sample.altitude = r.read<int32_t>(); sample.bank = r.read<int32_t>(); sample.pitch = r.read<int32_t>();
-    sample.pitch_acceleration = r.read<int32_t>(); sample.precise_speed = r.read<int32_t>(); sample.speed = r.read<int32_t>();
-    sample.roll_rate = r.read<int16_t>(); sample.pitch_rate = r.read<int16_t>(); sample.angle_of_attack = r.read<int16_t>(); sample.vertical_basis = r.read<int16_t>();
+    sample.system_flags = r.read<uint32_t>();
+    sample.damage = r.read<uint32_t>();
+    sample.altitude = r.read<int32_t>();
+    sample.bank = r.read<int32_t>();
+    sample.pitch = r.read<int32_t>();
+    sample.pitch_acceleration = r.read<int32_t>();
+    sample.precise_speed = r.read<int32_t>();
+    sample.speed = r.read<int32_t>();
+    sample.roll_rate = r.read<int16_t>();
+    sample.pitch_rate = r.read<int16_t>();
+    sample.angle_of_attack = r.read<int16_t>();
+    sample.vertical_basis = r.read<int16_t>();
     c.update(manual, sample, sines);
     w.put(c.enabled);
     w.put(c.active);
@@ -235,16 +311,35 @@ bytes evaluate(uint32_t const kind, binary_view const input, flanker::flight::en
     }
     break;
   }
-  case 13: {
+  case 13:
+    {
     flanker::flight::actuators a;
-    a.desired = r.read<uint16_t>(); a.changing = r.read<uint16_t>(); a.tick = r.read<int32_t>();
-    for(auto &v : a.values) { v = r.read<int16_t>(); }
+    a.desired = r.read<uint16_t>();
+    a.changing = r.read<uint16_t>();
+    a.tick = r.read<int32_t>();
+    for(auto &v : a.values) {
+      v = r.read<int16_t>();
+    }
     flanker::flight::actuator_values limits;
-    for(auto &v : limits) { v = r.read<int16_t>(); }
-    auto const operation{r.read<uint32_t>()}; auto const mask{r.read<uint16_t>()}; auto const tick{r.read<int32_t>()};
-    if(operation == 4) { a.update(tick, limits); } else if(operation < 4) { a.change(static_cast<flanker::flight::actuator_change>(operation), mask, tick, limits); } else { throw format_error{"unknown actuator fixture operation"}; }
-    w.put(a.desired); w.put(a.changing); w.put(a.tick);
-    for(auto const v : a.values) { w.put(v); }
+    for(auto &v : limits) {
+      v = r.read<int16_t>();
+    }
+    auto const operation{r.read<uint32_t>()};
+    auto const mask{r.read<uint16_t>()};
+    auto const tick{r.read<int32_t>()};
+    if(operation == 4) {
+      a.update(tick, limits);
+    } else if(operation < 4) {
+      a.change(static_cast<flanker::flight::actuator_change>(operation), mask, tick, limits);
+    } else {
+      throw format_error{"unknown actuator fixture operation"};
+    }
+    w.put(a.desired);
+    w.put(a.changing);
+    w.put(a.tick);
+    for(auto const v : a.values) {
+      w.put(v);
+    }
     break;
   }
   default:

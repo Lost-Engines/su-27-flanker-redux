@@ -6,7 +6,9 @@ namespace flanker::simulation::detail {
 /// Storage for native stack records used by address-based interfaces.
 class temporary_state {
 public:
-  temporary_state(world_state &world, size_t size) : world{world}, pointer{world.allocate_temporary(size)} {}
+  temporary_state(world_state &world, size_t size)
+    : world{world},
+      pointer{world.allocate_temporary(size)} {}
   ~temporary_state() {
     world.blocks.erase(pointer);
   }

@@ -50,9 +50,11 @@ int time_lighting::update(lighting_state &s, int32_t time, std::function<void()>
       destination->tick = entry->tick;
     }
   }
-  int32_t const elapsed{(time - s.first.tick) >> 4}, duration{(s.last.tick - s.first.tick) >> 4};
+  int32_t const elapsed{(time - s.first.tick) >> 4};
+  int32_t const duration{(s.last.tick - s.first.tick) >> 4};
   auto const interpolate{[&]<typename type>(size_t offset){
-    int32_t const a{binary_view{s.first.record}.read<type>(offset)}, b{binary_view{s.last.record}.read<type>(offset)};
+    int32_t const a{binary_view{s.first.record}.read<type>(offset)};
+    int32_t const b{binary_view{s.last.record}.read<type>(offset)};
     return a + divide(narrow32(int64_t{b - a} * elapsed), duration);
   }};
   s.diffuse = narrow16(interpolate.operator()<int16_t>(2));
@@ -101,7 +103,13 @@ int32_t time_lighting::panel_brightness(uint32_t time) const {
   uint32_t const second{(time % static_cast<uint32_t>(day_ticks)) >> 4};
   int32_t brightness{8192};
   if(second <= static_cast<uint32_t>(daylight[3])) {
-    if(second > static_cast<uint32_t>(daylight[2])) { brightness = divide(narrow32((int64_t{second} - daylight[2]) * 8192), daylight[2] - daylight[3]) + 16384; } else if(second > static_cast<uint32_t>(daylight[1])) { brightness = 16384; } else if(second > static_cast<uint32_t>(daylight[0])) { brightness = divide(narrow32((int64_t{second} - daylight[0]) * 8192), daylight[1] - daylight[0]) + 8192; }
+    if(second > static_cast<uint32_t>(daylight[2])) {
+      brightness = divide(narrow32((int64_t{second} - daylight[2]) * 8192), daylight[2] - daylight[3]) + 16384;
+    } else if(second > static_cast<uint32_t>(daylight[1])) {
+      brightness = 16384;
+    } else if(second > static_cast<uint32_t>(daylight[0])) {
+      brightness = divide(narrow32((int64_t{second} - daylight[0]) * 8192), daylight[1] - daylight[0]) + 8192;
+    }
   }
   return brightness & 0x7f00;
 }
@@ -129,13 +137,28 @@ void palette_effects::frame(lighting_state &lighting, int16_t g_load, int32_t gl
     }
     return;
   }
-  if(special_active) { special_active = false; if(!changed) { upload(lighting.palette); } }
-  if(g_load == 0) { filtered_g = 0; } else {
-    if(filtered_g < 1) { delta = narrow16(delta >> (delta < 0 ? 2 : 4)); } else { delta = narrow16(delta >> (delta < 1 ? 3 : 1)); }
+  if(special_active) {
+    special_active = false;
+    if(!changed) {
+      upload(lighting.palette);
+    }
+  }
+  if(g_load == 0) {
+    filtered_g = 0;
+  } else {
+    if(filtered_g < 1) {
+      delta = narrow16(delta >> (delta < 0 ? 2 : 4));
+    } else {
+      delta = narrow16(delta >> (delta < 1 ? 3 : 1));
+    }
     filtered_g = narrow32(int64_t{filtered_g} + delta);
   }
   int16_t amount{0};
-  if(filtered_g > 896) { amount = filtered_g < 1153 ? narrow16(divide(narrow16(filtered_g - 896) * 16384, 426)) : 9830; } else if(filtered_g < -256) { amount = filtered_g > -449 ? narrow16(divide(narrow16(filtered_g + 256) * 16384, 320)) : -9830; }
+  if(filtered_g > 896) {
+    amount = filtered_g < 1153 ? narrow16(divide(narrow16(filtered_g - 896) * 16384, 426)) : 9830;
+  } else if(filtered_g < -256) {
+    amount = filtered_g > -449 ? narrow16(divide(narrow16(filtered_g + 256) * 16384, 320)) : -9830;
+  }
   if(changed || previous_g != amount || previous_glare != glare) {
     previous_glare = narrow16(glare);
     previous_g = amount;

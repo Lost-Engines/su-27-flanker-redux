@@ -31,11 +31,26 @@ std::pair<int16_t, int32_t> air_data(weather_words const &weather, int32_t const
 
 std::pair<int16_t, vector3s> wind_at(weather_words const &weather, int32_t const altitude) {
   int16_t turbulence{0};
-  if(altitude > 0x40d80 && altitude <= 0x42680) { turbulence = weather[6]; } else if(altitude > 0x11300 && altitude <= 0x14500) { turbulence = weather[5]; } else if(altitude > 0x140 && altitude <= 0x640) { turbulence = weather[7]; }
+  if(altitude > 0x40d80 && altitude <= 0x42680) {
+    turbulence = weather[6];
+  } else if(altitude > 0x11300 && altitude <= 0x14500) {
+    turbulence = weather[5];
+  } else if(altitude > 0x140 && altitude <= 0x640) {
+    turbulence = weather[7];
+  }
   vector3s wind;
   for(size_t i{0}; i < wind.size(); ++i) {
-    int16_t const low{weather[11 + i]}, high{weather[8 + i]};
-    if(altitude > 0x8500) { wind[i] = high; } else if(altitude > 0x800) { wind[i] = narrow16(low + (narrow16(high - low) * narrow16(altitude >> 1) >> 14)); } else if(altitude < 0x201) { wind[i] = narrow16(low * narrow16(shift_left(altitude, 3)) >> 14); } else { wind[i] = low; }
+    int16_t const low{weather[11 + i]};
+    int16_t const high{weather[8 + i]};
+    if(altitude > 0x8500) {
+      wind[i] = high;
+    } else if(altitude > 0x800) {
+      wind[i] = narrow16(low + (narrow16(high - low) * narrow16(altitude >> 1) >> 14));
+    } else if(altitude < 0x201) {
+      wind[i] = narrow16(low * narrow16(shift_left(altitude, 3)) >> 14);
+    } else {
+      wind[i] = low;
+    }
   }
   return {turbulence, wind};
 }

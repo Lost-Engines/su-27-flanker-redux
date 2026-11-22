@@ -15,9 +15,14 @@ auto network_menu::value() const->peer_options {
   result.host = host;
   auto address{dialog.get(1002).value};
   if(auto const colon{address.rfind(':')}; colon != std::string::npos) {
-    auto const port{address.substr(colon + 1)}; unsigned number{}; auto const parsed{std::from_chars(port.data(),port.data() + port.size(),number)};
-    if(parsed.ec != std::errc{} || parsed.ptr != port.data() + port.size() || number == 0 || number > 65535) { throw format_error{"Enter an address with a valid port"}; }
-    result.port = static_cast<uint16_t>(number); address.resize(colon);
+    auto const port{address.substr(colon + 1)};
+    unsigned number{0};
+    auto const parsed{std::from_chars(port.data(), port.data() + port.size(), number)};
+    if(parsed.ec != std::errc{} || parsed.ptr != port.data() + port.size() || number == 0 || number > 65535) {
+      throw format_error{"Enter an address with a valid port"};
+    }
+    result.port = static_cast<uint16_t>(number);
+    address.resize(colon);
   }
   result.server = address;
   result.local_port = result.host ? result.port : 0;
@@ -47,7 +52,10 @@ auto network_menu::update(window const &source)->action {
   return action::none;
 }
 void network_menu::draw(framebuffer &target) const {
-  gui::painter p{target}; dialog.draw(p);
-  if(!notice.empty()) { p.text(dialog.area.x + 8,dialog.area.y + dialog.area.height - 15,notice,gui::black,dialog.area.width - 16); }
+  gui::painter p{target};
+  dialog.draw(p);
+  if(!notice.empty()) {
+    p.text(dialog.area.x + 8, dialog.area.y + dialog.area.height - 15, notice, gui::black, dialog.area.width - 16);
+  }
 }
 } // namespace flanker

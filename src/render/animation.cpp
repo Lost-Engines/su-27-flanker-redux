@@ -74,7 +74,14 @@ void model_animation::player(aircraft_appearance &a, shape_pose &pose, player_ap
   p[15] = a.airborne ? 1024 : a.alpha;
   p[17] = a.mach;
   if(input.cache) {
-    if(input.cache_valid) { pose.transform.basis = input.cache->basis; pose.transform.position = input.cache->position; } else { input.cache->basis = pose.transform.basis; input.cache->position = pose.transform.position; input.cache_valid = true; }
+    if(input.cache_valid) {
+      pose.transform.basis = input.cache->basis;
+      pose.transform.position = input.cache->position;
+    } else {
+      input.cache->basis = pose.transform.basis;
+      input.cache->position = pose.transform.position;
+      input.cache_valid = true;
+    }
   }
 }
 

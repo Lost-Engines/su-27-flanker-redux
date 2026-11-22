@@ -22,7 +22,9 @@ bytes read(std::ifstream &s, size_t n) {
   return b;
 }
 void append(bytes &b, uint32_t v) {
-  for(size_t j{0}; j < 4; ++j) { b.push_back(static_cast<uint8_t>(v >> (j * 8))); }
+  for(size_t j{0}; j < 4; ++j) {
+    b.push_back(static_cast<uint8_t>(v >> (j * 8)));
+  }
 }
 } // anonymous namespace
 int main(int argc, char const *const *argv) {
@@ -37,16 +39,49 @@ int main(int argc, char const *const *argv) {
     }
     size_t count{0};
     while(stream.peek() != std::char_traits<char>::eof()) {
-      auto const h{read(stream, 8)}, before{read(stream, binary_view{h}.read<uint32_t>(0))}, expected{read(stream, binary_view{h}.read<uint32_t>(4))}; binary_reader r{binary_view{before}};
-      auto const op{r.read<uint32_t>()}, state{r.read<uint32_t>()}, case_id{r.read<uint32_t>()}; std::array<uint32_t,3> args; for(auto &v : args) { v = r.read<uint32_t>(); }
-      auto const missile{r.read<uint32_t>()}, shell{r.read<uint32_t>()}, trail{r.read<uint32_t>()};
-      flanker::simulation::detail::world_state e{image}; e.blocks.clear(); auto const n{r.read<uint32_t>()}; if(n > 1024) { throw format_error{"too many weapon blocks"}; }
-      for(uint32_t j{0}; j < n; ++j) { auto const p{r.read<uint32_t>()}, len{r.read<uint32_t>()}; auto const b{r.take(len)}; e.blocks.emplace(p, bytes{b.begin(), b.end()}); } r.done();
-      flanker::simulation::detail::surface_weapons weapons{e}; std::vector<std::array<uint32_t,12>> events;
-      auto const record{[&](std::initializer_list<int64_t> values){ std::array<uint32_t,12> event{}; size_t j{0}; for(auto v : values) { event[j++] = static_cast<uint32_t>(v); } events.push_back(event); }};
-      weapons.register_actor = [&](uint32_t actor){ record({0,actor}); };
-      weapons.schedule_reload = [&](int16_t id, uint32_t mount, int32_t delay){ record({4,id,mount,delay}); };
-      weapons.trail = [&](uint32_t parent,uint8_t colour,uint8_t width,int32_t extent,uint8_t flags){ record({3,parent,colour,width,extent,flags}); return trail; };
+      auto const h{read(stream, 8)};
+      auto const before{read(stream, binary_view{h}.read<uint32_t>(0))};
+      auto const expected{read(stream, binary_view{h}.read<uint32_t>(4))};
+      binary_reader r{binary_view{before}};
+      auto const op{r.read<uint32_t>()};
+      auto const state{r.read<uint32_t>()};
+      auto const case_id{r.read<uint32_t>()};
+      std::array<uint32_t, 3> args;
+      for(auto &v : args) {
+        v = r.read<uint32_t>();
+      }
+      auto const missile{r.read<uint32_t>()};
+      auto const shell{r.read<uint32_t>()};
+      auto const trail{r.read<uint32_t>()};
+      flanker::simulation::detail::world_state e{image};
+      e.blocks.clear();
+      auto const n{r.read<uint32_t>()};
+      if(n > 1024) {
+        throw format_error{"too many weapon blocks"};
+      }
+      for(uint32_t j{0}; j < n; ++j) {
+        auto const p{r.read<uint32_t>()};
+        auto const len{r.read<uint32_t>()};
+        auto const b{r.take(len)};
+        e.blocks.emplace(p, bytes{b.begin(), b.end()});
+      }
+      r.done();
+      flanker::simulation::detail::surface_weapons weapons{e};
+      std::vector<std::array<uint32_t, 12>> events;
+      auto const record{[&](std::initializer_list<int64_t> values){
+        std::array<uint32_t, 12> event{};
+        size_t j{0};
+        for(auto v : values) {
+          event[j++] = static_cast<uint32_t>(v);
+        }
+        events.push_back(event);
+      }};
+      weapons.register_actor = [&](uint32_t actor){record({0, actor});};
+      weapons.schedule_reload = [&](int16_t id, uint32_t mount, int32_t delay){record({4, id, mount, delay});};
+      weapons.trail = [&](uint32_t parent, uint8_t colour, uint8_t width, int32_t extent, uint8_t flags){
+        record({3, parent, colour, width, extent, flags});
+        return trail;
+      };
       weapons.projectile = [&](flanker::simulation::detail::surface_shot const &shot){
         auto const &v{shot.direction};
         if(shot.missile) {
@@ -115,12 +150,29 @@ int main(int argc, char const *const *argv) {
         }
       }
       if(actual != expected) {
-        size_t at{0}; while(at < std::min(actual.size(),expected.size()) && actual[at] == expected[at]) { ++at; }
-        std::cerr << "surface weapon case " << count << " op " << op << " differs at " << at << " size " << actual.size() << '/' << expected.size(); size_t offset{0};
-        for(auto const &[p,b] : e.blocks) { if(at >= offset && at < offset + b.size()) { std::cerr << " address 0x" << std::hex << (p + at - offset) << std::dec; } offset += b.size(); }
-        std::cerr << '\n'; for(size_t j{at}; j < std::min(at + 32,std::min(actual.size(),expected.size())); ++j) { std::cerr << j << ": " << int{actual[j]} << '/' << int{expected[j]} << '\n'; } return EXIT_FAILURE;
-      } ++count;
+        size_t at{0};
+        while(at < std::min(actual.size(), expected.size()) && actual[at] == expected[at]) {
+          ++at;
+        }
+        std::cerr << "surface weapon case " << count << " op " << op << " differs at " << at << " size " << actual.size() << '/' << expected.size();
+        size_t offset{0};
+        for(auto const &[p, b] : e.blocks) {
+          if(at >= offset && at < offset + b.size()) {
+            std::cerr << " address 0x" << std::hex << (p + at - offset) << std::dec;
+          }
+          offset += b.size();
+        }
+        std::cerr << '\n';
+        for(size_t j{at}; j < std::min(at + 32, std::min(actual.size(), expected.size())); ++j) {
+          std::cerr << j << ": " << int{actual[j]} << '/' << int{expected[j]} << '\n';
+        }
+        return EXIT_FAILURE;
+      }
+      ++count;
     }
     std::cout << count << " surface weapon operations matched\n";
-  } catch(std::exception const &e) { std::cerr << e.what() << '\n'; return EXIT_FAILURE; }
+  } catch(std::exception const &e) {
+    std::cerr << e.what() << '\n';
+    return EXIT_FAILURE;
+  }
 }

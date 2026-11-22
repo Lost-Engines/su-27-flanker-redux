@@ -2,16 +2,25 @@
 #include <iostream>
 #include "simulation/mission_runtime.h"
 
-int main(int argc,char **argv) {
+int main(int argc, char **argv) {
   using flanker::decode_mission;
   using flanker::format_error;
   using flanker::game_data;
   using flanker::read_file;
   try {
-    if(argc != 3) { throw std::invalid_argument{"usage: flanker_recovery_flight_check ASSETS MISSION"}; }
-    game_data data{argv[1]}; auto scenario{decode_mission(read_file(argv[2]))}; scenario.header[14] |= 4;
-    flanker::simulation::mission_runtime live{data,scenario};
-    auto const advance{[&](int ticks){ for(int i{0}; i < ticks * 8; ++i) { live.step(); } live.take_events(); }};
+    if(argc != 3) {
+      throw std::invalid_argument{"usage: flanker_recovery_flight_check ASSETS MISSION"};
+    }
+    game_data data{argv[1]};
+    auto scenario{decode_mission(read_file(argv[2]))};
+    scenario.header[14] |= 4;
+    flanker::simulation::mission_runtime live{data, scenario};
+    auto const advance{[&](int ticks){
+      for(int i{0}; i < ticks * 8; ++i) {
+        live.step();
+      }
+      live.take_events();
+    }};
     advance(256);
     if(!live.player_present() || live.can_recover()) {
       throw format_error{"unexpected recovery availability before ejection"};
@@ -33,9 +42,16 @@ int main(int argc,char **argv) {
       throw format_error{"replacement player did not become active"};
     }
     advance(256);
-    flanker::simulation::mission_runtime loaded{data,live.saved_mission()};
-    for(int i{0}; i < 64 * 8; ++i) { loaded.step(); }
-    if(!loaded.player_present()) { throw format_error{"saved recovered aircraft was lost"}; }
+    flanker::simulation::mission_runtime loaded{data, live.saved_mission()};
+    for(int i{0}; i < 64 * 8; ++i) {
+      loaded.step();
+    }
+    if(!loaded.player_present()) {
+      throw format_error{"saved recovered aircraft was lost"};
+    }
     std::cout << "Ejection, recovery, continued flight, save and reload passed\n";
-  } catch(std::exception const &error) { std::cerr << error.what() << '\n'; return EXIT_FAILURE; }
+  } catch(std::exception const &error) {
+    std::cerr << error.what() << '\n';
+    return EXIT_FAILURE;
+  }
 }

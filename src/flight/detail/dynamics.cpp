@@ -27,8 +27,11 @@ int32_t tail_slide(player_state &p, environment &e, int32_t const old_aoa_absolu
     p.set_basis(0x276, high);
     p.set_basis(0x2a6, transpose(high));
   }
-  int32_t aoa{p.get<int16_t>(0xeb)}, acceleration{0};
-  if(old_aoa_absolute < 1820) { acceleration = scaled(aoa + p.get(0x1dc), 7433, 12); } else {
+  int32_t aoa{p.get<int16_t>(0xeb)};
+  int32_t acceleration{0};
+  if(old_aoa_absolute < 1820) {
+    acceleration = scaled(aoa + p.get(0x1dc), 7433, 12);
+  } else {
     acceleration = 8967 - scaled(old_aoa_absolute, 20176, 12);
     if(aoa < 0) {
       acceleration = -acceleration;
@@ -157,7 +160,9 @@ int32_t normal_flight(player_state &p, environment &e) {
   int32_t const rudder{e.get<int16_t>(0x481b74)};
   int32_t const damage{e.get(0x4820e0)};
   int32_t target{0};
-  if(damage & 0x800) { target = -scaled(mul(pitch, e.get(0x463ce8)), 4, 14); } else {
+  if(damage & 0x800) {
+    target = -scaled(mul(pitch, e.get(0x463ce8)), 4, 14);
+  } else {
     int32_t demand{-mul(scaled(scaled(p.get(0x310), pitch, 13), divide(shift_left(e.get(0x463ccc), 12), 11500), 12), p.get(0x32c)) >> 14};
     demand = std::clamp(demand, -384, 1664);
     target = divide(shift_left(divide(shift_left(demand, 10), p.get(0x31c)), 12), e.get(0x463cd4));
@@ -194,9 +199,16 @@ int32_t normal_flight(player_state &p, environment &e) {
   case 2:
     {
     int32_t const rate{p.get(0x1ec) + scaled((((target - p.get<int16_t>(0xeb)) >> 1) - p.get(0x1ec)) >> 4, authority, 14)};
-    p.put(0x1ec, std::clamp(rate, -910, 910)); p.put<int16_t>(0xeb, p.get<int16_t>(0xeb) + (p.get(0x1ec) >> 4));
-    if(pressure >= 293) { p.put(0x1d8, 1); } else if(pressure < 71) { p.put(0x1d8, 3); }
-    if((p.get<int16_t>(0xeb) > 1183 && narrow16(std::abs(int{p.get<int16_t>(0xed)})) > 546) || p.get<int16_t>(0xeb) < -1137) { p.put(0x1d8, 4); }
+    p.put(0x1ec, std::clamp(rate, -910, 910));
+    p.put<int16_t>(0xeb, p.get<int16_t>(0xeb) + (p.get(0x1ec) >> 4));
+    if(pressure >= 293) {
+      p.put(0x1d8, 1);
+    } else if(pressure < 71) {
+      p.put(0x1d8, 3);
+    }
+    if((p.get<int16_t>(0xeb) > 1183 && narrow16(std::abs(int{p.get<int16_t>(0xed)})) > 546) || p.get<int16_t>(0xeb) < -1137) {
+      p.put(0x1d8, 4);
+    }
     roll_help = -p.get(0x1ec) >> 2;
     break;
   }
@@ -278,7 +290,9 @@ int32_t ground(player_state &p, environment &e) {
   }
   int32_t rate{-9};
   if(divide(0x90000, p.get(0x32c)) + 53 < p.get(0x91)) {
-    if(e.get(0x4820e0) & 0x800) { target = -scaled(mul(e.get<int16_t>(0x481b70), e.get(0x463ce8)), 4, 14); } else {
+    if(e.get(0x4820e0) & 0x800) {
+      target = -scaled(mul(e.get<int16_t>(0x481b70), e.get(0x463ce8)), 4, 14);
+    } else {
       int32_t const demand{-mul(scaled(scaled(p.get(0x310), e.get<int16_t>(0x481b70), 13), divide(shift_left(e.get(0x463ccc), 12), 15000), 12), p.get(0x32c))};
       target += divide(shift_left(divide((demand & -16369) >> 4, p.get(0x31c)), 12), e.get(0x463cd4));
     }
@@ -289,8 +303,14 @@ int32_t ground(player_state &p, environment &e) {
     rate = std::clamp(rate >> 4, -9, 8);
   }
   int32_t const maximum{e.get<int16_t>(0x463b92)};
-  if(aoa > maximum) { p.put<int16_t>(0xeb, maximum); rate = 0; } else if(aoa < 1) { rate = std::clamp(p.get(0x1dc) - aoa, -6, 5); }
-  p.put(0x1ec, rate); p.put<int16_t>(0xeb, std::clamp(p.get<int16_t>(0xeb) + rate, -136, maximum));
+  if(aoa > maximum) {
+    p.put<int16_t>(0xeb, maximum);
+    rate = 0;
+  } else if(aoa < 1) {
+    rate = std::clamp(p.get(0x1dc) - aoa, -6, 5);
+  }
+  p.put(0x1ec, rate);
+  p.put<int16_t>(0xeb, std::clamp(p.get<int16_t>(0xeb) + rate, -136, maximum));
   if(vertical < 129) {
     if(e.ground_invalid(p)) {
       return e.impact();
@@ -333,7 +353,13 @@ int32_t departure(player_state &p, environment &e) {
   p.put<int16_t>(0x2f4, scaled(scaled(p.get<int16_t>(0x2dc), effective, 14) - e.get(0x463cc4), p.get(0x320), 12) + force(p.get(0x314), p.get<int16_t>(0x2d6)));
   int32_t const roll_absolute{narrow16(std::abs(old_roll))};
   int32_t desired{0};
-  if(roll_absolute < 614) { desired = (-roll_absolute >> 2) + 153; } else if(absolute < 2276) { desired = absolute - (absolute < 1821 ? 455 : 910); } else { desired = absolute - 682; }
+  if(roll_absolute < 614) {
+    desired = (-roll_absolute >> 2) + 153;
+  } else if(absolute < 2276) {
+    desired = absolute - (absolute < 1821 ? 455 : 910);
+  } else {
+    desired = absolute - 682;
+  }
   desired = std::min(2048, desired);
   int32_t yaw{-mul(divide(e.get<int16_t>(0x481b74), 3), up) >> 14};
   if(aoa > 0 && e.get<int16_t>(0x481b70) < 0) {

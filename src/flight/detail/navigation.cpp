@@ -130,8 +130,14 @@ void route(state_record c, environment &e) {
   int32_t const speed{e.get<int16_t>(p + 12)};
   c.put<int16_t>(0x11, speed);
   if(c.get(0x1f) < arrival_range(speed)) {
-    int32_t const index{e.get<int16_t>(0x481e4f) + 1}; e.put<int16_t>(0x481e4f, index);
-    if(index == e.get<int16_t>(0x481e51)) { e.put<int16_t>(0x481e4f, 0); } else if(e.get<int16_t>(waypoint(e) + 14) == 2) { next_navigation_mode(c, e); return; }
+    int32_t const index{e.get<int16_t>(0x481e4f) + 1};
+    e.put<int16_t>(0x481e4f, index);
+    if(index == e.get<int16_t>(0x481e51)) {
+      e.put<int16_t>(0x481e4f, 0);
+    } else if(e.get<int16_t>(waypoint(e) + 14) == 2) {
+      next_navigation_mode(c, e);
+      return;
+    }
     update_course(c, e);
   }
   int32_t const height{e.get(waypoint(e) + 4)};
@@ -175,11 +181,19 @@ void return_to_airport(state_record c, environment &e) {
 }
 
 void landing(state_record c, environment &e) {
-  uint32_t const p{c.get<uint32_t>(4)}; auto const position{vector<int32_t>(e, 0x481d75)};
-  auto const delta{subtract(position, vector<int32_t>(e, p + 0x2c))}; auto v{unit_vector(delta).first};
-  int32_t const distance{approximate_distance({delta[0], 0, delta[2]})}; c.put(0x1f, distance);
-  int32_t const alignment{dot14(v, vector(e, p + 0x38))}, phase{c.get<int8_t>(0xc)};
-  auto const flat_direction{[](vector3i const &a, vector3i const &b){ auto d{subtract(a, b)}; d[1] = 0; return unit_vector(d); }};
+  uint32_t const p{c.get<uint32_t>(4)};
+  auto const position{vector<int32_t>(e, 0x481d75)};
+  auto const delta{subtract(position, vector<int32_t>(e, p + 0x2c))};
+  auto v{unit_vector(delta).first};
+  int32_t const distance{approximate_distance({delta[0], 0, delta[2]})};
+  c.put(0x1f, distance);
+  int32_t const alignment{dot14(v, vector(e, p + 0x38))};
+  int32_t const phase{c.get<int8_t>(0xc)};
+  auto const flat_direction{[](vector3i const &a, vector3i const &b){
+    auto d{subtract(a, b)};
+    d[1] = 0;
+    return unit_vector(d);
+  }};
   if(phase == 1) {
     e.put(0x481d30, e.get(0x481d30) | 2);
     c.put<uint16_t>(0x15, angle_atan2(v[2], -v[0], e.motion.atan) & 16383);
@@ -332,7 +346,6 @@ void next_navigation_mode(state_record c, environment &e) {
     e.put(0x481d28, 0);
     c.put<uint8_t>(0x4b, 0);
   }
-  if(mode == 1) { e.put(0x481d28, 2); c.put<uint8_t>(0x4b, 2); e.put<int16_t>(0x481b6c, 0); } else if(mode == 2) { e.put<uint16_t>(0x481b58, 0x23); e.put(0x481d28, 3); c.put<uint8_t>(0xc, 1); c.put<uint8_t>(0x4b, 3); e.put<int16_t>(0x481b6c, 0); } else if(mode == 3) { e.put<uint16_t>(0x481b58, 0x23); e.put(0x481d28, 0); c.put<uint8_t>(0x4b, 0); }
   update_course(c, e);
 }
 
@@ -340,8 +353,13 @@ void altitude_guidance(state_record c, environment &e) {
   int32_t const height{bounded(narrow32(int64_t{e.get(0x481d79)} - c.get(0x17)) >> 1, -20000, 20000)};
   int32_t const taper{20000 - std::abs(height)};
   int32_t const v{(mul(e.get(0x481f44) >> 10, e.get<int16_t>(0x481f6e)) & -12289) >> 12};
-  int32_t const damping{mul(divide(mul(v, taper), 20000), taper)}, error{narrow32(int64_t{height} + divide(damping, 20000))};
-  if(std::abs(int64_t{error}) > 511 && !(e.get(0x481d28) == 3 && c.get<int8_t>(0xc) == 2)) { c.put(0x1b, 0); } else { c.put(0x1b, bounded(narrow32(int64_t{c.get(0x1b)} + (height >> 4)), -15000, 15000)); }
+  int32_t const damping{mul(divide(mul(v, taper), 20000), taper)};
+  int32_t const error{narrow32(int64_t{height} + divide(damping, 20000))};
+  if(std::abs(int64_t{error}) > 511 && !(e.get(0x481d28) == 3 && c.get<int8_t>(0xc) == 2)) {
+    c.put(0x1b, 0);
+  } else {
+    c.put(0x1b, bounded(narrow32(int64_t{c.get(0x1b)} + (height >> 4)), -15000, 15000));
+  }
   int32_t const cosine{std::max(5603, sine(narrow16(e.get(0x481f02)) + 4096, e.motion.sine))};
   int32_t const low{e.get(0x481de1) <= 399 ? -546 : divide(-218400, e.get(0x481de1))};
   int32_t const target{((16384 - cosine) >> 4) + e.get<int16_t>(0x481e3b) - (c.get(0x1b) >> 3) - error};

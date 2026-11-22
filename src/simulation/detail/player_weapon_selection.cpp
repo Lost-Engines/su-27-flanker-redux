@@ -23,7 +23,10 @@ void player_sensors::reset_weapon() {
     auto const mode{e.get(0x481d2c)};
     auto const code{e.get(e.get<uint32_t>(0x481e6f) + 1)};
     if(mode != 3) {
-      if((code >> 8) == 1) { put<uint16_t>(0xd0, available); put<uint8_t>(0xd5, 6); } else if((code >> 8) == 4) {
+      if((code >> 8) == 1) {
+        put<uint16_t>(0xd0, available);
+        put<uint8_t>(0xd5, 6);
+      } else if((code >> 8) == 4) {
         if(mode == 4 || (mode == 5 && !(get<uint16_t>(0) & 0x50) && !(e.get<uint32_t>(0x4820e0) & 1024))) {
           if(code == 0x411 || code == 0x412 || code == 0x414) {
             put<uint8_t>(0xd5, 2);
@@ -184,16 +187,55 @@ void player_sensors::cycle_weapon() {
   reset_weapon();
 }
 void player_sensors::default_weapon() {
-  if(get<uint16_t>(0) & 8) { select_class(0x100); } else {
+  if(get<uint16_t>(0) & 8) {
+    select_class(0x100);
+  } else {
     auto const mode{e.get(0x481d2c)};
-    if(mode == 3) { for(auto code : {0x320, 0x220, 0x420, 0x467, 0x480, 0x40b}) { if(select_class(code)) { break; } } } else if(mode == 1) { for(auto code : {0x413, 0x412, 0x411, 0x414}) { if(select_class(code)) { break; } } } else if(mode == 2 || mode == 4 || mode == 5) { for(auto code : {0x412, 0x411, 0x414, 0x413}) { if(select_class(code)) { break; } } }
+    if(mode == 3) {
+      for(auto code : {0x320, 0x220, 0x420, 0x467, 0x480, 0x40b}) {
+        if(select_class(code)) {
+          break;
+        }
+      }
+    } else if(mode == 1) {
+      for(auto code : {0x413, 0x412, 0x411, 0x414}) {
+        if(select_class(code)) {
+          break;
+        }
+      }
+    } else if(mode == 2 || mode == 4 || mode == 5) {
+      for(auto code : {0x412, 0x411, 0x414, 0x413}) {
+        if(select_class(code)) {
+          break;
+        }
+      }
+    }
   }
   reset_weapon();
 }
 void player_sensors::mode_changed() {
-  put<uint16_t>(0, get<uint16_t>(0) & ~32); clear_radar(); auto const mode{e.get(0x481d2c)};
-  if(get<uint16_t>(0) & 8) { select_class(0x100); if(mode != 3) { put<uint8_t>(0xd4, 0); } reset_weapon(); return; }
-  if(mode == 1) { put<uint8_t>(0xd4, 1); } else if(mode == 2 || mode == 5) { put<uint8_t>(0xd4, 2); } else if(mode == 3) { if(get<uint8_t>(0xd4) != 5 && get<uint8_t>(0xd4) != 6) { put<uint8_t>(0xd4, 4); } } else if(mode == 4) { put<uint8_t>(0xd4, 0); }
+  put<uint16_t>(0, get<uint16_t>(0) & ~32);
+  clear_radar();
+  auto const mode{e.get(0x481d2c)};
+  if(get<uint16_t>(0) & 8) {
+    select_class(0x100);
+    if(mode != 3) {
+      put<uint8_t>(0xd4, 0);
+    }
+    reset_weapon();
+    return;
+  }
+  if(mode == 1) {
+    put<uint8_t>(0xd4, 1);
+  } else if(mode == 2 || mode == 5) {
+    put<uint8_t>(0xd4, 2);
+  } else if(mode == 3) {
+    if(get<uint8_t>(0xd4) != 5 && get<uint8_t>(0xd4) != 6) {
+      put<uint8_t>(0xd4, 4);
+    }
+  } else if(mode == 4) {
+    put<uint8_t>(0xd4, 0);
+  }
   default_weapon();
 }
 

@@ -68,17 +68,6 @@ model_renderer::model_renderer(game_data const &data, view_context view)
     colours{data.image} {
 }
 
-void model_renderer::draw_preview(std::string const &name, model_transform const &transform, uint32_t const tick) {
-  simulation::detail::animate_parameters(globals, tick);
-  std::vector<int16_t> parameters;
-  if(name == "tu95" || name == "tu95c" || name == "tu142") {
-    // Use the moving propeller rows in the inspector. Flight supplies its own aircraft state.
-    parameters = data.models.at(name).nodes.at(0).parameters;
-    parameters.at(0) |= 16;
-  }
-  draw(name, transform, parameters, 0, true);
-}
-
 void model_renderer::reset() {
   commands.clear();
   flags = 0;
@@ -307,8 +296,9 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
   size_t surface_count{node.surfaces.size()};
   size_t vertex_count{node.vertices.size()};
   if(!node.lod.empty()) {
-    auto const lod_distance{screen_lod_distance(view,transform.position,distance_key)};
-    shape_lod const *selected{nullptr}; bool visible{force};
+    auto const lod_distance{screen_lod_distance(view, transform.position, distance_key)};
+    shape_lod const *selected{nullptr};
+    bool visible{force};
     for(auto const &level : node.lod) {
       visible = visible || distance_key < level.threshold;
       if(lod_distance < level.threshold) {
@@ -316,7 +306,9 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
       }
     }
     if(selected == nullptr) {
-      if(!visible) { return; }
+      if(!visible) {
+        return;
+      }
       selected = &node.lod.front();
     }
     detail_flags = selected->flags;
@@ -327,15 +319,21 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
     throw format_error{"LOD count exceeds model tables"};
   }
   auto const projected{project_vertices(prepared, std::span{node.vertices}.first(vertex_count))};
-  std::vector<bool> ground(vertex_count,false);
+  std::vector<bool> ground(vertex_count, false);
   if(view.shadows) {
-    double height{view.ground_plane[3]}; std::array<double,3> slope{};
-    for(size_t j{0};j < 3;++j) {
+    double height{view.ground_plane[3]};
+    std::array<double, 3> slope{};
+    for(size_t j{0}; j < 3; ++j) {
       height += view.ground_plane[j] * transform.position[j];
-      for(size_t k{0};k < 3;++k) { slope[k] += view.ground_plane[j] * transform.basis[k][j] / 16384; }
+      for(size_t k{0}; k < 3; ++k) {
+        slope[k] += view.ground_plane[j] * transform.basis[k][j] / 16384;
+      }
     }
-    for(size_t i{0};i < vertex_count;++i) {
-      double h{height}; for(size_t j{0};j < 3;++j) { h += slope[j] * node.vertices[i][j] * double(uint32_t{1} << (node.coordinate_shift & 31)); }
+    for(size_t i{0}; i < vertex_count; ++i) {
+      double h{height};
+      for(size_t j{0}; j < 3; ++j) {
+        h += slope[j] * node.vertices[i][j] * double(uint32_t{1} << (node.coordinate_shift & 31));
+      }
       ground[i] = std::abs(h) <= 8;                                            // A quarter metre allows authored decals and transform rounding.
     }
   }
@@ -412,12 +410,19 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
         bool varied{false};
         if(vertex_shading && (material & 0x4000) && (detail_flags & 4)) {
           auto const count{surface.indices.size() - 1};
-          if(count > shade_buffer.size() || xy.size() > shade_buffer.size()) { throw format_error{"excessive vertex shade count"}; }
+          if(count > shade_buffer.size() || xy.size() > shade_buffer.size()) {
+            throw format_error{"excessive vertex shade count"};
+          }
           for(size_t i{0}; i < count; ++i) {
             auto normal{normalise14(node.vertices.at(static_cast<size_t>(surface.indices[i]) + 1)).first};
-            if(sign < 0) { for(auto &v : normal) { v = narrow16(-v); } }
-            colour = colours.normal(material,view,transform.basis,normal);
-            shade_buffer[i] = colour; shade_written[i] = true;
+            if(sign < 0) {
+              for(auto &v : normal) {
+                v = narrow16(-v);
+              }
+            }
+            colour = colours.normal(material, view, transform.basis, normal);
+            shade_buffer[i] = colour;
+            shade_written[i] = true;
             varied |= colour != shade_buffer[0];
           }
         }
@@ -428,7 +433,9 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
           // The native clipped shape reuses authored shades and can read beyond
           // them. Retain previously assigned slots; define unwritten ones using
           // the final authored colour instead of uninitialised stack memory.
-          for(size_t i{0}; i < out.size(); ++i) { out[i] = shade_written[i] ? shade_buffer[i] : colour; }
+          for(size_t i{0}; i < out.size(); ++i) {
+            out[i] = shade_written[i] ? shade_buffer[i] : colour;
+          }
         }
       }
     } else if(surface.kind == 3) {
@@ -470,9 +477,13 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
     }
     if(view.shadows) {
       auto indices{std::span{surface.indices}};
-      if(view.smooth && surface.vertex_normals && !indices.empty()) { indices = indices.first(indices.size() - 1); }
-      bool const receiver{!indices.empty() && std::ranges::all_of(indices,[&](auto i){ return i < ground.size() && ground[i]; })};
-      for(size_t i{first_command};i < commands.size();++i) { commands[i].shadow = receiver ? shadow_layer::receiver : shadow_layer::occluder; }
+      if(view.smooth && surface.vertex_normals && !indices.empty()) {
+        indices = indices.first(indices.size() - 1);
+      }
+      bool const receiver{!indices.empty() && std::ranges::all_of(indices, [&](auto i){return i < ground.size() && ground[i];})};
+      for(size_t i{first_command}; i < commands.size(); ++i) {
+        commands[i].shadow = receiver ? shadow_layer::receiver : shadow_layer::occluder;
+      }
     }
   }
   flags = saved;

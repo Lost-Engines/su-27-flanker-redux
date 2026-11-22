@@ -3,7 +3,7 @@
 #include "io/binary.h"
 #include "resources/detail/terrain_partition.h"
 #include "resources/terrain.h"
-int main(int argc,char **argv) {
+int main(int argc, char **argv) {
   using flanker::binary_reader;
   using flanker::binary_view;
   using flanker::decode_terrain;
@@ -41,11 +41,23 @@ int main(int argc,char **argv) {
       }
       node.done();
       flanker::bytes tile;
-      auto const word{[&](uint16_t value){ tile.push_back(static_cast<uint8_t>(value)); tile.push_back(static_cast<uint8_t>(value >> 8)); }};
-      word(0); word(static_cast<uint16_t>(length + 8)); word(0x2003); word(1); word(static_cast<uint16_t>(length)); word(static_cast<uint16_t>(length));
-      tile.insert(tile.end(),raw.begin(),raw.end()); auto const decoded{decode_terrain(tile,"000000.map",true)};
-      auto const expected{fixture.read<uint32_t>()}; auto const actual{partition_flat_terrain(vertices)};
-      if(actual.size() != expected || decoded.geometry->children.size() != expected) { throw format_error{"partition count differs at case " + std::to_string(cases)}; }
+      auto const word{[&](uint16_t value){
+        tile.push_back(static_cast<uint8_t>(value));
+        tile.push_back(static_cast<uint8_t>(value >> 8));
+      }};
+      word(0);
+      word(static_cast<uint16_t>(length + 8));
+      word(0x2003);
+      word(1);
+      word(static_cast<uint16_t>(length));
+      word(static_cast<uint16_t>(length));
+      tile.insert(tile.end(), raw.begin(), raw.end());
+      auto const decoded{decode_terrain(tile, "000000.map", true)};
+      auto const expected{fixture.read<uint32_t>()};
+      auto const actual{partition_flat_terrain(vertices)};
+      if(actual.size() != expected || decoded.geometry->children.size() != expected) {
+        throw format_error{"partition count differs at case " + std::to_string(cases)};
+      }
       for(size_t j{0}; j < expected; ++j) {
         auto const &piece{decoded.geometry->children[j]};
         if(piece.material != material || piece.radius != radius || piece.cutoff != cutoff) {
@@ -66,5 +78,8 @@ int main(int argc,char **argv) {
       total += expected;
     }
     std::cout << cases << " native alternate-loader polygons matched (" << total << " output pieces)\n";
-  } catch(std::exception const &e) { std::cerr << e.what() << '\n'; return EXIT_FAILURE; }
+  } catch(std::exception const &e) {
+    std::cerr << e.what() << '\n';
+    return EXIT_FAILURE;
+  }
 }

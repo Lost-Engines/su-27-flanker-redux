@@ -43,8 +43,14 @@ void report_shared_contact(world_state &e, angle_table const &angles, uint32_t c
   e.set_vector(entry + 6, e.vector<int32_t>(target + 0x25));
   e.put<uint16_t>(entry + 18, existing ? e.get<uint16_t>(entry + 18) | flags : flags);
   e.put<uint8_t>(target + 0x8b, e.get<uint8_t>(target + 0x8b) | (1U << (e.get<uint8_t>(country) & 7)));
-  if(!existing && !(e.get<uint8_t>(country) & 128) && (e.get(0x482860) & 4)) { record_contact(identifier, e.get<uint8_t>(target + 0x8b)); }
-  if(flags & 8) { e.put<uint16_t>(entry + 20, angle_atan2(-e.get<int16_t>(target + 0x99), e.get<int16_t>(target + 0x95), angles) & 16383); } else if(!existing) { e.put<uint16_t>(entry + 20, 0); }
+  if(!existing && !(e.get<uint8_t>(country) & 128) && (e.get(0x482860) & 4)) {
+    record_contact(identifier, e.get<uint8_t>(target + 0x8b));
+  }
+  if(flags & 8) {
+    e.put<uint16_t>(entry + 20, angle_atan2(-e.get<int16_t>(target + 0x99), e.get<int16_t>(target + 0x95), angles) & 16383);
+  } else if(!existing) {
+    e.put<uint16_t>(entry + 20, 0);
+  }
 }
 
 int32_t expire_shared_contacts(world_state &e, angle_table const &angles, uint32_t const country, contact_recorder const &record) {

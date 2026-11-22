@@ -7,11 +7,13 @@ namespace flanker::simulation::detail {
 /// Original search radar and up to six simultaneous guidance channels.
 class surface_sensors {
 public:
-  surface_sensors(world_state &world, angle_table const &angles) : e{world}, angles{angles} {}
-  std::function<bool(uint32_t, uint32_t)> line_of_sight = [](uint32_t, uint32_t)->bool { throw format_error{"surface visibility is not connected"}; };
-  std::function<int32_t(uint16_t)> random = [](uint16_t)->int32_t { throw format_error{"surface random source is not connected"}; };
-  std::function<void(actor_event const &)> notify = [](actor_event const &){ throw format_error{"surface events are not connected"}; };
-  contact_recorder record_contact = [](int16_t, uint8_t){ throw format_error{"surface contact recording is not connected"}; };
+  surface_sensors(world_state &world, angle_table const &angles)
+    : e{world},
+      angles{angles} {}
+  std::function<bool(uint32_t, uint32_t)> line_of_sight = [](uint32_t, uint32_t)->bool {throw format_error{"surface visibility is not connected"};};
+  std::function<int32_t(uint16_t)> random = [](uint16_t)->int32_t {throw format_error{"surface random source is not connected"};};
+  std::function<void(actor_event const &)> notify = [](actor_event const &){throw format_error{"surface events are not connected"};};
+  contact_recorder record_contact = [](int16_t, uint8_t){throw format_error{"surface contact recording is not connected"};};
 
   void initialise_search(uint32_t state, uint32_t definition, uint32_t owner);
   bool search(uint32_t state, uint32_t output, uint32_t count);

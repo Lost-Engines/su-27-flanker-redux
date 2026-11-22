@@ -127,11 +127,14 @@ void actor_animation::aircraft(uint32_t const a, shape_pose &pose, bool const pl
     pose.parameters[3] = narrow16(v.angular_rates[1] * 64);
     if((e.get(e.get<uint32_t>(a + 0xfb) + 4) & 64) && e.get<uint16_t>(a + 0x129)) {
       auto const target{e.get<uint32_t>(a + 0x24a)};
-      if(!target || target == a || e.get(a + 0x1b4) >= -10531) { pose.parameters[26] = 0; pose.parameters[27] = 0; } else {
-        auto const aim{ai_aircraft{e,a,angles}.aim_weapon(e.get<uint32_t>(a + 0x12b),target)};
-        auto const v{mount_inverse(e.basis(a + 0x13),aim.first)};
-        pose.parameters[26] = narrow16(angle_atan2(v[2],-v[0],angles));
-        pose.parameters[27] = narrow16(angle_atan2(-v[1],integer_sqrt(static_cast<uint32_t>(v[0] * v[0]) + static_cast<uint32_t>(v[2] * v[2])),angles));
+      if(!target || target == a || e.get(a + 0x1b4) >= -10531) {
+        pose.parameters[26] = 0;
+        pose.parameters[27] = 0;
+      } else {
+        auto const aim{ai_aircraft{e, a, angles}.aim_weapon(e.get<uint32_t>(a + 0x12b), target)};
+        auto const v{mount_inverse(e.basis(a + 0x13), aim.first)};
+        pose.parameters[26] = narrow16(angle_atan2(v[2], -v[0], angles));
+        pose.parameters[27] = narrow16(angle_atan2(-v[1], integer_sqrt(static_cast<uint32_t>(v[0] * v[0]) + static_cast<uint32_t>(v[2] * v[2])), angles));
       }
     }
     pose.transform.basis = basis;
@@ -177,13 +180,41 @@ void actor_animation::tracker(uint32_t const p, shape_pose &pose) {
 }
 void actor_animation::surface(uint32_t const a, shape_pose &pose, int const kind) {
   if(kind == 1) {
-    auto const mounts{e.get(a + 0xdf)}, trackers{e.get(a + 0xeb)};
-    if(mounts < 0 || mounts > 17 || trackers < 0 || trackers > 7) { throw format_error{"invalid scene surface mount count"}; }
-    for(int j{0}; j < mounts; ++j) { mount(e.get<uint32_t>(a + 0xe3) + static_cast<uint32_t>(j) * 56,pose); }
-    slew(a + 0xcf,pose,0,455,false);
-    for(int j{0}; j < trackers; ++j) { auto const p{e.get<uint32_t>(a + 0xef) + static_cast<uint32_t>(j) * 204}; if(e.get(p + 16) > 1) { tracker(p,pose); } }
-  } else if(kind == 2) { mount(a + 0xcb,pose); } else if(kind == 3) { auto const count{pose.count}; mount(a + 0x197,pose); auto const flags{pose.parameters[static_cast<size_t>(count)]}; pose.count = count; tracker(a + 0xcb,pose); pose.parameters[static_cast<size_t>(count)] = flags; } else if(kind == 4 || kind == 7) { slew(a + 0xcf,pose,0,455,false); } else { tracker(a + 0xcb,pose); }
-  auto const append{[&](int16_t v){ if(pose.count < 0 || pose.count >= 128) { throw format_error{"surface pose exceeds parameter storage"}; } pose.parameters[static_cast<size_t>(pose.count++)] = v; }};
+    auto const mounts{e.get(a + 0xdf)};
+    auto const trackers{e.get(a + 0xeb)};
+    if(mounts < 0 || mounts > 17 || trackers < 0 || trackers > 7) {
+      throw format_error{"invalid scene surface mount count"};
+    }
+    for(int j{0}; j < mounts; ++j) {
+      mount(e.get<uint32_t>(a + 0xe3) + static_cast<uint32_t>(j) * 56, pose);
+    }
+    slew(a + 0xcf, pose, 0, 455, false);
+    for(int j{0}; j < trackers; ++j) {
+      auto const p{e.get<uint32_t>(a + 0xef) + static_cast<uint32_t>(j) * 204};
+      if(e.get(p + 16) > 1) {
+        tracker(p, pose);
+      }
+    }
+  } else if(kind == 2) {
+    mount(a + 0xcb, pose);
+  } else if(kind == 3) {
+    auto const count{pose.count};
+    mount(a + 0x197, pose);
+    auto const flags{pose.parameters[static_cast<size_t>(count)]};
+    pose.count = count;
+    tracker(a + 0xcb, pose);
+    pose.parameters[static_cast<size_t>(count)] = flags;
+  } else if(kind == 4 || kind == 7) {
+    slew(a + 0xcf, pose, 0, 455, false);
+  } else {
+    tracker(a + 0xcb, pose);
+  }
+  auto const append{[&](int16_t v){
+    if(pose.count < 0 || pose.count >= 128) {
+      throw format_error{"surface pose exceeds parameter storage"};
+    }
+    pose.parameters[static_cast<size_t>(pose.count++)] = v;
+  }};
   append(e.get<int16_t>(0x465938 + e.get<uint8_t>(a + 18) * 2U));
   if(kind == 1) {
     for(int j{0}; j < 3; ++j) {

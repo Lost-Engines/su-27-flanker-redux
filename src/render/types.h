@@ -38,7 +38,7 @@ struct view_context {
   basis3s shadow_basis{identity_basis()};
   vector3i shadow_position{};
   bool smooth{false};
-  std::array<double,4> ground_plane{0,1,0,0};
+  std::array<double, 4> ground_plane{0, 1, 0, 0};
 };
 
 struct prepared_model {
@@ -63,7 +63,12 @@ enum class drawing_kind {
   image
 };
 
-enum class shadow_layer { none, receiver, occluder, shadow };
+enum class shadow_layer {
+  none,
+  receiver,
+  occluder,
+  shadow
+};
 
 struct draw_command {
   shadow_layer shadow{shadow_layer::none};

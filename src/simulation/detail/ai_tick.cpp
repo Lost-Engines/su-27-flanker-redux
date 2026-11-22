@@ -4,8 +4,9 @@
 namespace flanker::simulation::detail {
 
 int32_t ai_aircraft::advance_route() {
-  auto const route{get<uint32_t>(0x103)}; int32_t const count{get<int16_t>(0x101)};
-  auto const command{[&](int32_t index){ return e.get<int16_t>(route + static_cast<uint32_t>(index) * 18 + 14); }};
+  auto const route{get<uint32_t>(0x103)};
+  int32_t const count{get<int16_t>(0x101)};
+  auto const command{[&](int32_t index){return e.get<int16_t>(route + static_cast<uint32_t>(index) * 18 + 14);}};
   if(command(get<int16_t>(0xff)) == 8 && get(0x19c)) {
     for(int32_t j{0}; j < count; ++j) {
       if(command(j) == 7) {
@@ -19,7 +20,6 @@ int32_t ai_aircraft::advance_route() {
   } else {
     put<uint32_t>(0x216, get<uint32_t>(0x216) & ~2U);
   }
-  if(e.get<uint32_t>(0x4643f8) < 0x31314d47 || !(get(0x216) & 2)) { put<int16_t>(0xff, get<int16_t>(0xff) + 1); } else { put<uint32_t>(0x216, get<uint32_t>(0x216) & ~2U); }
   bool const done{get<int16_t>(0xff) >= count};
   if(done) {
     put<int16_t>(0xff, get<int16_t>(0xff) - 1);
@@ -65,11 +65,25 @@ int32_t ai_aircraft::manoeuvre(flight::terrain_queries const &terrain, flight::a
 }
 
 int32_t ai_aircraft::tick(flight::terrain_queries const &terrain, flight::airports const &airports) {
-  auto const branch{prepare(terrain)}; if(branch == preparation::delayed) { return 0; } int32_t result{0};
-  if(branch == preparation::formation) { result = follow_formation(terrain, airports); } else {
-    if(!get(0x1a0)) { if(altitude(get(0x1a4))) { put(0x1a0, 32); } } else { result = manoeuvre(terrain, airports); }
-    int16_t const current{get<int16_t>(0xeb)}, wanted{narrow16(get<int16_t>(0xf7) * 2 - current + narrow16(get(0x1f4)))};
-    put<int16_t>(0xeb, current + std::clamp(int{wanted}, -5, 4)); put<int16_t>(0x1fa, std::clamp(int{get<int16_t>(0x1fa)}, -30, 30));
+  auto const branch{prepare(terrain)};
+  if(branch == preparation::delayed) {
+    return 0;
+  }
+  int32_t result{0};
+  if(branch == preparation::formation) {
+    result = follow_formation(terrain, airports);
+  } else {
+    if(!get(0x1a0)) {
+      if(altitude(get(0x1a4))) {
+        put(0x1a0, 32);
+      }
+    } else {
+      result = manoeuvre(terrain, airports);
+    }
+    int16_t const current{get<int16_t>(0xeb)};
+    int16_t const wanted{narrow16(get<int16_t>(0xf7) * 2 - current + narrow16(get(0x1f4)))};
+    put<int16_t>(0xeb, current + std::clamp(int{wanted}, -5, 4));
+    put<int16_t>(0x1fa, std::clamp(int{get<int16_t>(0x1fa)}, -30, 30));
     put<int16_t>(0x1fc, std::max(-30, std::min(get(0x1cc), int{get<int16_t>(0x1fc)})));
   }
   if(result == -1) {

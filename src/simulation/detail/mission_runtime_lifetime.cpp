@@ -4,9 +4,13 @@ namespace flanker::simulation {
 
 void mission_runtime::implementation::destroy_actor(uint32_t const a) {
   auto const type{e.get<uint32_t>(a)};
-  auto const release{[&](uint32_t offset){ e.reference(a + offset,0); }};
+  auto const release{[&](uint32_t offset){e.reference(a + offset, 0);}};
   auto const tracker{[&](uint32_t state){
-    for(int j{5}; j >= 0; --j) { auto const slot{state + 20 + static_cast<uint32_t>(j) * 30}; e.reference(slot + 12,0); e.reference(slot + 8,0); }
+    for(int j{5}; j >= 0; --j) {
+      auto const slot{state + 20 + static_cast<uint32_t>(j) * 30};
+      e.reference(slot + 12, 0);
+      e.reference(slot + 8, 0);
+    }
   }};
   bool surface{false};
   switch(type) {

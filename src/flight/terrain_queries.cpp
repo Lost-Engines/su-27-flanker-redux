@@ -28,7 +28,11 @@ int16_t bounds_segment(std::array<int16_t, 6> const &bounds, vector3s const &sta
   for(size_t j{0}; j < 2; ++j) {
     auto const &point{j == 0 ? start : end};
     for(size_t i{0}; i < 3; ++i) {
-      if(point[i] > bounds[3 + i]) { codes[j] |= 2 << (2 * i); } else if(point[i] < bounds[i]) { codes[j] |= 1 << (2 * i); }
+      if(point[i] > bounds[3 + i]) {
+        codes[j] |= 2 << (2 * i);
+      } else if(point[i] < bounds[i]) {
+        codes[j] |= 1 << (2 * i);
+      }
     }
   }
   auto const source{codes[0]};
@@ -312,7 +316,7 @@ std::optional<vector3i> terrain_queries::trace_meshes(vector3i const &start, vec
 }
 
 bool terrain_queries::visible(vector3i const &start, vector3i const &end) const {
-  return !trace_meshes(start,end);
+  return !trace_meshes(start, end);
 }
 
 terrain_contact terrain_queries::segment(vector3i const &start, vector3i const &end) const {

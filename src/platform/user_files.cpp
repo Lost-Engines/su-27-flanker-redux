@@ -17,10 +17,16 @@
 namespace flanker {
 std::filesystem::path user_data_directory() {
 #ifdef _WIN32
-  if(auto const *p = std::getenv("APPDATA"); p && *p) { return std::filesystem::path{p} / "Lost Engines" / "flanker-redux"; }
+  if(auto const *p = std::getenv("APPDATA"); p && *p) {
+    return std::filesystem::path{p} / "Lost Engines" / "flanker-redux";
+  }
 #else
-  if(auto const *p = std::getenv("XDG_DATA_HOME"); p && *p) { return std::filesystem::path{p} / "flanker-redux"; }
-  if(auto const *p = std::getenv("HOME"); p && *p) { return std::filesystem::path{p} / ".local" / "share" / "flanker-redux"; }
+  if(auto const *p = std::getenv("XDG_DATA_HOME"); p && *p) {
+    return std::filesystem::path{p} / "flanker-redux";
+  }
+  if(auto const *p = std::getenv("HOME"); p && *p) {
+    return std::filesystem::path{p} / ".local" / "share" / "flanker-redux";
+  }
 #endif // _WIN32
   throw format_error{"no user data directory is available"};
 }
@@ -28,8 +34,12 @@ std::filesystem::path user_config_directory() {
 #ifdef _WIN32
   return user_data_directory();
 #else
-  if(auto const *p = std::getenv("XDG_CONFIG_HOME"); p && *p) { return std::filesystem::path{p} / "flanker-redux"; }
-  if(auto const *p = std::getenv("HOME"); p && *p) { return std::filesystem::path{p} / ".config" / "flanker-redux"; }
+  if(auto const *p = std::getenv("XDG_CONFIG_HOME"); p && *p) {
+    return std::filesystem::path{p} / "flanker-redux";
+  }
+  if(auto const *p = std::getenv("HOME"); p && *p) {
+    return std::filesystem::path{p} / ".config" / "flanker-redux";
+  }
   throw format_error{"no user configuration directory is available"};
 #endif // _WIN32
 }
@@ -45,9 +55,13 @@ void write_new_file(std::filesystem::path const &path, std::span<uint8_t const> 
     size_t at{0};
     while(at < contents.size()) {
       DWORD written{};
-      DWORD const count{static_cast<DWORD>(std::min<size_t>(contents.size() - at,1U << 30))};
-      if(!WriteFile(file,contents.data() + at,count,&written,nullptr)) { throw std::filesystem::filesystem_error{"Cannot write file",path,{static_cast<int>(GetLastError()),std::system_category()}}; }
-      if(!written) { throw std::filesystem::filesystem_error{"Cannot write file",path,std::make_error_code(std::errc::io_error)}; }
+      DWORD const count{static_cast<DWORD>(std::min<size_t>(contents.size() - at, 1U << 30))};
+      if(!WriteFile(file, contents.data() + at, count, &written, nullptr)) {
+        throw std::filesystem::filesystem_error{"Cannot write file", path, {static_cast<int>(GetLastError()), std::system_category()}};
+      }
+      if(!written) {
+        throw std::filesystem::filesystem_error{"Cannot write file", path, std::make_error_code(std::errc::io_error)};
+      }
       at += written;
     }
     if(!CloseHandle(file)) {
@@ -68,12 +82,22 @@ void write_new_file(std::filesystem::path const &path, std::span<uint8_t const> 
   if(!file) {
     throw std::filesystem::filesystem_error{"Cannot create file", path, {errno ? errno : EIO, std::generic_category()}};
   }
+  file.write(reinterpret_cast<char const *>(contents.data()), static_cast<std::streamsize>(contents.size()));
+  file.close();
+  if(!file) {
+    std::error_code ignored;
+    std::filesystem::remove(path, ignored);
+    throw std::filesystem::filesystem_error{"Cannot write file", path, std::make_error_code(std::errc::io_error)};
+  }
 #endif // _WIN32
 }
-void save_file(std::filesystem::path const &path,std::span<uint8_t const> const contents) {
-  if(!path.parent_path().empty()) { std::filesystem::create_directories(path.parent_path()); }
-  auto temporary{path}; temporary += ".tmp-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
-  write_new_file(temporary,contents);
+void save_file(std::filesystem::path const &path, std::span<uint8_t const> const contents) {
+  if(!path.parent_path().empty()) {
+    std::filesystem::create_directories(path.parent_path());
+  }
+  auto temporary{path};
+  temporary += ".tmp-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+  write_new_file(temporary, contents);
   try {
 #ifdef _WIN32
     // Windows rename does not replace an existing destination. Keep the old
@@ -82,9 +106,13 @@ void save_file(std::filesystem::path const &path,std::span<uint8_t const> const 
       throw std::filesystem::filesystem_error{"Cannot replace file", temporary, path, {static_cast<int>(GetLastError()), std::system_category()}};
     }
 #else
-    std::filesystem::rename(temporary,path);
+    std::filesystem::rename(temporary, path);
 #endif // _WIN32
-  } catch(...) { std::error_code ignored; std::filesystem::remove(temporary,ignored); throw; }
+  } catch(...) {
+    std::error_code ignored;
+    std::filesystem::remove(temporary, ignored);
+    throw;
+  }
 }
 std::filesystem::path save_user_file(std::string const &group, std::string const &prefix, std::string const &extension, std::span<uint8_t const> const contents) {
   auto const directory{user_data_directory() / group};

@@ -91,9 +91,14 @@ std::optional<std::array<int32_t, 4>> tactical_map_state::marker(uint32_t const 
     e.put<uint8_t>(flags_address, e.get<uint8_t>(flags_address) | 16);
   }
   uint32_t bitmap{0};
-  if(type == 0x3007) { bitmap = 0x469cc0; } else if(flags & 0x10000) {
-    int const angle{angle_atan2(e.get<int16_t>(a + 0x99),e.get<int16_t>(a + 0x95),atans)}, group{(e.get(e.get<uint32_t>(a + 0xfb) + 4) & 15) - 1};
-    if(group < 0 || group > 13) { throw format_error{"invalid tactical aircraft symbol group"}; }
+  if(type == 0x3007) {
+    bitmap = 0x469cc0;
+  } else if(flags & 0x10000) {
+    int const angle{angle_atan2(e.get<int16_t>(a + 0x99), e.get<int16_t>(a + 0x95), atans)};
+    int const group{(e.get(e.get<uint32_t>(a + 0xfb) + 4) & 15) - 1};
+    if(group < 0 || group > 13) {
+      throw format_error{"invalid tactical aircraft symbol group"};
+    }
     bitmap = e.get<uint32_t>(0x469018 + static_cast<uint32_t>(((angle + 1024) & 0x3800) >> 9) + static_cast<uint32_t>(group) * 32);
   } else if(flags & 512) {
     switch(model) {
@@ -158,21 +163,48 @@ std::optional<std::array<int32_t, 4>> tactical_map_state::marker(uint32_t const 
 std::vector<uint32_t> tactical_map_state::visible(std::function<uint32_t(int16_t)> const &lookup) const {
   std::vector<uint32_t> out;
   auto const linked{[&](int side){
-    auto p{e.get<uint32_t>(0x482450)}; size_t visited{0};
-    while(p) { if(++visited > 65536) { throw format_error{"cyclic tactical actor list"}; } if(side < 0 || e.get<uint8_t>(p + 18) == side) { out.push_back(p); } p = e.get<uint32_t>(p + 8); }
+    auto p{e.get<uint32_t>(0x482450)};
+    size_t visited{0};
+    while(p) {
+      if(++visited > 65536) {
+        throw format_error{"cyclic tactical actor list"};
+      }
+      if(side < 0 || e.get<uint8_t>(p + 18) == side) {
+        out.push_back(p);
+      }
+      p = e.get<uint32_t>(p + 8);
+    }
   }};
   if(e.get<uint8_t>(flags_address) & 32) {
     linked(-1);
     return out;
   }
   int side{e.get<int16_t>(0x4643fc)};
-  auto const enemy{[&](uint32_t p){ if(p && e.get<uint8_t>(p + 18) != side) { out.push_back(p); } }};
+  auto const enemy{[&](uint32_t p){
+    if(p && e.get<uint8_t>(p + 18) != side) {
+      out.push_back(p);
+    }
+  }};
   if(e.get<uint32_t>(0x481dd7) & 32768) {
-    side = e.get<uint8_t>(0x481d62); int const count{e.get<uint16_t>(0x481b80) & 0x50 ? e.get<int16_t>(0x481b82) : 0};
-    if(count > 10) { throw format_error{"invalid tactical sensor contact count"}; }
-    if(count > 0) { for(int j{0}; j < count; ++j) { enemy(e.get<uint32_t>(0x481b86 + static_cast<uint32_t>(j) * 8)); } } else { enemy(e.get<uint32_t>(0x481bd6)); }
-    int const threats{e.get(0x481cc0)}; if(threats < 0 || threats > 10) { throw format_error{"invalid tactical RWR contact count"}; }
-    for(int j{0}; j < threats; ++j) { enemy(e.get<uint32_t>(0x481c70 + static_cast<uint32_t>(j) * 8)); }
+    side = e.get<uint8_t>(0x481d62);
+    int const count{e.get<uint16_t>(0x481b80) & 0x50 ? e.get<int16_t>(0x481b82) : 0};
+    if(count > 10) {
+      throw format_error{"invalid tactical sensor contact count"};
+    }
+    if(count > 0) {
+      for(int j{0}; j < count; ++j) {
+        enemy(e.get<uint32_t>(0x481b86 + static_cast<uint32_t>(j) * 8));
+      }
+    } else {
+      enemy(e.get<uint32_t>(0x481bd6));
+    }
+    int const threats{e.get(0x481cc0)};
+    if(threats < 0 || threats > 10) {
+      throw format_error{"invalid tactical RWR contact count"};
+    }
+    for(int j{0}; j < threats; ++j) {
+      enemy(e.get<uint32_t>(0x481c70 + static_cast<uint32_t>(j) * 8));
+    }
   }
   auto const country{e.get<uint32_t>(0x468fd0 + static_cast<uint32_t>(side & 7) * 4)};
   if(country) {

@@ -13,9 +13,6 @@ int32_t horizontal_speed(world_state const &e) {
 vector3s horizontal_course(world_state const &e) {
   return normalise14({e.get<int16_t>(0x481f6c), 0, e.get<int16_t>(0x481f70)}).first;
 }
-vector3s horizontal_course(world_state const &e) {
-  return normalise14({e.get<int16_t>(0x481f6c), 0, e.get<int16_t>(0x481f70)}).first;
-}
 }
 void player_sensors::bomb_solution() {
   if(!get<uint16_t>(0xd0)) {
@@ -31,10 +28,19 @@ void player_sensors::bomb_solution() {
   put<int16_t>(0x70, 0);
   put<int16_t>(0x6e, 0);
   if(get(0x68) > 0) {
-    int mode{0}; auto const pitch{get<int16_t>(0x7a)};
-    if(e.get<int16_t>(0x481d6b) > 0 && e.get<int16_t>(0x463912) > pitch && e.get(0x481de1) < 600) { mode = e.get<int16_t>(0x463914) >= pitch ? 2 : 1; }
-    if(mode == 1 && e.get<int16_t>(0x482046) > 0) { put<int16_t>(0x94, 1); e.put<uint32_t>(0x481d30, e.get<uint32_t>(0x481d30) | 16); } else if(mode == 2) {
-      int32_t factor{sine(pitch + 4096, sin)}; factor = factor < 0 ? 0 : factor * factor >> 14; factor = factor * factor >> 14; put<int16_t>(0x80, factor * get<int16_t>(0x80) >> 14);
+    int mode{0};
+    auto const pitch{get<int16_t>(0x7a)};
+    if(e.get<int16_t>(0x481d6b) > 0 && e.get<int16_t>(0x463912) > pitch && e.get(0x481de1) < 600) {
+      mode = e.get<int16_t>(0x463914) >= pitch ? 2 : 1;
+    }
+    if(mode == 1 && e.get<int16_t>(0x482046) > 0) {
+      put<int16_t>(0x94, 1);
+      e.put<uint32_t>(0x481d30, e.get<uint32_t>(0x481d30) | 16);
+    } else if(mode == 2) {
+      int32_t factor{sine(pitch + 4096, sin)};
+      factor = factor < 0 ? 0 : factor * factor >> 14;
+      factor = factor * factor >> 14;
+      put<int16_t>(0x80, factor * get<int16_t>(0x80) >> 14);
       if((e.get<uint16_t>(0x462a30) & 1) && narrow16(int64_t{e.get(0x462b70)} - get<int16_t>(0x96)) > 32) {
         int32_t const yaw{get<int16_t>(0x80)};
         vector3s const local{narrow16(sine(yaw + 4096, sin) * 16135 >> 14), -2845, narrow16(sine(yaw, sin) * 16135 >> 14)};

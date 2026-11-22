@@ -30,14 +30,30 @@
 int main(int const argc, char const *const *const argv) try {
   std::string capture;
   std::string selected{"su27"};
-  int scale{0}, frame_limit{0};
+  int scale{0};
+  int frame_limit{0};
   flanker::video_options video;
-  bool check_data{false}, model_view{false}, flight_mode{true}, sound{true}, direct_mission{false}, mirrors{false}, replay{false};
+  bool check_data{false};
+  bool model_view{false};
+  bool flight_mode{true};
+  bool sound{true};
+  bool direct_mission{false};
+  bool mirrors{false};
+  bool replay{false};
   std::string mission_name{"t_freef.mis"};
   std::optional<bool> smooth;
   std::optional<flanker::peer_options> command_network;
-  uint16_t network_port{10325}, local_port{10325}; std::string bind_address;
-  auto const port_value{[](std::string const &s,bool zero){ size_t end{0}; auto const n{std::stoul(s,&end)}; if(end != s.size() || n > 65535 || (!n && !zero)) { throw std::invalid_argument{"invalid UDP port"}; } return static_cast<uint16_t>(n); }};
+  uint16_t network_port{10325};
+  uint16_t local_port{10325};
+  std::string bind_address;
+  auto const port_value{[](std::string const &s, bool zero){
+    size_t end{0};
+    auto const n{std::stoul(s, &end)};
+    if(end != s.size() || n > 65535 || (!n && !zero)) {
+      throw std::invalid_argument{"invalid UDP port"};
+    }
+    return static_cast<uint16_t>(n);
+  }};
   for(int i{1}; i < argc; ++i) {
     std::string const option{argv[i]};
     auto const value{[&]()->std::string {
@@ -52,13 +68,46 @@ int main(int const argc, char const *const *const argv) try {
       flight_mode = true;
     } else if(option == "--inspect") {
       flight_mode = false;
-    }), "Open the model inspector")
-    ("renderer", boost::program_options::value<std::string>()->value_name("MODE")->notifier([&](std::string const &name){
-      if(name != "flat" && name != "smooth") throw std::invalid_argument{"renderer must be flat or smooth"};
+    } else if(option == "--model") {
+      selected = flanker::lower_ascii(value());
+      model_view = true;
+      flight_mode = false;
+    } else if(option == "--host") {
+      if(command_network) {
+        throw std::invalid_argument{"choose either --host or --join"};
+      }
+      command_network = flanker::peer_options{};
+      direct_mission = true;
+    } else if(option == "--join") {
+      if(command_network) {
+        throw std::invalid_argument{"choose either --host or --join"};
+      }
+      command_network = flanker::peer_options{false, value(), 10325, 10325, {}};
+      direct_mission = true;
+    } else if(option == "--bind-address") {
+      bind_address = value();
+    } else if(option == "--port") {
+      network_port = port_value(value(), false);
+    } else if(option == "--local-port") {
+      local_port = port_value(value(), true);
+    } else if(option == "--replay") {
+      mission_name = value();
+      direct_mission = flight_mode = replay = true;
+    } else if(option == "--mission") {
+      mission_name = value();
+      direct_mission = true;
+    } else if(option == "--renderer") {
+      auto const name{value()};
+      if(name != "flat" && name != "smooth") {
+        throw std::invalid_argument{"renderer must be flat or smooth"};
+      }
       smooth = name == "smooth";
-    } else if(option == "--resolution") { video.resolution = flanker::parse_resolution(value());
-    } else if(option == "--fov") { video.horizontal_fov = flanker::parse_fov(value());
-    } else if(option == "--detail-distance") { video.detail_distance = flanker::parse_detail_distance(value());
+    } else if(option == "--resolution") {
+      video.resolution = flanker::parse_resolution(value());
+    } else if(option == "--fov") {
+      video.horizontal_fov = flanker::parse_fov(value());
+    } else if(option == "--detail-distance") {
+      video.detail_distance = flanker::parse_detail_distance(value());
     } else if(option == "--scale") {
       scale = std::stoi(value());
       if(scale < 0 || scale > 8) {
@@ -120,9 +169,9 @@ int main(int const argc, char const *const *const argv) try {
   if(smooth) {
     settings.smooth = *smooth;
   }
-  auto settings{flanker::load_settings()}; if(mirrors) { settings.mirrors = true; } mirrors = settings.mirrors;
-  if(smooth) { settings.smooth = *smooth; }
-  if(video.detail_distance) { settings.detail_distance = *video.detail_distance; }
+  if(video.detail_distance) {
+    settings.detail_distance = *video.detail_distance;
+  }
   auto const directory{flanker::bundled_data_directory()};
   flanker::game_data data{directory, false, settings.smooth};
   if(check_data) {
@@ -138,9 +187,10 @@ int main(int const argc, char const *const *const argv) try {
     names.push_back(name);
   }
   auto index{static_cast<size_t>(std::find(names.begin(), names.end(), selected) - names.begin())};
-  flanker::window display{scale,video.resolution};
+  flanker::window display{scale, video.resolution};
   std::unique_ptr<flanker::opengl_scene> smooth_scene;
-  flanker::framebuffer frame, scene_frame;
+  flanker::framebuffer frame;
+  flanker::framebuffer scene_frame;
   auto const configure_rendering{[&](bool legacy){
     if(settings.smooth && !smooth_scene) {
       try {
@@ -178,7 +228,11 @@ int main(int const argc, char const *const *const argv) try {
   if(flight_mode) {
     editor = std::make_unique<flanker::mission_editor>(data, mission, !direct_mission, directory);
     editor->configure(&settings);
-    if(direct_mission) { editor->open(mission_path); } else { editor->command(57601); }
+    if(direct_mission) {
+      editor->open(mission_path);
+    } else {
+      editor->command(57601);
+    }
   }
   bool browsing{flight_mode && !direct_mission};
   std::string flight_notice;
@@ -196,21 +250,24 @@ int main(int const argc, char const *const *const argv) try {
     auto result{mission};
     if(!playback) {
       auto const seed{static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count())};
-      for(size_t j{0}; j < 4; ++j) { result.header[6 + j] = static_cast<uint8_t>(seed >> (j * 8)); }
+      for(size_t j{0}; j < 4; ++j) {
+        result.header[6 + j] = static_cast<uint8_t>(seed >> (j * 8));
+      }
     }
     return result;
   }};
   std::unique_ptr<flanker::simulation::mission_runtime> runtime;
   std::unique_ptr<flanker::flight_view> flight;
   if(flight_mode) {
-    runtime = std::make_unique<flanker::simulation::mission_runtime>(data,launch_mission(replay),replay,static_cast<uint8_t>(settings.detail));
-    flight = std::make_unique<flanker::flight_view>(data); flight->horizontal_fov = video.horizontal_fov;
-    runtime->presentation_state().put<uint8_t>(0x4645d0,mirrors ? 3 : 0);
+    runtime = std::make_unique<flanker::simulation::mission_runtime>(data, launch_mission(replay), replay, static_cast<uint8_t>(settings.detail));
+    flight = std::make_unique<flanker::flight_view>(data);
+    flight->horizontal_fov = video.horizontal_fov;
+    runtime->presentation_state().put<uint8_t>(0x4645d0, mirrors ? 3 : 0);
   }
   std::unique_ptr<flanker::audio_output> audio;
   auto const start_audio{[&]{
     audio.reset();
-    if(!no_sound && flight_mode && !browsing && (!peer || (network_runtime && runtime->network_ready()))) {
+    if(sound && flight_mode && !browsing && (!peer || (network_runtime && runtime->network_ready()))) {
       try {
         audio = std::make_unique<flanker::audio_output>(data, false, settings.sound);
       }
@@ -220,34 +277,40 @@ int main(int const argc, char const *const *const argv) try {
     }
   }};
   auto const disconnect{[&]{
-    if(peer && network_runtime) { network_ended = true; runtime->network_leave(); }
-    if(peer) { peer->leave(); }
-    peer.reset(); network_runtime = false; network_audio_attempted = false;
+    if(peer && network_runtime) {
+      network_ended = true;
+      runtime->network_leave();
+    }
+    if(peer) {
+      peer->leave();
+    }
+    peer.reset();
+    network_runtime = false;
+    network_audio_attempted = false;
   }};
   auto const launch_network{[&](flanker::peer_options const &o){
     auto connection{std::make_unique<flanker::network_peer>(o)};
-    disconnect(); audio.reset(); configure_rendering(false); peer = std::move(connection); network_ended = false; browsing = false; join_request_time = -10; flight_notice.clear();
+    disconnect();
+    audio.reset();
+    configure_rendering(false);
+    peer = std::move(connection);
+    network_ended = false;
+    browsing = false;
+    join_request_time = -10;
+    flight_notice.clear();
   }};
   std::optional<double> crash_at;
-  bool crash_prompt{false},crash_offered{false};
+  bool crash_prompt{false};
+  bool crash_offered{false};
   flanker::gui::dialog_definition crash_definition;
-  crash_definition.title = "Flanker"; crash_definition.bounds = {0,0,210,70};
-  crash_definition.controls = {{0x50000000,{12,12,186,20},65535,"#130","Return to Mission Editor?"},
-    {0x50010001,{42,43,50,14},1,"#128","Yes"},{0x50010000,{118,43,50,14},2,"#128","No"}};
+  crash_definition.title = "Flanker";
+  crash_definition.bounds = {0, 0, 210, 70};
+  crash_definition.controls = {{0x50000000, {12, 12, 186, 20}, 65535, "#130", "Return to Mission Editor?"},
+    {0x50010001, {42, 43, 50, 14}, 1, "#128", "Yes"}, {0x50010000, {118, 43, 50, 14}, 2, "#128", "No"}};
   flanker::gui::dialog crash_dialog{std::move(crash_definition)};
   auto const launch{[&](bool replaying){
-    crash_at.reset(); crash_prompt = crash_offered = false;
-    auto const loading{flanker::decode_image(data.cockpit_resources.at("loading.img"))};
-    flanker::framebuffer splash; splash.pixels = loading.pixels;
-    display.present(splash.rgba(loading.palette));
-    disconnect();
-    audio.reset(); flight.reset(); runtime.reset(); network_ended = false; browsing = false;
-    configure_rendering(replaying && mission.format == "FM10");
-    runtime = std::make_unique<flanker::simulation::mission_runtime>(data,launch_mission(replaying),replaying,static_cast<uint8_t>(settings.detail));
-    runtime->presentation_state().put<uint8_t>(0x4645d0,settings.mirrors ? 3 : 0);
-    flight = std::make_unique<flanker::flight_view>(data); flight->horizontal_fov = video.horizontal_fov; flight_notice.clear(); start_audio();
-  }};
-  auto const launch{[&](bool replaying){
+    crash_at.reset();
+    crash_prompt = crash_offered = false;
     auto const loading{flanker::decode_image(data.cockpit_resources.at("loading.img"))};
     flanker::framebuffer splash;
     splash.pixels = loading.pixels;
@@ -262,6 +325,7 @@ int main(int const argc, char const *const *const argv) try {
     runtime = std::make_unique<flanker::simulation::mission_runtime>(data, launch_mission(replaying), replaying, static_cast<uint8_t>(settings.detail));
     runtime->presentation_state().put<uint8_t>(0x4645d0, settings.mirrors ? 3 : 0);
     flight = std::make_unique<flanker::flight_view>(data);
+    flight->horizontal_fov = video.horizontal_fov;
     flight_notice.clear();
     start_audio();
   }};
@@ -303,15 +367,19 @@ int main(int const argc, char const *const *const argv) try {
         exit_menu = false;
         display.capture(false);
         editor->command(57665);
-      } else { break; }
+      } else {
+        break;
+      }
     }
     if(!flight_mode && display.pressed(GLFW_KEY_ESCAPE)) {
       break;
     }
     auto const resolution{video.resolution ? *video.resolution : display.resolution()};
-    scene_frame.resize(resolution[0],resolution[1]); scene_frame.inherit_backend(frame);
+    scene_frame.resize(resolution[0], resolution[1]);
+    scene_frame.inherit_backend(frame);
     bool high_resolution{false};
-    double const now{glfwGetTime()}, elapsed{std::min(.1, now - previous)};
+    double const now{glfwGetTime()};
+    double const elapsed{std::min(.1, now - previous)};
     previous = now;
     if(peer) {
       try {
@@ -320,16 +388,29 @@ int main(int const argc, char const *const *const argv) try {
           throw flanker::format_error{"The multiplayer connection has ended."};
         }
         if(peer->ready() && !network_runtime) {
-          runtime = std::make_unique<flanker::simulation::mission_runtime>(data,launch_mission(false),false,static_cast<uint8_t>(settings.detail),peer->mission_connection());
-          runtime->presentation_state().put<uint8_t>(0x4645d0,settings.mirrors ? 3 : 0);
-          flight = std::make_unique<flanker::flight_view>(data); flight->horizontal_fov = video.horizontal_fov; network_runtime = true;
+          runtime = std::make_unique<flanker::simulation::mission_runtime>(data, launch_mission(false), false, static_cast<uint8_t>(settings.detail), peer->mission_connection());
+          runtime->presentation_state().put<uint8_t>(0x4645d0, settings.mirrors ? 3 : 0);
+          flight = std::make_unique<flanker::flight_view>(data);
+          flight->horizontal_fov = video.horizontal_fov;
+          network_runtime = true;
         }
         if(network_runtime) {
-          for(auto const &p:peer->take_packets()) { runtime->network_receive(p.sender,p.payload); }
-          if(!runtime->network_ready() && now - join_request_time >= 4.8) { runtime->network_join_request(); join_request_time = now; }
-          runtime->network_advance(); runtime->network_update();
-          if(runtime->world().get(0x47bac0) == 10) { throw flanker::format_error{"The host has left the mission."}; }
-          if(runtime->network_ready() && !network_audio_attempted) { network_audio_attempted = true; start_audio(); }
+          for(auto const &p : peer->take_packets()) {
+            runtime->network_receive(p.sender, p.payload);
+          }
+          if(!runtime->network_ready() && now - join_request_time >= 4.8) {
+            runtime->network_join_request();
+            join_request_time = now;
+          }
+          runtime->network_advance();
+          runtime->network_update();
+          if(runtime->world().get(0x47bac0) == 10) {
+            throw flanker::format_error{"The host has left the mission."};
+          }
+          if(runtime->network_ready() && !network_audio_attempted) {
+            network_audio_attempted = true;
+            start_audio();
+          }
         }
       } catch(std::exception const &error) {
         flight_notice = error.what();
@@ -350,11 +431,30 @@ int main(int const argc, char const *const *const argv) try {
         network_options.reset();
         continue;
       }
-      editor->draw(frame); network_options->draw(frame); display.title("Su-27 Flanker Redux — Multiplayer");
+      if(action == flanker::network_menu::action::connect) {
+        try {
+          launch_network(network_options->value());
+          network_options.reset();
+          exit_menu = false;
+          continue;
+        }
+        catch(std::exception const &error) {
+          network_options->notice = error.what();
+        }
+      }
+      editor->draw(frame);
+      network_options->draw(frame);
+      display.title("Su-27 Flanker Redux — Multiplayer");
     } else if(peer && (!network_runtime || !runtime->network_ready())) {
-      if(display.pressed(GLFW_KEY_ESCAPE)) { disconnect(); browsing = true; continue; }
-      frame.clear(24); font.draw(frame,64,192,network_runtime ? "SYNCHRONISING THE MISSION..." : "CONNECTING TO HOST...",15);
-      font.draw(frame,64,224,"ESC: CANCEL",15); display.title("Su-27 Flanker Redux — Connecting");
+      if(display.pressed(GLFW_KEY_ESCAPE)) {
+        disconnect();
+        browsing = true;
+        continue;
+      }
+      frame.clear(24);
+      font.draw(frame, 64, 192, network_runtime ? "SYNCHRONISING THE MISSION..." : "CONNECTING TO HOST...", 15);
+      font.draw(frame, 64, 224, "ESC: CANCEL", 15);
+      display.title("Su-27 Flanker Redux — Connecting");
     } else if(options) {
       auto const action{options->update(display)};
       if(action != flanker::settings_menu::action::none) {
@@ -375,7 +475,8 @@ int main(int const argc, char const *const *const argv) try {
         previous = glfwGetTime();
         continue;
       }
-      options->draw(frame); display.title("Su-27 Flanker Redux — Flight options");
+      options->draw(frame);
+      display.title("Su-27 Flanker Redux — Flight options");
     } else if(browsing) {
       editor->debrief_available = runtime && !runtime->debrief().events.empty();
       auto const action{editor->update(display)};
@@ -404,31 +505,75 @@ int main(int const argc, char const *const *const argv) try {
       editor->draw(frame);
       display.title(editor->filename() + " - Flanker");
     } else if(debrief) {
-      if(debrief->update(display)) { debrief.reset(); if(debrief_from_planner) { browsing = true; debrief_from_planner = false; } accumulated = 0; previous = glfwGetTime(); continue; }
-      editor->draw(frame); debrief->draw(frame); display.title("Su-27 Flanker Redux — Mission debrief");
-    } else if(flight_mode) {
-      auto &frame{scene_frame}; high_resolution = true;
-      if(runtime->player_crashed() && display.pressed(GLFW_KEY_ESCAPE)) {
-        disconnect(); browsing = true; exit_menu = false; audio.reset(); display.capture(false); continue;
+      if(debrief->update(display)) {
+        debrief.reset();
+        if(debrief_from_planner) {
+          browsing = true;
+          debrief_from_planner = false;
+        }
+        accumulated = 0;
+        previous = glfwGetTime();
+        continue;
       }
-      if(!runtime->player_crashed()) { crash_at.reset(); crash_prompt = crash_offered = false; } else {
-        if(!crash_at) { crash_at = glfwGetTime(); }
+      editor->draw(frame);
+      debrief->draw(frame);
+      display.title("Su-27 Flanker Redux — Mission debrief");
+    } else if(flight_mode) {
+      auto &frame{scene_frame};
+      high_resolution = true;
+      if(runtime->player_crashed() && display.pressed(GLFW_KEY_ESCAPE)) {
+        disconnect();
+        browsing = true;
+        exit_menu = false;
+        audio.reset();
+        display.capture(false);
+        continue;
+      }
+      if(!runtime->player_crashed()) {
+        crash_at.reset();
+        crash_prompt = crash_offered = false;
+      } else {
+        if(!crash_at) {
+          crash_at = glfwGetTime();
+        }
         if(!crash_offered && !exit_menu && !peer && glfwGetTime() - *crash_at >= 6) {
-          crash_prompt = crash_offered = true; runtime->release_keys(); crash_dialog.set_focus(1);
+          crash_prompt = crash_offered = true;
+          runtime->release_keys();
+          crash_dialog.set_focus(1);
         }
       }
       if(crash_prompt) {
         auto const control{crash_dialog.update(flanker::gui::input::read(display))};
-        if(control.activated == 1) { disconnect(); browsing = true; crash_prompt = false; audio.reset(); display.capture(false); continue; }
-        if(control.activated == 2) { crash_prompt = false; accumulated = 0; previous = glfwGetTime(); continue; }
+        if(control.activated == 1) {
+          disconnect();
+          browsing = true;
+          crash_prompt = false;
+          audio.reset();
+          display.capture(false);
+          continue;
+        }
+        if(control.activated == 2) {
+          crash_prompt = false;
+          accumulated = 0;
+          previous = glfwGetTime();
+          continue;
+        }
         accumulated = 0;
       } else if(exit_menu && takeover_prompt) {
         auto const control{takeover_dialog.update(flanker::gui::input::read(display))};
         if(control.activated == 1 || display.pressed(GLFW_KEY_Y)) {
-          runtime->take_control(); takeover_prompt = exit_menu = false; accumulated = 0; previous = glfwGetTime(); continue;
+          runtime->take_control();
+          takeover_prompt = exit_menu = false;
+          accumulated = 0;
+          previous = glfwGetTime();
+          continue;
         }
         if(control.activated == 2 || display.pressed(GLFW_KEY_N)) {
-          runtime->resume(); takeover_prompt = exit_menu = false; accumulated = 0; previous = glfwGetTime(); continue;
+          runtime->resume();
+          takeover_prompt = exit_menu = false;
+          accumulated = 0;
+          previous = glfwGetTime();
+          continue;
         }
         accumulated = 0;
       } else if(exit_menu) {
@@ -540,12 +685,21 @@ int main(int const argc, char const *const *const argv) try {
       for(auto const &event : events) {
         flight->event(event);
         if(event.type == flanker::simulation::runtime_event::kind::settings && !runtime->replaying()) {
-          if(event.values[0] == 0) { settings_changed = true; } else if(event.values[0] == 1 && settings.joystick && flanker::calibrate_joystick(settings)) { settings_changed = true; }
+          if(event.values[0] == 0) {
+            settings_changed = true;
+          } else if(event.values[0] == 1 && settings.joystick && flanker::calibrate_joystick(settings)) {
+            settings_changed = true;
+          }
         }
       }
       if(audio) {
-        try { audio->update(*runtime,events,exit_menu || crash_prompt); }
-        catch(std::exception const &error) { std::cerr << "Sound stopped: " << error.what() << '\n'; audio.reset(); }
+        try {
+          audio->update(*runtime, events, exit_menu || crash_prompt);
+        }
+        catch(std::exception const &error) {
+          std::cerr << "Sound stopped: " << error.what() << '\n';
+          audio.reset();
+        }
       }
       if(settings_changed) {
         if(audio) {
@@ -558,21 +712,30 @@ int main(int const argc, char const *const *const argv) try {
         }
       }
       if(display.clicked && !exit_menu && !crash_prompt) {
-        if(auto const point = display.pointer()) { flight->click(*runtime,(*point)[0],(*point)[1]); }
+        if(auto const point = display.pointer()) {
+          flight->click(*runtime, (*point)[0], (*point)[1]);
+        }
       }
       flight->detail_distance = settings.detail_distance;
-      flight->draw(frame,*runtime);
+      flight->draw(frame, *runtime);
       if(exit_menu || crash_prompt) {
         // Keep the flight palette intact; only the dialog rectangle uses UI colours.
-        flanker::framebuffer overlay; overlay.coverage.resize(overlay.pixels.size());
-        flanker::gui::painter paint{overlay}; auto const &dialog{crash_prompt ? crash_dialog : takeover_prompt ? takeover_dialog : interrupt_dialog}; dialog.draw(paint);
-        if(!flight_notice.empty()) { font.draw(overlay,8,464,flight_notice,15); }
-        overlay.colour_pixels = overlay.rgba(flanker::gui::palette(data.palette)); overlay.colour_coverage = overlay.coverage;
+        flanker::framebuffer overlay;
+        overlay.coverage.resize(overlay.pixels.size());
+        flanker::gui::painter paint{overlay};
+        auto const &dialog{crash_prompt ? crash_dialog : takeover_prompt ? takeover_dialog : interrupt_dialog};
+        dialog.draw(paint);
+        if(!flight_notice.empty()) {
+          font.draw(overlay, 8, 464, flight_notice, 15);
+        }
+        overlay.colour_pixels = overlay.rgba(flanker::gui::palette(data.palette));
+        overlay.colour_coverage = overlay.coverage;
         frame.fit(overlay);
       }
       display.title(std::string{"Su-27 Flanker Redux — "} + (runtime->replaying() ? "Recording: " : "") + mission.title + (!peer && (exit_menu || crash_prompt || !runtime->speed()) ? " [paused]" : peer ? " [multiplayer]" : ""));
     } else {
-      auto &frame{scene_frame}; high_resolution = true;
+      auto &frame{scene_frame};
+      high_resolution = true;
       if(display.pressed(GLFW_KEY_PAGE_DOWN)) {
         index = (index + 1) % names.size();
       }
@@ -603,14 +766,18 @@ int main(int const argc, char const *const *const argv) try {
         renderer.reset();
         renderer.flags = shadows;
         renderer.light_distance = radius / 2;
-        flanker::perspective(renderer.view,resolution,video.horizontal_fov);
+        flanker::perspective(renderer.view, resolution, video.horizontal_fov);
         renderer.view.shadows = shadows;
         renderer.view.smooth = frame.backend != nullptr;
         renderer.view.shadow_basis = {{{16384, 0, 0}, {-6000, 0, -4000}, {0, 0, 16384}}};
         renderer.view.shadow_position = {0, -std::max(100, radius / 4), 0};
         renderer.draw_preview(selected, transform, static_cast<uint32_t>(now * 16));
         frame.clear(8);
-        if(frame.backend) { frame.backend->draw(frame,renderer.commands); } else { frame.draw(renderer.commands); }
+        if(frame.backend) {
+          frame.backend->draw(frame, renderer.commands);
+        } else {
+          frame.draw(renderer.commands);
+        }
         display.title("Su-27 Flanker Redux — model preview: " + selected + " | Drag: rotate, wheel: zoom, PgUp/PgDn: model, S: shadow");
         font.draw(frame, 8, 8, "MODEL INSPECTOR: " + selected, 15);
         font.draw(frame, 8, frame.height - 16, "DRAG: ROTATE  WHEEL: ZOOM  PGUP/DN: MODEL  M: SCENE", 15);
@@ -628,7 +795,9 @@ int main(int const argc, char const *const *const argv) try {
           camera_position[i] = flanker::narrow32(int64_t{camera_position[i]} + static_cast<int64_t>(speed * (basis[2][i] * forward + basis[0][i] * right) / 16384));
         }
         camera_position[1] = std::max(32, flanker::narrow32(int64_t{camera_position[1]} + static_cast<int64_t>(speed * (display.held(GLFW_KEY_E) - display.held(GLFW_KEY_Q)))));
-        flanker::view_context view; flanker::perspective(view,resolution,video.horizontal_fov); view.detail_distance = settings.detail_distance;
+        flanker::view_context view;
+        flanker::perspective(view, resolution, video.horizontal_fov);
+        view.detail_distance = settings.detail_distance;
         view.flags |= 0x200;
         auto const camera{flanker::camera_transform(view, camera_position, basis, {4000, 14000, -6000})};
         frame.clear(8);
@@ -638,9 +807,12 @@ int main(int const argc, char const *const *const argv) try {
         display.title("Su-27 Flanker Redux — scene inspection: " + mission.title);
       }
     }
-    if(!high_resolution) { scene_frame.clear(0); scene_frame.fit(frame); }
-    scene_frame.rgba(options ? options->palette() : (browsing || debrief || network_options) && editor ? editor->palette() : flight && !browsing && !debrief && !options && !network_options && (!peer || (network_runtime && runtime->network_ready())) ? flight->palette() : data.palette,presentation_pixels);
-    display.present(presentation_pixels,resolution);
+    if(!high_resolution) {
+      scene_frame.clear(0);
+      scene_frame.fit(frame);
+    }
+    scene_frame.rgba(options ? options->palette() : (browsing || debrief || network_options) && editor ? editor->palette() : flight && !browsing && !debrief && !options && !network_options && (!peer || (network_runtime && runtime->network_ready())) ? flight->palette() : data.palette, presentation_pixels);
+    display.present(presentation_pixels, resolution);
     ++frames;
     if(frame_limit > 0 && frames >= static_cast<size_t>(frame_limit)) {
       break;

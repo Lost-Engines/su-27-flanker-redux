@@ -23,10 +23,6 @@ struct writer {
     put<uint32_t>(static_cast<uint32_t>(value.size()));
     data.insert(data.end(), value.begin(), value.end());
   }
-  void string(std::string const &value) {
-    put<uint32_t>(static_cast<uint32_t>(value.size()));
-    data.insert(data.end(), value.begin(), value.end());
-  }
 };
 } // anonymous namespace
 
@@ -50,9 +46,12 @@ int main(int const argc, char const *const *const argv) {
     size_t count{0};
     size_t command_count{0};
     while(r.remaining()) {
-      auto const size{r.read<uint32_t>()}, expected_size{r.read<uint32_t>()};
-      binary_reader input{binary_view{r.take(size)}}; auto const expected{r.take(expected_size)};
-      flanker::instruments::state state{data.image}; state.blocks.clear();
+      auto const size{r.read<uint32_t>()};
+      auto const expected_size{r.read<uint32_t>()};
+      binary_reader input{binary_view{r.take(size)}};
+      auto const expected{r.take(expected_size)};
+      flanker::instruments::state state{data.image};
+      state.blocks.clear();
       auto const block_count{input.read<uint32_t>()};
       if(block_count > 64) {
         throw format_error{"too many HUD blocks"};
@@ -64,10 +63,15 @@ int main(int const argc, char const *const *const argv) {
         state.blocks.emplace(address, bytes{raw.begin(), raw.end()});
       }
       flanker::instruments::rectangle clip;
-      for(auto &value : clip) { value = input.read<int32_t>(); }
-      std::array<uint32_t, 2> const fonts{input.read<uint32_t>(), input.read<uint32_t>()}; input.done();
+      for(auto &value : clip) {
+        value = input.read<int32_t>();
+      }
+      std::array<uint32_t, 2> const fonts{input.read<uint32_t>(), input.read<uint32_t>()};
+      input.done();
       auto const commands{flanker::instruments::hud(data.cockpit_resources.at("hsu27hud.dat"), data.cockpit_resources.at("hrdist.dat"), state, data.trigonometry, atans, fonts, clip)};
-      writer w; w.put(state.get<uint16_t>(0x47e2dc)); w.put<uint32_t>(static_cast<uint32_t>(commands.size()));
+      writer w;
+      w.put(state.get<uint16_t>(0x47e2dc));
+      w.put<uint32_t>(static_cast<uint32_t>(commands.size()));
       for(auto const &c : commands) {
         w.put<uint32_t>(static_cast<uint32_t>(c.kind));
         w.put(c.colour);
@@ -92,12 +96,17 @@ int main(int const argc, char const *const *const argv) {
           ++mismatch;
         }
         std::cerr << "HUD case " << count << ": difference at byte " << mismatch << " (actual " << w.data.size() << ", expected " << expected.size() << ")\n";
-        for(size_t i{mismatch}; i < std::min(mismatch + 12, std::min(w.data.size(), expected.size())); ++i) { std::cerr << i << ": " << int{w.data[i]} << " / " << int{expected[i]} << '\n'; }
+        for(size_t i{mismatch}; i < std::min(mismatch + 12, std::min(w.data.size(), expected.size())); ++i) {
+          std::cerr << i << ": " << int{w.data[i]} << " / " << int{expected[i]} << '\n';
+        }
         return EXIT_FAILURE;
       }
       ++count;
       command_count += commands.size();
     }
     std::cout << count << " HUD cases and " << command_count << " drawing commands matched\n";
-  } catch(std::exception const &error) { std::cerr << error.what() << '\n'; return EXIT_FAILURE; }
+  } catch(std::exception const &error) {
+    std::cerr << error.what() << '\n';
+    return EXIT_FAILURE;
+  }
 }

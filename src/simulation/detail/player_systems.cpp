@@ -178,25 +178,62 @@ void player_aircraft::handle_event(actor_event const &event) {
     call(operation::system_key, {0x2c});
     call(operation::group_departure, {12, 0});
   } else if(code == 6 && e.get(address + 0x83) > 0) {
-    if(value < 11) { e.put(0x465964, 5); } else { e.put(0x465964, 9); if(e.get(0x465960) & 2) { e.put(0x463d08, -512); } }
-    e.put(0x465960, e.get(0x465960) | 1); uint32_t mask{0}; int32_t remaining{15}, damage{value};
-    for(size_t n{0}; ; ++n) {
-      if(n > 4096) { throw format_error{"player damage distribution did not settle"}; }
-      --remaining; auto const index{static_cast<uint16_t>(random(15))};
-      if(index >= 15) { throw format_error{"random system index outside range"}; }
-      auto const p{0x463830 + index * 2U}; auto const health{narrow16(e.get<int16_t>(p) - damage)}; e.put<int16_t>(p, health); damage = -health;
-      if(damage > 0) { e.put<int16_t>(p, 0); mask |= 1U << index; }
-      if((e.get<uint32_t>(0x4643f8) >= 0x32314d47 && remaining < 0) || e.get<int16_t>(p) >= 1) { break; }
+    if(value < 11) {
+      e.put(0x465964, 5);
+    } else {
+      e.put(0x465964, 9);
+      if(e.get(0x465960) & 2) {
+        e.put(0x463d08, -512);
+      }
     }
-    if(mask != e.get<uint32_t>(0x4820e0)) { fail_systems(mask ^ e.get<uint32_t>(0x4820e0)); }
-  } else if(code == 7) { if(!(e.get(0x4820e0) & 8)) { warning(4, 80); } } else if(code == 15) { call(operation::reassign, {value}); }
+    e.put(0x465960, e.get(0x465960) | 1);
+    uint32_t mask{0};
+    int32_t remaining{15};
+    int32_t damage{value};
+    for(size_t n{0}; ; ++n) {
+      if(n > 4096) {
+        throw format_error{"player damage distribution did not settle"};
+      }
+      --remaining;
+      auto const index{static_cast<uint16_t>(random(15))};
+      if(index >= 15) {
+        throw format_error{"random system index outside range"};
+      }
+      auto const p{0x463830 + index * 2U};
+      auto const health{narrow16(e.get<int16_t>(p) - damage)};
+      e.put<int16_t>(p, health);
+      damage = -health;
+      if(damage > 0) {
+        e.put<int16_t>(p, 0);
+        mask |= 1U << index;
+      }
+      if((e.get<uint32_t>(0x4643f8) >= 0x32314d47 && remaining < 0) || e.get<int16_t>(p) >= 1) {
+        break;
+      }
+    }
+    if(mask != e.get<uint32_t>(0x4820e0)) {
+      fail_systems(mask ^ e.get<uint32_t>(0x4820e0));
+    }
+  } else if(code == 7) {
+    if(!(e.get(0x4820e0) & 8)) {
+      warning(4, 80);
+    }
+  } else if(code == 15) {
+    call(operation::reassign, {value});
+  }
 }
 
 int32_t player_aircraft::systems_tick() {
   e.put<int16_t>(address + 0x1c6, e.get<int16_t>(address + 0x1c6) - 1);
   auto const contact{e.get<int16_t>(address + 0x1c6) < 1 ? call(operation::contact) : 0};
   if(contact) {
-    if(contact == 4) { e.put<uint8_t>(address + 0x1c8, e.get<uint8_t>(address + 0x1c8) & ~4U); e.put(0x47bac0, 6); } else { e.put(0x47bac0, 3); } return 2;
+    if(contact == 4) {
+      e.put<uint8_t>(address + 0x1c8, e.get<uint8_t>(address + 0x1c8) & ~4U);
+      e.put(0x47bac0, 6);
+    } else {
+      e.put(0x47bac0, 3);
+    }
+    return 2;
   }
   auto const previous{e.get(address + 0x1cc)};
   e.put(address + 0x1cc, int64_t{previous} - 1);
@@ -214,18 +251,49 @@ int32_t player_aircraft::systems_tick() {
   auto const commands{e.get<uint16_t>(0x462a32)};
   e.put<uint16_t>(0x462a32, commands & ~64U);
   if(commands & 64) {
-    e.put<uint16_t>(0x4820a5, 0); e.put<uint32_t>(0x4820af, 0); e.put(0x47babc, 0);
-    if(!e.get(0x481d2c)) { e.put(0x481d28, 3); call(operation::nav_next); call(operation::sensor_reset); } else if(!(e.get<uint8_t>(address + 0x107) & 1)) {
-      e.put<uint16_t>(0x481b5a, (e.get<uint16_t>(0x481b5a) & 32) ? 32 : 2); e.put<uint16_t>(0x481b58, 35); e.put<uint32_t>(0x481d34, e.get<uint32_t>(0x481d34) & ~128U); call(operation::sensor_mode);
-      if(e.get(0x481d2c) == 1 || e.get(0x481d2c) == 3) { e.put(0x47babc, 1); }
-    } else { e.put(0x481d2c, 0); }
+    e.put<uint16_t>(0x4820a5, 0);
+    e.put<uint32_t>(0x4820af, 0);
+    e.put(0x47babc, 0);
+    if(!e.get(0x481d2c)) {
+      e.put(0x481d28, 3);
+      call(operation::nav_next);
+      call(operation::sensor_reset);
+    } else if(!(e.get<uint8_t>(address + 0x107) & 1)) {
+      e.put<uint16_t>(0x481b5a, (e.get<uint16_t>(0x481b5a) & 32) ? 32 : 2);
+      e.put<uint16_t>(0x481b58, 35);
+      e.put<uint32_t>(0x481d34, e.get<uint32_t>(0x481d34) & ~128U);
+      call(operation::sensor_mode);
+      if(e.get(0x481d2c) == 1 || e.get(0x481d2c) == 3) {
+        e.put(0x47babc, 1);
+      }
+    } else {
+      e.put(0x481d2c, 0);
+    }
   }
-  auto const actions{e.get<uint16_t>(0x462a30)}; e.put<uint16_t>(0x462a30, actions & ~2U);
-  if(actions & 2) { call(!e.get(0x481d2c) ? operation::nav_next : operation::sensor_next); }
-  if(!e.get(0x481f28) && e.get<uint16_t>(0x481b5a)) { e.put<uint16_t>(0x481b5a, 2); e.put<uint32_t>(0x481d34, e.get<uint32_t>(0x481d34) & ~384U); }
-  if((e.get<uint8_t>(address + 0x107) & 8) && (e.get(0x481de1) < 50 || e.get(0x481de1) > 200)) { call(operation::detach_chute); actuate(flight::actuator_change::toggle, 8); }
-  if(!e.get(0x481d2c)) { call(operation::navigation); if(e.get(0x47bac0) != 0 && e.get(0x47bac0) != 7) { return 2; } } else { call(operation::sensors); }
-  call(operation::autopilot); radio_tick(); int32_t const tick{e.get(0x462b70)};
+  auto const actions{e.get<uint16_t>(0x462a30)};
+  e.put<uint16_t>(0x462a30, actions & ~2U);
+  if(actions & 2) {
+    call(!e.get(0x481d2c) ? operation::nav_next : operation::sensor_next);
+  }
+  if(!e.get(0x481f28) && e.get<uint16_t>(0x481b5a)) {
+    e.put<uint16_t>(0x481b5a, 2);
+    e.put<uint32_t>(0x481d34, e.get<uint32_t>(0x481d34) & ~384U);
+  }
+  if((e.get<uint8_t>(address + 0x107) & 8) && (e.get(0x481de1) < 50 || e.get(0x481de1) > 200)) {
+    call(operation::detach_chute);
+    actuate(flight::actuator_change::toggle, 8);
+  }
+  if(!e.get(0x481d2c)) {
+    call(operation::navigation);
+    if(e.get(0x47bac0) != 0 && e.get(0x47bac0) != 7) {
+      return 2;
+    }
+  } else {
+    call(operation::sensors);
+  }
+  call(operation::autopilot);
+  radio_tick();
+  int32_t const tick{e.get(0x462b70)};
   if(narrow32(int64_t{e.get(0x481cc4)} - tick) < 1) {
     e.put(0x481cc4, int64_t{tick} + 48);
     if(!(e.get(0x4820e0) & 2)) {
@@ -235,7 +303,11 @@ int32_t player_aircraft::systems_tick() {
           continue;
         }
         auto const expiry{e.get(0x481ccc + j * 4)};
-        if(narrow32(int64_t{expiry} - tick) < 1) { e.put<uint32_t>(0x481cc8, e.get<uint32_t>(0x481cc8) & ~bit); } else if(narrow32(int64_t{expiry} - e.get(0x481cc4)) < 1) { e.put(0x481cc4, expiry); }
+        if(narrow32(int64_t{expiry} - tick) < 1) {
+          e.put<uint32_t>(0x481cc8, e.get<uint32_t>(0x481cc8) & ~bit);
+        } else if(narrow32(int64_t{expiry} - e.get(0x481cc4)) < 1) {
+          e.put(0x481cc4, expiry);
+        }
       }
     }
     int32_t const count{e.get(0x481cc0)};
@@ -267,8 +339,19 @@ int32_t player_aircraft::systems_tick() {
       e.put(0x463818, value);
     }
     if(!(tick & 7)) {
-      if(call(operation::ground_warning)) { warning(2, 16); e.put<uint16_t>(0x463820, e.get<uint16_t>(0x463820) | 8192); } else { e.put<uint16_t>(0x463820, e.get<uint16_t>(0x463820) & ~8192U); }
-      if(e.get<uint8_t>(address + 0x107) & 32) { if(e.get(0x463c84) < 4101) { actuate(flight::actuator_change::clear, 32); } } else if(e.get(0x463c84) > 4100) { actuate(flight::actuator_change::set, 32); }
+      if(call(operation::ground_warning)) {
+        warning(2, 16);
+        e.put<uint16_t>(0x463820, e.get<uint16_t>(0x463820) | 8192);
+      } else {
+        e.put<uint16_t>(0x463820, e.get<uint16_t>(0x463820) & ~8192U);
+      }
+      if(e.get<uint8_t>(address + 0x107) & 32) {
+        if(e.get(0x463c84) < 4101) {
+          actuate(flight::actuator_change::clear, 32);
+        }
+      } else if(e.get(0x463c84) > 4100) {
+        actuate(flight::actuator_change::set, 32);
+      }
       if(e.get<uint8_t>(0x481e58) & 2) {
         if(!e.get(0x481f28)) {
           if(!e.get(address + 0x91)) {

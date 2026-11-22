@@ -7,7 +7,13 @@ namespace flanker::network {
 inline uint16_t constexpr default_port{10325};
 inline size_t constexpr datagram_header_size{12};
 inline size_t constexpr maximum_datagram_size{512};
-enum class packet_kind : uint8_t { data, acknowledgement, join, peers, leave };
+enum class packet_kind : uint8_t {
+  data,
+  acknowledgement,
+  join,
+  peers,
+  leave
+};
 
 struct datagram {
   uint8_t delivery{0};                                                         // Exactly 1 requests acknowledgement and duplicate filtering.

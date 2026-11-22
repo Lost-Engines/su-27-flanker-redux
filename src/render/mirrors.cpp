@@ -37,41 +37,60 @@ mirror_geometry::mirror_geometry(std::span<uint8_t const> const resource, sine_t
 
 model_transform mirror_geometry::camera(model_transform const &aircraft, view_context &view, vector3s const light) const {
   basis3s basis;
-  for(size_t col{0}; col < 3; ++col) { for(size_t i{0}; i < 3; ++i) {
-    int64_t sum{0}; for(size_t j{0}; j < 3; ++j) { sum += int32_t{aircraft.basis[j][i]} * local.basis[col][j]; }
-    basis[col][i] = narrow16(narrow32(sum) >> 14);
-  } }
-  auto const eye{transform_position(aircraft,local.position)};
+  for(size_t col{0}; col < 3; ++col) {
+    for(size_t i{0}; i < 3; ++i) {
+      int64_t sum{0};
+      for(size_t j{0}; j < 3; ++j) {
+        sum += int32_t{aircraft.basis[j][i]} * local.basis[col][j];
+      }
+      basis[col][i] = narrow16(narrow32(sum) >> 14);
+    }
+  }
+  auto const eye{transform_position(aircraft, local.position)};
   // These small images do not need the main view's extended scenery/model LOD
   // range. Keep native detail at low settings, without exceeding the main view.
-  view.detail_distance = std::min(view.detail_distance,std::max(1.0,view.detail_distance / 4.0));
-  view.frustum = frustum; view.viewport_size = {narrow16(width),narrow16(height)};
-  view.scales = scales; view.centre = {narrow16(width / 2 + 1),narrow16(height / 2 + 1)};
-  return camera_transform(view,eye,{basis[2],basis[1],basis[0]},light);
+  view.detail_distance = std::min(view.detail_distance, std::max(1.0, view.detail_distance / 4.0));
+  view.frustum = frustum;
+  view.viewport_size = {narrow16(width), narrow16(height)};
+  view.scales = scales;
+  view.centre = {narrow16(width / 2 + 1), narrow16(height / 2 + 1)};
+  return camera_transform(view, eye, {basis[2], basis[1], basis[0]}, light);
 }
 
-bool mirror_geometry::visible(framebuffer const &target,std::array<int,2> const origin) const {
-  int const x{position[0] + origin[0]},y{position[1] + origin[1]};
-  if(x >= target.width || y >= target.height || x + width <= 0 || y + height <= 0) { return false; }
+bool mirror_geometry::visible(framebuffer const &target, std::array<int, 2> const origin) const {
+  int const x{position[0] + origin[0]};
+  int const y{position[1] + origin[1]};
+  if(x >= target.width || y >= target.height || x + width <= 0 || y + height <= 0) {
+    return false;
+  }
   // The rectangular resource includes space outside the curved glass. Avoid a
   // complete scene render when only that empty border intersects the screen.
-  return std::ranges::any_of(spans,[&](auto const &span){
+  return std::ranges::any_of(spans, [&](auto const &span){
     int const row{y + span[0]};
     return row >= 0 && row < target.height && x + span[1] < target.width && x + span[2] >= 0;
   });
 }
 
-void mirror_geometry::blit(framebuffer &target,framebuffer const &source,std::array<int,2> const origin) const {
-  blit(target,source,origin,{0,0,target.width - 1,target.height - 1});
+void mirror_geometry::blit(framebuffer &target, framebuffer const &source, std::array<int, 2> const origin) const {
+  blit(target, source, origin, {0, 0, target.width - 1, target.height - 1});
 }
 
-void mirror_geometry::blit(framebuffer &target,framebuffer const &source,std::array<int,2> const origin,std::array<int,4> const clip) const {
-  if(source.width < width || source.height < height) { throw format_error{"mirror source is too small"}; }
-  int const x{position[0] + origin[0]},y{position[1] + origin[1]};
+void mirror_geometry::blit(framebuffer &target, framebuffer const &source, std::array<int, 2> const origin, std::array<int, 4> const clip) const {
+  if(source.width < width || source.height < height) {
+    throw format_error{"mirror source is too small"};
+  }
+  int const x{position[0] + origin[0]};
+  int const y{position[1] + origin[1]};
   for(auto const &span : spans) {
-    int const row{y + span[0]}; if(row < std::max(0,clip[1]) || row > std::min(target.height - 1,clip[3])) { continue; }
-    int const left{std::max({int{span[1]},clip[0] - x,-x})}, right{std::min({int{span[2]},clip[2] - x,target.width - 1 - x})};
-    if(left <= right) { target.copy_span(static_cast<size_t>(row * target.width + x + left),source,static_cast<size_t>(span[0] * source.width + left),static_cast<size_t>(right - left + 1)); }
+    int const row{y + span[0]};
+    if(row < std::max(0, clip[1]) || row > std::min(target.height - 1, clip[3])) {
+      continue;
+    }
+    int const left{std::max({int{span[1]}, clip[0] - x, -x})};
+    int const right{std::min({int{span[2]}, clip[2] - x, target.width - 1 - x})};
+    if(left <= right) {
+      target.copy_span(static_cast<size_t>(row * target.width + x + left), source, static_cast<size_t>(span[0] * source.width + left), static_cast<size_t>(right - left + 1));
+    }
   }
 }
 } // namespace flanker

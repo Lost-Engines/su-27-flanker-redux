@@ -51,60 +51,88 @@ void network_tests() {
   using flanker::binary_reader;
   using flanker::binary_view;
   using flanker::bytes;
-  flanker::network::datagram message{1,flanker::network::packet_kind::data,1023,0,bytes(500,42)};
+  flanker::network::datagram message{1, flanker::network::packet_kind::data, 1023, 0, bytes(500, 42)};
   auto encoded{flanker::network::encode_datagram(message)};
-  check(encoded.size() == 512 && flanker::network::decode_datagram(encoded).has_value(),"maximum network payload");
-  for(size_t size{0}; size < encoded.size(); ++size) { check(!flanker::network::decode_datagram(std::span{encoded}.first(size)),"truncated datagram"); }
-  for(size_t i{12}; i < encoded.size(); ++i) {
-    encoded[i] ^= 1; check(!flanker::network::decode_datagram(encoded),"corrupt datagram payload"); encoded[i] ^= 1;
+  check(encoded.size() == 512 && flanker::network::decode_datagram(encoded).has_value(), "maximum network payload");
+  for(size_t size{0}; size < encoded.size(); ++size) {
+    check(!flanker::network::decode_datagram(std::span{encoded}.first(size)), "truncated datagram");
   }
-  encoded.push_back(0); check(!flanker::network::decode_datagram(encoded),"oversized datagram");
-  message.payload.push_back(0); rejects([&]{ flanker::network::encode_datagram(message); },"oversized outgoing datagram");
-  bytes invalid_marker{0xff,0xff,0xd1,0xd3,0x32,0x37,0,0};
-  rejects([&]{ binary_reader reader{binary_view{invalid_marker}}; flanker::network::find_session_marker(reader); },"oversized marker length");
+  for(size_t i{12}; i < encoded.size(); ++i) {
+    encoded[i] ^= 1;
+    check(!flanker::network::decode_datagram(encoded), "corrupt datagram payload");
+    encoded[i] ^= 1;
+  }
+  encoded.push_back(0);
+  check(!flanker::network::decode_datagram(encoded), "oversized datagram");
+  message.payload.push_back(0);
+  rejects([&]{flanker::network::encode_datagram(message);}, "oversized outgoing datagram");
+  bytes invalid_marker{0xff, 0xff, 0xd1, 0xd3, 0x32, 0x37, 0, 0};
+  rejects([&]{
+    binary_reader reader{binary_view{invalid_marker}};
+    flanker::network::find_session_marker(reader);
+  }, "oversized marker length");
   for(size_t length{0}; length <= 6; ++length) {
     binary_reader reader{binary_view{std::span{invalid_marker}.first(length)}};
-    check(!flanker::network::find_session_marker(reader) && reader.position() == 0,"short marker scan");
+    check(!flanker::network::find_session_marker(reader) && reader.position() == 0, "short marker scan");
   }
-  rejects([&]{ flanker::network::session_message(0,0,bytes(489)); },"oversized session message");
-  flanker::network::session_outbox outbox; std::vector<flanker::network::session_packet> sent;
-  outbox.send = [&](auto const &packet){ sent.push_back(packet); };
-  outbox.append(true,0,1,bytes(300)); outbox.append(true,1,2,bytes(300)); outbox.flush();
-  check(sent.size() == 2 && sent[0].payload.size() == 312 && sent[1].payload.size() == 312,"large messages flush before overflow");
-  flanker::network::transport host,client; host.host = true; client.local_slot = 1;
-  host.local_address[4] = 1; client.local_address[4] = 2;
-  std::vector<bytes> host_output,client_output;
-  for(auto *endpoint : {&host,&client}) {
-    endpoint->milliseconds = []{ return 1000U; }; endpoint->add(host.local_address); endpoint->add(client.local_address);
+  rejects([&]{flanker::network::session_message(0, 0, bytes(489));}, "oversized session message");
+  flanker::network::session_outbox outbox;
+  std::vector<flanker::network::session_packet> sent;
+  outbox.send = [&](auto const &packet){sent.push_back(packet);};
+  outbox.append(true, 0, 1, bytes(300));
+  outbox.append(true, 1, 2, bytes(300));
+  outbox.flush();
+  check(sent.size() == 2 && sent[0].payload.size() == 312 && sent[1].payload.size() == 312, "large messages flush before overflow");
+  flanker::network::transport host;
+  flanker::network::transport client;
+  host.host = true;
+  client.local_slot = 1;
+  host.local_address[4] = 1;
+  client.local_address[4] = 2;
+  std::vector<bytes> host_output;
+  std::vector<bytes> client_output;
+  for(auto *endpoint : {&host, &client}) {
+    endpoint->milliseconds = []{return 1000U;};
+    endpoint->add(host.local_address);
+    endpoint->add(client.local_address);
   }
-  host.emit = [&](auto const &,auto data){ host_output.emplace_back(data.begin(),data.end()); };
-  client.emit = [&](auto const &,auto data){ client_output.emplace_back(data.begin(),data.end()); };
-  host.send({0,flanker::network::packet_kind::data,0,0,{1,2,3}},1,true);
-  check(host_output.size() == 1 && host.peers[1].pending.packets.size() == 1,"reliable peer send");
-  auto delivered{client.receive(host.local_address,host_output.front())};
-  check(delivered && delivered->payload == bytes({1,2,3}) && client_output.size() == 1,"peer delivery and acknowledgement");
-  host.receive(client.local_address,client_output.front());
-  check(host.peers[1].pending.packets.empty() && host.peers[1].queued.empty(),"acknowledged packet released");
-  check(!client.receive(host.local_address,host_output.front()) && client_output.size() == 2,"duplicate acknowledged without redelivery");
-  client.receive(host.local_address,flanker::network::encode_datagram({0,flanker::network::packet_kind::leave,0,0,{255,255,255,255}}));
-  check(!client.stopped && client.peers[0].active && client.peers[1].active,"invalid leave index ignored");
-  for(size_t size{0}; size < 320; ++size) { client.receive(host.local_address,flanker::network::encode_datagram({0,flanker::network::packet_kind::peers,0,0,bytes(size)})); }
-  check(!client.stopped && client.peers[0].active && client.peers[1].active,"truncated peer lists ignored");
-  check(!client.receive(host.local_address,flanker::network::encode_datagram({1,flanker::network::packet_kind::data,65535,0,{1}})),"invalid peer sequence bounded");
+  host.emit = [&](auto const &, auto data){host_output.emplace_back(data.begin(), data.end());};
+  client.emit = [&](auto const &, auto data){client_output.emplace_back(data.begin(), data.end());};
+  host.send({0, flanker::network::packet_kind::data, 0, 0, {1, 2, 3}}, 1, true);
+  check(host_output.size() == 1 && host.peers[1].pending.packets.size() == 1, "reliable peer send");
+  auto delivered{client.receive(host.local_address, host_output.front())};
+  check(delivered && delivered->payload == bytes({1, 2, 3}) && client_output.size() == 1, "peer delivery and acknowledgement");
+  host.receive(client.local_address, client_output.front());
+  check(host.peers[1].pending.packets.empty() && host.peers[1].queued.empty(), "acknowledged packet released");
+  check(!client.receive(host.local_address, host_output.front()) && client_output.size() == 2, "duplicate acknowledged without redelivery");
+  client.receive(host.local_address, flanker::network::encode_datagram({0, flanker::network::packet_kind::leave, 0, 0, {255, 255, 255, 255}}));
+  check(!client.stopped && client.peers[0].active && client.peers[1].active, "invalid leave index ignored");
+  for(size_t size{0}; size < 320; ++size) {
+    client.receive(host.local_address, flanker::network::encode_datagram({0, flanker::network::packet_kind::peers, 0, 0, bytes(size)}));
+  }
+  check(!client.stopped && client.peers[0].active && client.peers[1].active, "truncated peer lists ignored");
+  check(!client.receive(host.local_address, flanker::network::encode_datagram({1, flanker::network::packet_kind::data, 65535, 0, {1}})), "invalid peer sequence bounded");
   flanker::network::duplicate_window window;
-  check(window.observe(1) && !window.observe(1),"network duplicate suppression");
-  check(window.observe(513) && window.observe(1),"native opposite-half duplicate expiry");
-  auto const before{window.words}; check(!window.observe(65535) && window.words == before,"bounded duplicate window");
-  flanker::network::pending_packets pending; pending.add(1,0); pending.add(2,0); pending.add(3,0);
-  check(!pending.acknowledge(2) && pending.acknowledge(3) && pending.acknowledge(2),"native non-head acknowledgement quirk");
-  check(pending.retry(1000).sequences.empty() && pending.retry(1001).sequences.size() == 1,"native retry boundary");
-  pending.packets.front() = {1,0xfffffff0U,50};
-  auto retry{pending.retry(985)}; check(retry.sequences.size() == 1 && !retry.failed_sequence,"retry clock wrap");
-  retry = pending.retry(1986); check(retry.sequences.empty() && retry.failed_sequence == 1,"retry exhaustion");
-  auto acknowledgement{flanker::network::encode_datagram({0,flanker::network::packet_kind::acknowledgement,1023,0,{}})};
-  acknowledgement[6] = 19; acknowledgement[7] = 37;
+  check(window.observe(1) && !window.observe(1), "network duplicate suppression");
+  check(window.observe(513) && window.observe(1), "native opposite-half duplicate expiry");
+  auto const before{window.words};
+  check(!window.observe(65535) && window.words == before, "bounded duplicate window");
+  flanker::network::pending_packets pending;
+  pending.add(1, 0);
+  pending.add(2, 0);
+  pending.add(3, 0);
+  check(!pending.acknowledge(2) && pending.acknowledge(3) && pending.acknowledge(2), "native non-head acknowledgement quirk");
+  check(pending.retry(1000).sequences.empty() && pending.retry(1001).sequences.size() == 1, "native retry boundary");
+  pending.packets.front() = {1, 0xfffffff0U, 50};
+  auto retry{pending.retry(985)};
+  check(retry.sequences.size() == 1 && !retry.failed_sequence, "retry clock wrap");
+  retry = pending.retry(1986);
+  check(retry.sequences.empty() && retry.failed_sequence == 1, "retry exhaustion");
+  auto acknowledgement{flanker::network::encode_datagram({0, flanker::network::packet_kind::acknowledgement, 1023, 0, {}})};
+  acknowledgement[6] = 19;
+  acknowledgement[7] = 37;
   auto const decoded{flanker::network::decode_datagram(acknowledgement)};
-  check(decoded && decoded->kind == flanker::network::packet_kind::acknowledgement && decoded->sequence == 1023 && decoded->payload.empty(),"original header-only checksum bypass");
+  check(decoded && decoded->kind == flanker::network::packet_kind::acknowledgement && decoded->sequence == 1023 && decoded->payload.empty(), "original header-only checksum bypass");
 }
 
 void rendering_tests() {
@@ -167,37 +195,61 @@ void pattern_span_tests() {
   using flanker::shadow_layer;
   // Captured from the previous scalar rasteriser. Odd strides, clipping,
   // concave edges and receiver/occluder/shadow order exercise more than colour.
-  std::array<std::array<uint64_t,3>,8> constexpr expected{{
-    {3817295200057226897ULL,14796107467124873060ULL,9034690848098885311ULL},
-    {3569778098050974024ULL,14796107467124873060ULL,9034690848098885311ULL},
-    {4343193508484433981ULL,14796107467124873060ULL,9034690848098885311ULL},
-    {6613619412791400545ULL,14796107467124873060ULL,9034690848098885311ULL},
-    {5723293283051411016ULL,13814012696543380128ULL,2200380667740799000ULL},
-    {8561493778393349921ULL,846378234552502182ULL,12498117797781866530ULL},
-    {3082701852504253724ULL,11258875270493952299ULL,7454190183083377211ULL},
-    {11209020350333227078ULL,15773871807986534510ULL,10317786844218448814ULL}
+  std::array<std::array<uint64_t, 3>, 8> constexpr expected{{
+    {3817295200057226897ULL, 14796107467124873060ULL, 9034690848098885311ULL},
+    {3569778098050974024ULL, 14796107467124873060ULL, 9034690848098885311ULL},
+    {4343193508484433981ULL, 14796107467124873060ULL, 9034690848098885311ULL},
+    {6613619412791400545ULL, 14796107467124873060ULL, 9034690848098885311ULL},
+    {5723293283051411016ULL, 13814012696543380128ULL, 2200380667740799000ULL},
+    {8561493778393349921ULL, 846378234552502182ULL, 12498117797781866530ULL},
+    {3082701852504253724ULL, 11258875270493952299ULL, 7454190183083377211ULL},
+    {11209020350333227078ULL, 15773871807986534510ULL, 10317786844218448814ULL}
   }};
   auto const hash{[](bytes const &data){
-    uint64_t h{14695981039346656037ULL}; for(auto b : data) { h = (h ^ b) * 1099511628211ULL; } return h;
-  }};
-  uint32_t seed{12345}; size_t sample{};
-  auto const next{[&]{ seed = seed * 1664525U + 1013904223U; return seed; }};
-  for(int width : {31,64}) { for(int mode : {1,4}) { for(bool masked : {false,true}) {
-    framebuffer frame{width,width * 3 / 4}; frame.origin = {0,0}; frame.clear(5);
-    frame.coverage.resize(frame.pixels.size(),0);
-    frame.colour_coverage.resize(frame.pixels.size(),1); frame.colour_pixels.resize(frame.pixels.size(),0x12345678);
-    std::vector<draw_command> commands;
-    for(int i{0};i < 12;++i) {
-      draw_command c; c.mode = static_cast<uint8_t>(mode); c.colour = static_cast<uint8_t>(next()); c.background = 5;
-      for(auto &b : c.pattern) { b = static_cast<uint8_t>(next() >> 24); }
-      int const vertices{3 + int(next() % 6)};
-      for(int j{0};j < vertices;++j) { c.points.push_back({narrow16(int(next() % unsigned(width + 40)) - 20),narrow16(int(next() % unsigned(frame.height + 40)) - 20)}); }
-      if(masked) { c.shadow = static_cast<shadow_layer>(1 + i % 3); }
-      commands.push_back(std::move(c));
+    uint64_t h{14695981039346656037ULL};
+    for(auto b : data) {
+      h = (h ^ b) * 1099511628211ULL;
     }
-    frame.draw(commands);
-    check(std::array{hash(frame.pixels),hash(frame.coverage),hash(frame.colour_coverage)} == expected[sample++],"pattern span changed colour, coverage or shadow masking");
-  } } }
+    return h;
+  }};
+  uint32_t seed{12345};
+  size_t sample{0};
+  auto const next{[&]{
+    seed = seed * 1664525U + 1013904223U;
+    return seed;
+  }};
+  for(int width : {31, 64}) {
+    for(int mode : {1, 4}) {
+      for(bool masked : {false, true}) {
+        framebuffer frame{width, width * 3 / 4};
+        frame.origin = {0, 0};
+        frame.clear(5);
+        frame.coverage.resize(frame.pixels.size(), 0);
+        frame.colour_coverage.resize(frame.pixels.size(), 1);
+        frame.colour_pixels.resize(frame.pixels.size(), 0x12345678);
+        std::vector<draw_command> commands;
+        for(int i{0}; i < 12; ++i) {
+          draw_command c;
+          c.mode = static_cast<uint8_t>(mode);
+          c.colour = static_cast<uint8_t>(next());
+          c.background = 5;
+          for(auto &b : c.pattern) {
+            b = static_cast<uint8_t>(next() >> 24);
+          }
+          int const vertices{3 + int(next() % 6)};
+          for(int j{0}; j < vertices; ++j) {
+            c.points.push_back({narrow16(int(next() % unsigned(width + 40)) - 20), narrow16(int(next() % unsigned(frame.height + 40)) - 20)});
+          }
+          if(masked) {
+            c.shadow = static_cast<shadow_layer>(1 + i % 3);
+          }
+          commands.push_back(std::move(c));
+        }
+        frame.draw(commands);
+        check(std::array{hash(frame.pixels), hash(frame.coverage), hash(frame.colour_coverage)} == expected[sample++], "pattern span changed colour, coverage or shadow masking");
+      }
+    }
+  }
 }
 
 void flight_tests() {
@@ -226,8 +278,8 @@ void terrain_font_tests() {
   flanker::bytes const empty{0, 0, 0, 0};
   auto const tile{flanker::decode_terrain(empty, "000fff.map")};
   check(!tile.detailed && !tile.geometry, "empty coarse tile");
-  rejects([&]{ flanker::decode_terrain(empty, "000fff0.map"); }, "missing detailed cells");
-  rejects([&]{ flanker::decode_terrain(empty, "bad.map"); }, "malformed map filename");
+  rejects([&]{flanker::decode_terrain(empty, "000fff0.map");}, "missing detailed cells");
+  rejects([&]{flanker::decode_terrain(empty, "bad.map");}, "malformed map filename");
   check(flanker::cell_filename(-1, -1, 0) == "ffffff.map", "wrapped coarse coordinates");
   check(flanker::cell_filename(-1, -1, 2) == "fffffff.map", "wrapped detailed coordinates");
   check(flanker::cell_origin(-16, -16) == std::array<int32_t, 2>{-1835008, -1835008}, "signed map origin");
@@ -242,7 +294,9 @@ void terrain_font_tests() {
   font.draw(frame, 1, 1, "A", 7);
   check(frame.pixels[17] == 7 && frame.pixels[22] == 7 && frame.pixels[23] == 0, "font cell width and MSB-first pixels");
   font_data.pop_back();
-  rejects([&]{ flanker::bitmap_font invalid{font_data}; }, "truncated font");
+  rejects([&]{
+    flanker::bitmap_font invalid{font_data};
+  }, "truncated font");
 }
 
 void binary_tests() {
@@ -250,10 +304,10 @@ void binary_tests() {
   flanker::binary_view const view{data};
   check(view.read<int16_t>(0) == -32768, "signed 16-bit decode");
   check(view.read<int32_t>(2) == 2147483647, "signed 32-bit decode");
-  rejects([&]{ view.range(std::numeric_limits<size_t>::max(), 2); }, "wrapped offset");
-  rejects([&]{ view.range(1, std::numeric_limits<size_t>::max()); }, "wrapped length");
-  rejects([&]{ view.read<uint32_t>(4); }, "truncated scalar");
-  rejects([&]{ view.terminated_string(1); }, "unterminated string");
+  rejects([&]{view.range(std::numeric_limits<size_t>::max(), 2);}, "wrapped offset");
+  rejects([&]{view.range(1, std::numeric_limits<size_t>::max());}, "wrapped length");
+  rejects([&]{view.read<uint32_t>(4);}, "truncated scalar");
+  rejects([&]{view.terminated_string(1);}, "unterminated string");
 }
 
 void table_tests() {
@@ -271,20 +325,35 @@ void table_tests() {
   flanker::data_tables const table{raw};
   check(table.read(0x462000, 8) == flanker::bytes({1, 2, 3, 0, 0, 0, 0, 0}), "initialised tables and zero-filled state");
   check(table.read(0x462002, 3) == flanker::bytes({3, 0, 0}), "read across stored/zero-filled boundary");
-  rejects([&]{ table.read(0x461fff, 1); }, "unmapped table address");
-  rejects([&]{ table.read(0x462007, 2); }, "cross-section read");
-  rejects([&]{ table.read(0x462000, std::numeric_limits<size_t>::max()); }, "overflowing read length");
+  rejects([&]{table.read(0x461fff, 1);}, "unmapped table address");
+  rejects([&]{table.read(0x462007, 2);}, "cross-section read");
+  rejects([&]{table.read(0x462000, std::numeric_limits<size_t>::max());}, "overflowing read length");
   for(size_t i{0}; i < raw.size(); ++i) {
-    rejects([&]{ flanker::data_tables truncated{flanker::bytes(raw.begin(), raw.begin() + static_cast<ptrdiff_t>(i))}; }, "truncated table file");
+    rejects([&]{
+      flanker::data_tables truncated{flanker::bytes(raw.begin(), raw.begin() + static_cast<ptrdiff_t>(i))};
+    }, "truncated table file");
   }
-  auto invalid{raw}; invalid.push_back(1);
-  rejects([&]{ flanker::data_tables table{invalid}; }, "trailing table data");
-  invalid = raw; put(invalid, 16, 2, 4);
-  rejects([&]{ flanker::data_tables table{invalid}; }, "stored bytes beyond table extent");
-  invalid = raw; put(invalid, 12, 0xfffffffc, 4);
-  rejects([&]{ flanker::data_tables table{invalid}; }, "wrapped table address");
-  invalid = raw; invalid.insert(invalid.end(), raw.begin() + 12, raw.end()); put(invalid, 8, 2, 4);
-  rejects([&]{ flanker::data_tables table{invalid}; }, "overlapping table sections");
+  auto invalid{raw};
+  invalid.push_back(1);
+  rejects([&]{
+    flanker::data_tables table{invalid};
+  }, "trailing table data");
+  invalid = raw;
+  put(invalid, 16, 2, 4);
+  rejects([&]{
+    flanker::data_tables table{invalid};
+  }, "stored bytes beyond table extent");
+  invalid = raw;
+  put(invalid, 12, 0xfffffffc, 4);
+  rejects([&]{
+    flanker::data_tables table{invalid};
+  }, "wrapped table address");
+  invalid = raw;
+  invalid.insert(invalid.end(), raw.begin() + 12, raw.end());
+  put(invalid, 8, 2, 4);
+  rejects([&]{
+    flanker::data_tables table{invalid};
+  }, "overlapping table sections");
 }
 
 void image_tests() {
@@ -299,7 +368,7 @@ void image_tests() {
   check(image.width == 2 && image.origin_x == -1 && image.coverage == flanker::bytes({255, 255}), "raw image and origin");
   check(image.palette[0].red == 200, "full-byte image palette");
   raw.back() = 1;
-  rejects([&]{ flanker::decode_image(raw); }, "missing palette entry");
+  rejects([&]{flanker::decode_image(raw);}, "missing palette entry");
   flanker::bytes sparse(31, 0);
   put(sparse, 0, 0x249);
   put(sparse, 2, 3);
@@ -313,7 +382,7 @@ void image_tests() {
   auto const decoded{flanker::decode_image(sparse)};
   check(decoded.coverage == flanker::bytes({0, 255, 0}), "sparse transparency");
   for(size_t i{0}; i < sparse.size(); ++i) {
-    rejects([&]{ flanker::decode_image({sparse.data(), i}); }, "truncated sparse image");
+    rejects([&]{flanker::decode_image({sparse.data(), i});}, "truncated sparse image");
   }
 }
 
@@ -324,15 +393,22 @@ void shape_tests() {
   flanker::shape const model{data};
   check(model.nodes.size() == 1 && model.nodes.at(0).radius == 100, "empty shape node");
   put(data, 17, 3);
-  rejects([&]{ flanker::shape invalid{data}; }, "SSH pointer before base");
+  rejects([&]{
+    flanker::shape invalid{data};
+  }, "SSH pointer before base");
 }
 
 void colour_layer_tests() {
   using flanker::framebuffer;
-  auto const rgba{[](uint8_t r,uint8_t g,uint8_t b){ return std::bit_cast<uint32_t>(std::array<uint8_t,4>{r,g,b,255}); }};
-  framebuffer scene{4,4}; scene.clear(1); scene.scene_palette[1] = {10,20,30}; scene.scene_palette[2] = {80,90,100};
-  scene.colour_pixels.assign(16,rgba(200,100,50)); scene.colour_coverage.assign(16,255);
-  scene.write(1,2); scene.fill(4,2,2);
+  auto const rgba{[](uint8_t r, uint8_t g, uint8_t b){return std::bit_cast<uint32_t>(std::array<uint8_t, 4>{r, g, b, 255});}};
+  framebuffer scene{4, 4};
+  scene.clear(1);
+  scene.scene_palette[1] = {10, 20, 30};
+  scene.scene_palette[2] = {80, 90, 100};
+  scene.colour_pixels.assign(16, rgba(200, 100, 50));
+  scene.colour_coverage.assign(16, 255);
+  scene.write(1, 2);
+  scene.fill(4, 2, 2);
   auto pixels{scene.rgba(scene.scene_palette)};
   check(pixels[0] == rgba(200, 100, 50) && pixels[1] == rgba(80, 90, 100) && pixels[4] == pixels[1], "indexed overlays replace true-colour pixels");
   framebuffer clipped{2, 2};
@@ -346,11 +422,14 @@ void colour_layer_tests() {
   mirror.copy_span(0, scene, 0, 16);
   mirror.tint_colours(8192, {0, 0, 0});
   pixels = mirror.rgba(scene.scene_palette);
-  check(pixels[2] == rgba(100,50,25) && pixels[1] == rgba(80,90,100),"G effects tint interpolated colours without tinting indexed overlays twice");
-  framebuffer map{4,4}; map.clear(2); mirror.copy_span(0,map,0,16);
-  check(mirror.rgba(scene.scene_palette) == map.rgba(scene.scene_palette),"tactical map replaces previous true-colour world");
-  scene.clear(1); check(scene.colour_coverage.empty() && scene.colour_pixels.empty(),"next frame clears old scene colours");
-  rejects([&]{ scene.copy_span(15,map,0,2); },"framebuffer span overflow");
+  check(pixels[2] == rgba(100, 50, 25) && pixels[1] == rgba(80, 90, 100), "G effects tint interpolated colours without tinting indexed overlays twice");
+  framebuffer map{4, 4};
+  map.clear(2);
+  mirror.copy_span(0, map, 0, 16);
+  check(mirror.rgba(scene.scene_palette) == map.rgba(scene.scene_palette), "tactical map replaces previous true-colour world");
+  scene.clear(1);
+  check(scene.colour_coverage.empty() && scene.colour_pixels.empty(), "next frame clears old scene colours");
+  rejects([&]{scene.copy_span(15, map, 0, 2);}, "framebuffer span overflow");
 }
 
 void scaling_tests() {
@@ -359,41 +438,80 @@ void scaling_tests() {
   using flanker::rgb;
   // Previous rasteriser output: fractional scaling, transparent index zero,
   // true-colour layers and bitmaps clipped on both sides of an odd-sized view.
-  std::array<uint64_t,12> constexpr expected{{
-    11896161230457590576ULL,16859882474855209746ULL,8354510409192405510ULL,
-    3797917567103172035ULL,8493512683087974413ULL,11268141198787915863ULL,
-    2855155940656041727ULL,2507910741348280502ULL,6550230898143449146ULL,
-    12089154904846146627ULL,17037806946034276294ULL,2389464469256582442ULL,
+  std::array<uint64_t, 12> constexpr expected{{
+    11896161230457590576ULL, 16859882474855209746ULL, 8354510409192405510ULL,
+    3797917567103172035ULL, 8493512683087974413ULL, 11268141198787915863ULL,
+    2855155940656041727ULL, 2507910741348280502ULL, 6550230898143449146ULL,
+    12089154904846146627ULL, 17037806946034276294ULL, 2389464469256582442ULL,
   }};
-  std::array<rgb,256> palette;
-  for(size_t i{0};i < 256;++i) { palette[i] = {static_cast<uint8_t>(i),static_cast<uint8_t>(255 - i),static_cast<uint8_t>(i ^ 85)}; }
-  size_t sample{}; std::vector<uint32_t> presentation(300,0);
-  for(double scale : {.6,1.,1.75,4.5}) { for(int kind{0};kind < 3;++kind) {
-    framebuffer source{7,5},target{15,11};
-    for(size_t i{0};i < source.pixels.size();++i) { source.pixels[i] = static_cast<uint8_t>(i * 13); }
-    for(size_t i{0};i < target.pixels.size();++i) { target.pixels[i] = static_cast<uint8_t>(i * 17); }
-    if(kind) {
-      source.coverage.resize(source.pixels.size());
-      for(size_t i{0};i < source.pixels.size();++i) { source.coverage[i] = i % 3 != 1; }
+  std::array<rgb, 256> palette;
+  for(size_t i{0}; i < 256; ++i) {
+    palette[i] = {static_cast<uint8_t>(i), static_cast<uint8_t>(255 - i), static_cast<uint8_t>(i ^ 85)};
+  }
+  size_t sample{0};
+  std::vector<uint32_t> presentation(300, 0);
+  for(double scale : {.6, 1., 1.75, 4.5}) {
+    for(int kind{0}; kind < 3; ++kind) {
+      framebuffer source{7, 5};
+      framebuffer target{15, 11};
+      for(size_t i{0}; i < source.pixels.size(); ++i) {
+        source.pixels[i] = static_cast<uint8_t>(i * 13);
+      }
+      for(size_t i{0}; i < target.pixels.size(); ++i) {
+        target.pixels[i] = static_cast<uint8_t>(i * 17);
+      }
+      if(kind) {
+        source.coverage.resize(source.pixels.size());
+        for(size_t i{0}; i < source.pixels.size(); ++i) {
+          source.coverage[i] = i % 3 != 1;
+        }
+      }
+      if(kind == 2) {
+        source.colour_coverage.resize(source.pixels.size());
+        source.colour_pixels.resize(source.pixels.size());
+        for(size_t i{0}; i < source.pixels.size(); ++i) {
+          source.colour_coverage[i] = i % 2;
+          source.colour_pixels[i] = 0xff55aa00 + static_cast<uint32_t>(i);
+        }
+      }
+      target.coverage.resize(target.pixels.size());
+      target.colour_coverage.resize(target.pixels.size(), 1);
+      target.colour_pixels.resize(target.pixels.size(), 0xff123456);
+      target.composite(source, scale);
+      indexed_image image;
+      image.width = 7;
+      image.height = 4;
+      image.origin_x = 2;
+      image.origin_y = -1;
+      image.pixels.resize(28);
+      image.coverage.resize(28);
+      for(size_t i{0}; i < 28; ++i) {
+        image.pixels[i] = static_cast<uint8_t>(i * 7);
+        image.coverage[i] = i % 4 != 2;
+      }
+      target.image(image, {-7, -5});
+      target.image(image, {6, 3});
+      uint64_t hash{14695981039346656037ULL};
+      auto const add{[&](uint8_t b){hash = (hash ^ b) * 1099511628211ULL;}};
+      for(auto const *v : {&target.pixels, &target.coverage, &target.colour_coverage}) {
+        for(auto b : *v) {
+          add(b);
+        }
+      }
+      target.rgba(palette, presentation);
+      check(presentation.size() == target.pixels.size(), "presentation buffer did not resize");
+      for(auto pixel : presentation) {
+        for(auto b : std::bit_cast<std::array<uint8_t, 4>>(pixel)) {
+          add(b);
+        }
+      }
+      check(hash == expected[sample++], "scaled cockpit image or colour layers changed");
     }
-    if(kind == 2) {
-      source.colour_coverage.resize(source.pixels.size()); source.colour_pixels.resize(source.pixels.size());
-      for(size_t i{0};i < source.pixels.size();++i) { source.colour_coverage[i] = i % 2; source.colour_pixels[i] = 0xff55aa00 + static_cast<uint32_t>(i); }
-    }
-    target.coverage.resize(target.pixels.size()); target.colour_coverage.resize(target.pixels.size(),1); target.colour_pixels.resize(target.pixels.size(),0xff123456);
-    target.composite(source,scale);
-    indexed_image image; image.width = 7; image.height = 4; image.origin_x = 2; image.origin_y = -1; image.pixels.resize(28); image.coverage.resize(28);
-    for(size_t i{0};i < 28;++i) { image.pixels[i] = static_cast<uint8_t>(i * 7); image.coverage[i] = i % 4 != 2; }
-    target.image(image,{-7,-5}); target.image(image,{6,3});
-    uint64_t hash{14695981039346656037ULL}; auto const add{[&](uint8_t b){ hash = (hash ^ b) * 1099511628211ULL; }};
-    for(auto const *v : {&target.pixels,&target.coverage,&target.colour_coverage}) { for(auto b : *v) { add(b); } }
-    target.rgba(palette,presentation);
-    check(presentation.size() == target.pixels.size(),"presentation buffer did not resize");
-    for(auto pixel : presentation) { for(auto b : std::bit_cast<std::array<uint8_t,4>>(pixel)) { add(b); } }
-    check(hash == expected[sample++],"scaled cockpit image or colour layers changed");
-  } }
-  framebuffer flat{3,2}; flat.clear(7); flat.rgba(palette,presentation);
-  check(presentation.size() == 6 && presentation[0] == std::bit_cast<uint32_t>(std::array<uint8_t,4>{7,248,82,255}),"reused presentation buffer retained old colours");
+  }
+  framebuffer flat{3, 2};
+  flat.clear(7);
+  flat.rgba(palette, presentation);
+  check(presentation.size() == 6 && presentation[0] == std::bit_cast<uint32_t>(std::array<uint8_t, 4>{7, 248, 82, 255}), "reused presentation buffer retained old colours");
 }
 
 void mission_tests() {
@@ -406,17 +524,18 @@ void mission_tests() {
   auto const mission{flanker::decode_mission(data)};
   check(mission.format == "FM10" && mission.aircraft.empty(), "empty mission");
   for(size_t i{0}; i < data.size(); ++i) {
-    rejects([&]{ flanker::decode_mission({data.data(), i}); }, "truncated mission");
+    rejects([&]{flanker::decode_mission({data.data(), i});}, "truncated mission");
   }
   data.push_back(13);
   data.push_back(0);
   check(flanker::decode_mission(data).recording == flanker::bytes({13, 0}), "recording retained separately");
-  auto named{mission}; named.records.push_back({30,flanker::bytes(11,'A')});
-  rejects([&]{ flanker::decode_mission(flanker::encode_mission(named)); }, "unterminated callsign");
+  auto named{mission};
+  named.records.push_back({30, flanker::bytes(11, 'A')});
+  rejects([&]{flanker::decode_mission(flanker::encode_mission(named));}, "unterminated callsign");
   named.records.back().payload.back() = 0;
   check(flanker::decode_mission(flanker::encode_mission(named)).records.back().payload == named.records.back().payload, "bounded callsign retained");
   named.records.back().payload.pop_back();
-  rejects([&]{ flanker::decode_mission(flanker::encode_mission(named)); }, "truncated callsign");
+  rejects([&]{flanker::decode_mission(flanker::encode_mission(named));}, "truncated callsign");
 }
 
 } // anonymous namespace

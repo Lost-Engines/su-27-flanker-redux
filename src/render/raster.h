@@ -25,13 +25,24 @@ public:
   // Optional write mask for transparent cockpit/UI layers. Palette index zero
   // remains an ordinary opaque colour when a drawing operation writes it.
   bytes coverage;
-  void tint_colours(int32_t strength,std::array<int32_t,3> const &colour);
-  void write(size_t at,uint8_t colour) {
-    if(active_shadow == shadow_layer::shadow && !shadow_receivers[at]) { return; }
-    if(!shadow_receivers.empty() && (active_shadow == shadow_layer::receiver || active_shadow == shadow_layer::occluder)) { shadow_receivers[at] = active_shadow == shadow_layer::receiver; }
-    pixels[at] = colour; if(!coverage.empty()) { coverage[at] = 1; } if(!colour_coverage.empty()) { colour_coverage[at] = 0; } }
-  void fill(size_t at,size_t count,uint8_t colour);
-  void copy_span(size_t at,framebuffer const &source,size_t from,size_t count);
+  void tint_colours(int32_t strength, std::array<int32_t, 3> const &colour);
+  void write(size_t at, uint8_t colour) {
+    if(active_shadow == shadow_layer::shadow && !shadow_receivers[at]) {
+      return;
+    }
+    if(!shadow_receivers.empty() && (active_shadow == shadow_layer::receiver || active_shadow == shadow_layer::occluder)) {
+      shadow_receivers[at] = active_shadow == shadow_layer::receiver;
+    }
+    pixels[at] = colour;
+    if(!coverage.empty()) {
+      coverage[at] = 1;
+    }
+    if(!colour_coverage.empty()) {
+      colour_coverage[at] = 0;
+    }
+  }
+  void fill(size_t at, size_t count, uint8_t colour);
+  void copy_span(size_t at, framebuffer const &source, size_t from, size_t count);
   void inherit_backend(framebuffer const &source) {
     backend = source.backend;
     scene_palette = source.scene_palette;
@@ -43,7 +54,7 @@ public:
   uint8_t ground_detail_colour(point2s position) const;
   // Smooth uses the same indexed pass to obtain each ground batch's sampled
   // colour before submitting the commands to OpenGL.
-  void draw(std::span<draw_command const> commands,std::vector<uint8_t> *ground_colours = nullptr);
+  void draw(std::span<draw_command const> commands, std::vector<uint8_t> *ground_colours = nullptr);
   void polygon(draw_command const &command);
   void line(point2s a, point2s b, uint8_t colour);
   void bitmap(std::span<uint8_t const> record, point2s point, uint8_t colour);
@@ -53,13 +64,13 @@ public:
   void save_indices(std::filesystem::path const &path) const;
   std::vector<uint32_t> rgba(std::array<rgb, 256> const &palette) const;
   // Reuse display storage across frames and window-size changes.
-  void rgba(std::array<rgb,256> const &palette,std::vector<uint32_t> &result) const;
+  void rgba(std::array<rgb, 256> const &palette, std::vector<uint32_t> &result) const;
   int width{640};
   int height{480};
   point2s origin{320, 240};
   bytes pixels;
 private:
-  void mark_span(size_t at,size_t count);
+  void mark_span(size_t at, size_t count);
   bytes shadow_receivers;
   shadow_layer active_shadow{shadow_layer::none};
 };

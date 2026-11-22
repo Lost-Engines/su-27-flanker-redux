@@ -12,7 +12,7 @@ public:
   explicit keyboard(address_space &memory) : e{memory} {}
   std::function<void(uint32_t)> system_key = [](uint32_t){};
   std::function<void()> reload_payload = []{};
-  std::function<std::pair<uint16_t, int16_t>()> jettison = []{ return std::pair<uint16_t, int16_t>{}; };
+  std::function<std::pair<uint16_t, int16_t>()> jettison = []{return std::pair<uint16_t, int16_t>{};};
   std::function<void()> refill_countermeasures = []{};
   std::function<void()> sound_options = []{};
   std::function<void()> calibrate = []{};

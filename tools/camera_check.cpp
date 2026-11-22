@@ -14,13 +14,21 @@ using flanker::vector3i;
 struct writer {
   bytes data;
   template<typename type> void put(type value) {
-    for(size_t i{0}; i < sizeof(type); ++i) { data.push_back(static_cast<uint8_t>(static_cast<uint64_t>(value) >> (i * 8))); }
+    for(size_t i{0}; i < sizeof(type); ++i) {
+      data.push_back(static_cast<uint8_t>(static_cast<uint64_t>(value) >> (i * 8)));
+    }
   }
 };
 bytes read(std::ifstream &stream, size_t count) {
-  if(count > 16U * 1024U * 1024U) { throw format_error{"camera fixture record too large"}; }
-  bytes b(count); stream.read(reinterpret_cast<char *>(b.data()), static_cast<std::streamsize>(count));
-  if(!stream) { throw format_error{"truncated camera fixture"}; } return b;
+  if(count > 16U * 1024U * 1024U) {
+    throw format_error{"camera fixture record too large"};
+  }
+  bytes b(count);
+  stream.read(reinterpret_cast<char *>(b.data()), static_cast<std::streamsize>(count));
+  if(!stream) {
+    throw format_error{"truncated camera fixture"};
+  }
+  return b;
 }
 } // anonymous namespace
 
@@ -53,11 +61,35 @@ int main(int const argc, char const *const *const argv) {
         throw format_error{"too many camera subjects"};
       }
       std::map<uint32_t, uint32_t> classes;
-      for(size_t i{0}; i < classes_size; ++i) { auto const p{input.read<uint32_t>()}, type{input.read<uint32_t>()}; classes.emplace(p, type); }
-      flanker::detail::camera_state e{data}; auto const block_count{input.read<uint32_t>()}; if(block_count > 128) { throw format_error{"too many camera blocks"}; }
-      for(size_t i{0}; i < block_count; ++i) { auto const p{input.read<uint32_t>()}, n{input.read<uint32_t>()}; auto const b{input.take(n)}; e.blocks.emplace(p, bytes{b.begin(), b.end()}); } input.done();
-      uint32_t worlds{0}; e.draw_world = [&]{ ++worlds; }; e.actor_class = [&](uint32_t p){ return classes.at(p); }; e.lookup = [&](int16_t){ return lookup; }; e.nearby = [&](vector3i const &, int32_t, uint16_t){ return nearby; };
-      auto const command{[&](int k){ if(e.get<uint32_t>(controller) == 0x45eb60) { e.chase_key(controller, k); } else { e.outside_key(controller, k); } }};
+      for(size_t i{0}; i < classes_size; ++i) {
+        auto const p{input.read<uint32_t>()};
+        auto const type{input.read<uint32_t>()};
+        classes.emplace(p, type);
+      }
+      flanker::detail::camera_state e{data};
+      auto const block_count{input.read<uint32_t>()};
+      if(block_count > 128) {
+        throw format_error{"too many camera blocks"};
+      }
+      for(size_t i{0}; i < block_count; ++i) {
+        auto const p{input.read<uint32_t>()};
+        auto const n{input.read<uint32_t>()};
+        auto const b{input.take(n)};
+        e.blocks.emplace(p, bytes{b.begin(), b.end()});
+      }
+      input.done();
+      uint32_t worlds{0};
+      e.draw_world = [&]{++worlds;};
+      e.actor_class = [&](uint32_t p){return classes.at(p);};
+      e.lookup = [&](int16_t){return lookup;};
+      e.nearby = [&](vector3i const &, int32_t, uint16_t){return nearby;};
+      auto const command{[&](int k){
+        if(e.get<uint32_t>(controller) == 0x45eb60) {
+          e.chase_key(controller, k);
+        } else {
+          e.outside_key(controller, k);
+        }
+      }};
       std::array<std::array<int, 3>, 8> digits{};
       switch(kind) {
       case 0:
@@ -118,11 +150,25 @@ int main(int const argc, char const *const *const argv) {
           ++i;
         }
         std::cerr << "camera kind " << kind << " case " << counts.at(kind) << " differs at byte " << i << " (" << w.data.size() << '/' << expected.size() << ")\n";
-        size_t cursor{0}; for(auto const &[p, b] : e.blocks) { if(i >= cursor && i < cursor + b.size()) { std::cerr << "address 0x" << std::hex << p + i - cursor << std::dec << '\n'; } cursor += b.size(); }
-        for(size_t j{i}; j < std::min(i + 12, std::min(w.data.size(), expected.size())); ++j) { std::cerr << j << ": " << int{w.data[j]} << '/' << int{expected[j]} << '\n'; } return EXIT_FAILURE;
+        size_t cursor{0};
+        for(auto const &[p, b] : e.blocks) {
+          if(i >= cursor && i < cursor + b.size()) {
+            std::cerr << "address 0x" << std::hex << p + i - cursor << std::dec << '\n';
+          }
+          cursor += b.size();
+        }
+        for(size_t j{i}; j < std::min(i + 12, std::min(w.data.size(), expected.size())); ++j) {
+          std::cerr << j << ": " << int{w.data[j]} << '/' << int{expected[j]} << '\n';
+        }
+        return EXIT_FAILURE;
       }
       ++counts.at(kind);
     }
-    for(size_t i{0}; i < counts.size(); ++i) { std::cout << "kind " << i << ": " << counts[i] << " matched\n"; }
-  } catch(std::exception const &e) { std::cerr << e.what() << '\n'; return EXIT_FAILURE; }
+    for(size_t i{0}; i < counts.size(); ++i) {
+      std::cout << "kind " << i << ": " << counts[i] << " matched\n";
+    }
+  } catch(std::exception const &e) {
+    std::cerr << e.what() << '\n';
+    return EXIT_FAILURE;
+  }
 }

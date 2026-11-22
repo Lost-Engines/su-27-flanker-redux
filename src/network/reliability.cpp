@@ -16,8 +16,8 @@ bool duplicate_window::observe(uint16_t const sequence) {
   return first;
 }
 
-void pending_packets::add(uint16_t const sequence,uint32_t const now) {
-  packets.insert(packets.begin(),pending_packet{sequence,now,0});
+void pending_packets::add(uint16_t const sequence, uint32_t const now) {
+  packets.insert(packets.begin(), pending_packet{sequence, now, 0});
 }
 bool pending_packets::acknowledge(uint16_t const sequence) {
   if(packets.empty()) {
@@ -29,7 +29,10 @@ bool pending_packets::acknowledge(uint16_t const sequence) {
   }
   // 0x4482d3 clears EAX, then compares the acknowledgement with AX rather than
   // each node's sequence. Nonzero acknowledgements cannot remove an older node.
-  if(sequence == 0 && packets.size() > 1) { packets.erase(packets.begin() + 1); return true; }
+  if(sequence == 0 && packets.size() > 1) {
+    packets.erase(packets.begin() + 1);
+    return true;
+  }
   return false;
 }
 retry_batch pending_packets::retry(uint32_t const now) {

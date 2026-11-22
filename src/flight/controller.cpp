@@ -37,8 +37,14 @@ void controller::update(controls &manual, controller_sample const &sample, sine_
     }
   }
   if(mask & 2) {
-    correction[1] = 0; correction[2] = 0;
-    if(narrow16(std::abs(int{correction[0]})) < 48) { correction[0] = 0; active = 0; } else { correction[0] = narrow16(correction[0] - (correction[0] > 0 ? 3 : -3)); }
+    correction[1] = 0;
+    correction[2] = 0;
+    if(narrow16(std::abs(int{correction[0]})) < 48) {
+      correction[0] = 0;
+      active = 0;
+    } else {
+      correction[0] = narrow16(correction[0] - (correction[0] > 0 ? 3 : -3));
+    }
   }
   if(mask & 32) {
     int32_t const delta{narrow32(int64_t{sample.altitude} - target_altitude)};

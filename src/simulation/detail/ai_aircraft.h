@@ -11,38 +11,45 @@ namespace flanker::simulation::detail {
 /// The AI uses its own integer steering model and waypoint phase machines.
 class ai_aircraft {
 public:
-  ai_aircraft(world_state &world, uint32_t actor, angle_table const &angles) : e{world}, a{actor}, angles{angles} {}
-  enum class preparation { behaviour, formation, delayed };
-  std::function<void(int32_t)> message = [](int32_t){ throw format_error{"AI message delivery is not connected"}; };
-  std::function<void(int32_t)> enter_waypoint = [](int32_t){ throw format_error{"AI waypoint entry is not connected"}; };
-  std::function<uint32_t()> approach_for = []()->uint32_t { throw format_error{"AI approach lookup is not connected"}; };
-  std::function<void(int32_t, int32_t)> group_event = [](int32_t, int32_t){ throw format_error{"AI group event is not connected"}; };
-  std::function<void()> group_complete = []{ throw format_error{"AI group completion is not connected"}; };
-  std::function<void()> drop_brake_parachute = []{ throw format_error{"AI brake parachute is not connected"}; };
-  std::function<void(int32_t)> player_wingman = [](int32_t){ throw format_error{"AI wingman notification is not connected"}; };
+  ai_aircraft(world_state &world, uint32_t actor, angle_table const &angles)
+    : e{world},
+      a{actor},
+      angles{angles} {}
+  enum class preparation {
+    behaviour,
+    formation,
+    delayed
+  };
+  std::function<void(int32_t)> message = [](int32_t){throw format_error{"AI message delivery is not connected"};};
+  std::function<void(int32_t)> enter_waypoint = [](int32_t){throw format_error{"AI waypoint entry is not connected"};};
+  std::function<uint32_t()> approach_for = []()->uint32_t {throw format_error{"AI approach lookup is not connected"};};
+  std::function<void(int32_t, int32_t)> group_event = [](int32_t, int32_t){throw format_error{"AI group event is not connected"};};
+  std::function<void()> group_complete = []{throw format_error{"AI group completion is not connected"};};
+  std::function<void()> drop_brake_parachute = []{throw format_error{"AI brake parachute is not connected"};};
+  std::function<void(int32_t)> player_wingman = [](int32_t){throw format_error{"AI wingman notification is not connected"};};
   int32_t takeoff();
-  std::function<bool(uint32_t, uint32_t)> line_of_sight = [](uint32_t, uint32_t)->bool { throw format_error{"AI visibility query is not connected"}; };
+  std::function<bool(uint32_t, uint32_t)> line_of_sight = [](uint32_t, uint32_t)->bool {throw format_error{"AI visibility query is not connected"};};
   std::function<void(int16_t)> leave_group;
   std::function<void(int16_t)> detach_group;
   std::function<void(actor_event const &)> emit_event;
-  std::function<int32_t(int16_t)> random = [](int16_t)->int32_t { throw format_error{"AI random source is not connected"}; };
+  std::function<int32_t(int16_t)> random = [](int16_t)->int32_t {throw format_error{"AI random source is not connected"};};
   std::function<void()> fire_guns;
   std::function<void()> request_missile;
-  std::function<void(uint32_t, int32_t)> launch_weapon = [](uint32_t, int32_t){ throw format_error{"AI weapon creation is not connected"}; };
-  std::function<actor_reference(vector3i const &, int32_t, uint16_t, uint16_t)> find_ground_target = [](vector3i const &, int32_t, uint16_t, uint16_t)->uint32_t { throw format_error{"AI ground-target lookup is not connected"}; };
-  std::function<void(uint32_t, uint32_t, int32_t)> schedule_claim = [](uint32_t, uint32_t, int32_t){ throw format_error{"AI target-claim scheduling is not connected"}; };
-  std::function<void(int32_t, uint32_t)> release_store = [](int32_t, uint32_t){ throw format_error{"AI store release is not connected"}; };
-  std::function<void(uint32_t, vector3s const &, vector3i const &, int32_t)> spawn_gun = [](uint32_t, vector3s const &, vector3i const &, int32_t){ throw format_error{"AI gun creation is not connected"}; };
-  std::function<void(uint32_t, int32_t)> enter_other_waypoint = [](uint32_t, int32_t){ throw format_error{"AI wingman waypoint entry is not connected"}; };
-  std::function<void()> countermeasure = []{ throw format_error{"AI countermeasure creation is not connected"}; };
-  std::function<void(int16_t, uint8_t)> record_contact = [](int16_t, uint8_t){ throw format_error{"contact recording is not connected"}; };
-  std::function<bool()> collision = []()->bool { throw format_error{"AI collision scheduling is not connected"}; };
-  std::function<void(vector3i const &)> impact = [](vector3i const &){ throw format_error{"AI impact creation is not connected"}; };
-  std::function<int32_t(int32_t)> other_behaviour = [](int32_t)->int32_t { throw format_error{"unrecognised AI behaviour"}; };
+  std::function<void(uint32_t, int32_t)> launch_weapon = [](uint32_t, int32_t){throw format_error{"AI weapon creation is not connected"};};
+  std::function<actor_reference(vector3i const &, int32_t, uint16_t, uint16_t)> find_ground_target = [](vector3i const &, int32_t, uint16_t, uint16_t)->uint32_t {throw format_error{"AI ground-target lookup is not connected"};};
+  std::function<void(uint32_t, uint32_t, int32_t)> schedule_claim = [](uint32_t, uint32_t, int32_t){throw format_error{"AI target-claim scheduling is not connected"};};
+  std::function<void(int32_t, uint32_t)> release_store = [](int32_t, uint32_t){throw format_error{"AI store release is not connected"};};
+  std::function<void(uint32_t, vector3s const &, vector3i const &, int32_t)> spawn_gun = [](uint32_t, vector3s const &, vector3i const &, int32_t){throw format_error{"AI gun creation is not connected"};};
+  std::function<void(uint32_t, int32_t)> enter_other_waypoint = [](uint32_t, int32_t){throw format_error{"AI wingman waypoint entry is not connected"};};
+  std::function<void()> countermeasure = []{throw format_error{"AI countermeasure creation is not connected"};};
+  std::function<void(int16_t, uint8_t)> record_contact = [](int16_t, uint8_t){throw format_error{"contact recording is not connected"};};
+  std::function<bool()> collision = []()->bool {throw format_error{"AI collision scheduling is not connected"};};
+  std::function<void(vector3i const &)> impact = [](vector3i const &){throw format_error{"AI impact creation is not connected"};};
+  std::function<int32_t(int32_t)> other_behaviour = [](int32_t)->int32_t {throw format_error{"unrecognised AI behaviour"};};
   int32_t advance_route();
   int32_t manoeuvre(flight::terrain_queries const &terrain, flight::airports const &airports);
   int32_t tick(flight::terrain_queries const &terrain, flight::airports const &airports);
-  std::function<void(int32_t)> eject = [](int32_t){ throw format_error{"AI ejection is not connected"}; };
+  std::function<void(int32_t)> eject = [](int32_t){throw format_error{"AI ejection is not connected"};};
   void assign_ground_target(uint32_t target);
   void direct_threat(actor_event const &event, uint32_t target);
   void group_departure();

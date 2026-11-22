@@ -2,7 +2,7 @@
 #include <iostream>
 #include "render/mission_clock.h"
 
-int main(int argc,char **argv) {
+int main(int argc, char **argv) {
   using flanker::binary_reader;
   using flanker::binary_view;
   using flanker::format_error;
@@ -36,5 +36,8 @@ int main(int argc,char **argv) {
       ++count;
     }
     std::cout << count << " complete native clock frames matched\n";
-  } catch(std::exception const &e) { std::cerr << e.what() << '\n'; return EXIT_FAILURE; }
+  } catch(std::exception const &e) {
+    std::cerr << e.what() << '\n';
+    return EXIT_FAILURE;
+  }
 }

@@ -33,10 +33,16 @@ auto debrief_menu::name(debrief_event const &e) const->std::string {
   return e.model >= 0 && static_cast<size_t>(e.model) < names.size() ? names[static_cast<size_t>(e.model)] : "";
 }
 void debrief_menu::refresh() {
-  results = associate_debrief(log.events,categories,log.header[10],filter);
-  auto &list{dialog.get(1090)}; list.items.assign(results.rows.size(),""); list.scroll = list.selection = 0;
-  std::array<int,4> constexpr columns{0,2,3,1};
-  for(size_t j{0}; j < columns.size(); ++j) { auto const group{static_cast<size_t>(columns[j]) * 2}; dialog.get(1021 + static_cast<int>(j)).value = std::to_string(results.totals[group]); dialog.get(1025 + static_cast<int>(j)).value = std::to_string(results.totals[group + 1]); }
+  results = associate_debrief(log.events, categories, log.header[10], filter);
+  auto &list{dialog.get(1090)};
+  list.items.assign(results.rows.size(), "");
+  list.scroll = list.selection = 0;
+  std::array<int, 4> constexpr columns{0, 2, 3, 1};
+  for(size_t j{0}; j < columns.size(); ++j) {
+    auto const group{static_cast<size_t>(columns[j]) * 2};
+    dialog.get(1021 + static_cast<int>(j)).value = std::to_string(results.totals[group]);
+    dialog.get(1025 + static_cast<int>(j)).value = std::to_string(results.totals[group + 1]);
+  }
 }
 auto debrief_menu::update(window const &input)->bool {
   auto const e{dialog.update(gui::input::read(input))};
@@ -61,16 +67,23 @@ auto debrief_menu::update(window const &input)->bool {
   return false;
 }
 void debrief_menu::draw(framebuffer &target) const {
-  gui::painter p{target}; dialog.draw(p); auto const &list{dialog.get(1090)}; auto const r{dialog.rect(list)};
-  std::array<int,9> constexpr left{6,50,85,122,151,187,224,311,357};
-  std::array<std::string_view,5> constexpr sides{"Unknown","Russia","Ukraine","USA","Turkey"};
+  gui::painter p{target};
+  dialog.draw(p);
+  auto const &list{dialog.get(1090)};
+  auto const r{dialog.rect(list)};
+  std::array<int, 9> constexpr left{6, 50, 85, 122, 151, 187, 224, 311, 357};
+  std::array<std::string_view, 5> constexpr sides{"Unknown", "Russia", "Ukraine", "USA", "Turkey"};
   for(int i{0}; i < (r.height - 4) / 12 && i + list.scroll < static_cast<int>(results.rows.size()); ++i) {
-    auto const &row{results.rows[static_cast<size_t>(i + list.scroll)]}; auto const &owner{log.events[row.owner]};
-    auto const *weapon{row.weapon ? &log.events[*row.weapon] : nullptr}, *victim{row.target ? &log.events[*row.target] : nullptr}; uint32_t const tick{victim ? victim->tick : weapon ? weapon->tick : owner.tick};
-    std::array<std::string,9> const fields{std::format("{}/{:02}:{:02}",tick / 1382400 + 1,tick / 57600 % 24,tick / 960 % 60),name(owner),std::string{sides[std::min<size_t>(4,owner.side)]},weapon ? "Fire" : "",weapon ? name(*weapon) : "",!victim ? "Missed" : victim->flags & 32 ? "Destroyed" : "Hit",victim ? name(*victim) : "",victim ? std::string{sides[std::min<size_t>(4,victim->side)]} : "",victim ? std::to_string(victim->actor_class) : ""};
+    auto const &row{results.rows[static_cast<size_t>(i + list.scroll)]};
+    auto const &owner{log.events[row.owner]};
+    auto const *weapon{row.weapon ? &log.events[*row.weapon] : nullptr};
+    auto const *victim{row.target ? &log.events[*row.target] : nullptr};
+    uint32_t const tick{victim ? victim->tick : weapon ? weapon->tick : owner.tick};
+    std::array<std::string, 9> const fields{std::format("{}/{:02}:{:02}", tick / 1382400 + 1, tick / 57600 % 24, tick / 960 % 60), name(owner), std::string{sides[std::min<size_t>(4, owner.side)]}, weapon ? "Fire" : "", weapon ? name(*weapon) : "", !victim ? "Missed" : victim->flags & 32 ? "Destroyed" : "Hit", victim ? name(*victim) : "", victim ? std::string{sides[std::min<size_t>(4, victim->side)]} : "", victim ? std::to_string(victim->actor_class) : ""};
     for(size_t col{0}; col < fields.size(); ++col) {
-      int const x{dialog.area.x + 4 + (left[col] * 6 + 2) / 4},width{col + 1 < fields.size() ? (left[col + 1] - left[col]) * 6 / 4 - 3 : 58};
-      p.text(x,r.y + 4 + i * 12,fields[col],i + list.scroll == list.selection ? gui::white : gui::black,width);
+      int const x{dialog.area.x + 4 + (left[col] * 6 + 2) / 4};
+      int const width{col + 1 < fields.size() ? (left[col + 1] - left[col]) * 6 / 4 - 3 : 58};
+      p.text(x, r.y + 4 + i * 12, fields[col], i + list.scroll == list.selection ? gui::white : gui::black, width);
     }
   }
 }

@@ -6,7 +6,15 @@ namespace flanker::simulation::detail {
 
 int32_t box_sweep(vector3s const &extents, vector3i const &start, vector3i const &end) {
   auto const code{[&](vector3i const &point){
-    uint32_t out{0}; for(size_t j{0}; j < 3; ++j) { if(point[j] > extents[j]) { out |= 2U << (j * 2); } else if(point[j] < -extents[j]) { out |= 1U << (j * 2); } } return out;
+    uint32_t out{0};
+    for(size_t j{0}; j < 3; ++j) {
+      if(point[j] > extents[j]) {
+        out |= 2U << (j * 2);
+      } else if(point[j] < -extents[j]) {
+        out |= 1U << (j * 2);
+      }
+    }
+    return out;
   }};
   auto const source{code(start)};
   auto dest{code(end)};
@@ -94,10 +102,18 @@ int32_t oriented_contact(world_state &e, uint32_t const actor, uint32_t const ta
       end[i] = narrow32(int64_t{start[i]} + relative[i]);
     }
     auto fraction{box_sweep(extents, start, end)};
-    if(fraction < 0) { fraction = -fraction; } else if(fraction < 2048) {
-      vector3i position, precise;
-      for(size_t j{0}; j < 3; ++j) { position[j] = narrow32(int64_t{origin[j]} + (velocity[j] * (fraction * 8) >> 14)); precise[j] = shift_left(position[j], 3); }
-      e.set_vector(actor + 0x25, position); e.set_vector(actor + 0x73, precise); return 0;
+    if(fraction < 0) {
+      fraction = -fraction;
+    } else if(fraction < 2048) {
+      vector3i position;
+      vector3i precise;
+      for(size_t j{0}; j < 3; ++j) {
+        position[j] = narrow32(int64_t{origin[j]} + (velocity[j] * (fraction * 8) >> 14));
+        precise[j] = shift_left(position[j], 3);
+      }
+      e.set_vector(actor + 0x25, position);
+      e.set_vector(actor + 0x73, precise);
+      return 0;
     }
     best = std::min(best, fraction);
   }

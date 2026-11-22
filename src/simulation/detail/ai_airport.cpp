@@ -87,7 +87,12 @@ int32_t ai_aircraft::takeoff() {
     }
     put(0x1d8, 2);
   } else if(phase == 2) {
-    if(get(0x91) >= e.get(definition + 0x23)) { put(0x1f0, e.get(definition + 0x37)); put(0x1d8, 3); } else if(e.get(definition + 0x23) - get(0x91) < 30) { put(0x1f4, e.get(definition + 0x33)); }
+    if(get(0x91) >= e.get(definition + 0x23)) {
+      put(0x1f0, e.get(definition + 0x37));
+      put(0x1d8, 3);
+    } else if(e.get(definition + 0x23) - get(0x91) < 30) {
+      put(0x1f4, e.get(definition + 0x33));
+    }
   } else if(phase == 3 || phase == 4) {
     altitude(16000, limit);
     if(get(0x29) > (phase == 3 ? 800 : 3840)) {
@@ -219,8 +224,19 @@ int32_t ai_aircraft::land(flight::terrain_queries const &terrain) {
     }
     landing_alignment();
     int32_t const threshold{phase == 8 ? 480000 : phase == 9 ? 224000 : 64000};
-    if(phase <= 10 && get(0x212) < threshold) { actuate(true, phase == 8 ? 0x12 : phase == 9 ? 1 : 4); put(0x1d8, phase + 1); } else if(phase == 11 && get(0x212) < 38400) {
-      if(!reserve_runway(e, p, 800)) { actuate(false, 1); put(0x1c8, 300); put(0x1d8, 17); put(0x202, terrain.height_bound(e.vector<int32_t>(a + 0x25)) + 9600); } else { put(0x1d8, 12); } put(0x216, get(0x216) | 4);
+    if(phase <= 10 && get(0x212) < threshold) {
+      actuate(true, phase == 8 ? 0x12 : phase == 9 ? 1 : 4);
+      put(0x1d8, phase + 1);
+    } else if(phase == 11 && get(0x212) < 38400) {
+      if(!reserve_runway(e, p, 800)) {
+        actuate(false, 1);
+        put(0x1c8, 300);
+        put(0x1d8, 17);
+        put(0x202, terrain.height_bound(e.vector<int32_t>(a + 0x25)) + 9600);
+      } else {
+        put(0x1d8, 12);
+      }
+      put(0x216, get(0x216) | 4);
     } else if(phase == 12) {
       int32_t const ground{e.get(definition + 0x3b)};
       if(get(0x29) > ground) {

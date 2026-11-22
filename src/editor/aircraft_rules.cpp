@@ -4,11 +4,21 @@
 #include <limits>
 
 namespace flanker::editor {
-route_validation validate_route(aircraft_definition &aircraft,aircraft_limits const &limits,
-                                std::span<vector3i const,6> airports,int16_t const selected) {
-  auto &route{aircraft.route}; route_validation result{selected};
-  if(route.size() > 32) { throw format_error{"aircraft route exceeds 32 points"}; }
-  if(selected < 0) { result.selected = 0; } else if(route.empty()) { result.selected = 0; return result; } else { result.selected = static_cast<int16_t>(std::min<size_t>(static_cast<size_t>(selected),route.size() - 1)); }
+route_validation validate_route(aircraft_definition &aircraft, aircraft_limits const &limits,
+                                std::span<vector3i const, 6> airports, int16_t const selected) {
+  auto &route{aircraft.route};
+  route_validation result{selected};
+  if(route.size() > 32) {
+    throw format_error{"aircraft route exceeds 32 points"};
+  }
+  if(selected < 0) {
+    result.selected = 0;
+  } else if(route.empty()) {
+    result.selected = 0;
+    return result;
+  } else {
+    result.selected = static_cast<int16_t>(std::min<size_t>(static_cast<size_t>(selected), route.size() - 1));
+  }
   if(!route.empty()) {
     if(route.front().command == 2) {
       route.front().command = 1;

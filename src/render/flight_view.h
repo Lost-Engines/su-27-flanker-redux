@@ -59,7 +59,7 @@ private:
   static uint32_t constexpr subject_address{0x481d50};
   uint32_t controller() const;
   void update_camera(flight::player_telemetry const &player, int32_t tick, unsigned sub_tick, simulation::detail::world_state const *world);
-  view_context projection(point2s size = {640,480}) const;
+  view_context projection(point2s size = {640, 480}) const;
   void draw_scene(framebuffer &target, flight::player_telemetry const &player, int32_t tick, unsigned sub_tick, simulation::mission_runtime *mission);
   void camera_world(simulation::detail::world_state const &world);
   uint32_t followed_actor{subject_address};

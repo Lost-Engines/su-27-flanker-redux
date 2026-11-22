@@ -3,7 +3,7 @@
 #include "resources/game_data.h"
 #include "simulation/mission_preparation.h"
 
-int main(int argc,char **argv) {
+int main(int argc, char **argv) {
   using flanker::binary_reader;
   using flanker::binary_view;
   using flanker::decode_mission;
@@ -24,11 +24,17 @@ int main(int argc,char **argv) {
     }
     size_t count{0};
     while(reader.remaining()) {
-      auto const source{reader.take(reader.read<uint32_t>())}; auto const expected{reader.take(reader.read<uint32_t>())};
-      auto const actual{encode_mission(flanker::simulation::prepare_live_mission(decode_mission(source),data.trigonometry))};
-      if(!std::ranges::equal(actual,expected)) { throw format_error{"editor conversion differs at case " + std::to_string(count)}; }
+      auto const source{reader.take(reader.read<uint32_t>())};
+      auto const expected{reader.take(reader.read<uint32_t>())};
+      auto const actual{encode_mission(flanker::simulation::prepare_live_mission(decode_mission(source), data.trigonometry))};
+      if(!std::ranges::equal(actual, expected)) {
+        throw format_error{"editor conversion differs at case " + std::to_string(count)};
+      }
       ++count;
     }
     std::cout << count << " complete mission streams match the original editor conversion\n";
-  } catch(std::exception const &error) { std::cerr << error.what() << '\n'; return EXIT_FAILURE; }
+  } catch(std::exception const &error) {
+    std::cerr << error.what() << '\n';
+    return EXIT_FAILURE;
+  }
 }

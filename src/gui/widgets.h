@@ -6,7 +6,7 @@
 
 namespace flanker::gui {
 inline uint8_t constexpr face{240}, white{241}, shadow{242}, black{243}, navy{244}, dark{245}, light{246};
-auto palette(std::array<rgb,256> source)->std::array<rgb,256>;
+auto palette(std::array<rgb, 256> source)->std::array<rgb, 256>;
 struct input {
   int x{-1};
   int y{-1};
@@ -96,8 +96,8 @@ class menu_bar {
 public:
   explicit menu_bar(resources const &assets);
   std::vector<menu_item> items;
-  std::function<bool(int)> enabled{[](int){ return true; }};
-  std::function<bool(int)> checked{[](int){ return false; }};
+  std::function<bool(int)> enabled{[](int){return true;}};
+  std::function<bool(int)> checked{[](int){return false;}};
   auto update(input const &event)->int;
   void draw(painter &paint) const;
   auto active() const->bool;

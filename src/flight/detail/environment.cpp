@@ -12,17 +12,21 @@ environment::environment(data_tables const &image)
     {0x463824, 12}, {0x463b70, 384}, {0x4643f8, 12}, {0x465770, 52},
     {0x465964, 4}, {0x481b70, 16}, {0x481d18, 56}, {0x4820e0, 4}, {0x47bac0, 4}
   }};
-  for(auto const &[address, size] : ranges) { blocks.emplace(address, image.read(address, size)); }
-  ground_invalid = [](player_state const &){ return false; };
-  landing_surface = [](player_state const &){ return 0; };
-  terrain_bound = [](player_state const &){ return 0; };
+  for(auto const &[address, size] : ranges) {
+    blocks.emplace(address, image.read(address, size));
+  }
+  ground_invalid = [](player_state const &){return false;};
+  landing_surface = [](player_state const &){return 0;};
+  terrain_bound = [](player_state const &){return 0;};
 }
 
 environment::environment(data_tables const &image, std::map<uint32_t, bytes> &shared_blocks)
-  : motion{image}, tables{image}, blocks{shared_blocks} {
-  ground_invalid = [](player_state const &){ return false; };
-  landing_surface = [](player_state const &){ return 0; };
-  terrain_bound = [](player_state const &){ return 0; };
+  : motion{image},
+    tables{image},
+    blocks{shared_blocks} {
+  ground_invalid = [](player_state const &){return false;};
+  landing_surface = [](player_state const &){return 0;};
+  terrain_bound = [](player_state const &){return 0;};
 }
 
 int32_t environment::impact() {

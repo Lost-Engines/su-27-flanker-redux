@@ -82,7 +82,7 @@ public:
   void network_join_request();
   void network_update();
   void network_advance();                                                      // Advance to the synchronised clock, with bounded catch-up.
-  void network_receive(uint8_t sender,std::span<uint8_t const> payload);
+  void network_receive(uint8_t sender, std::span<uint8_t const> payload);
   void network_leave();
 private:
   friend struct mission_probe;

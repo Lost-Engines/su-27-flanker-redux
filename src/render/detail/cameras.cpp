@@ -64,10 +64,15 @@ vector3s camera_state::transform(uint32_t const address, vector3s const &v, bool
 }
 
 void camera_state::next(uint32_t const c, std::function<void(int)> const &command) {
-  put(0x4643e0, 0); auto const head{u(0x482450)}; if(!head) { return; }
-  uint32_t const required{get<uint16_t>(c + 4) & 0xfeffU}, excluded{static_cast<uint32_t>(h(c + 6))};
-  auto const live{[&](uint32_t p){ return p && (u(p + 0x87) & 0x8000); }};
-  auto const eligible{[&](uint32_t p){ return live(p) && (u(p + 0x87) & required) == required && !(u(p + 0x87) & excluded); }};
+  put(0x4643e0, 0);
+  auto const head{u(0x482450)};
+  if(!head) {
+    return;
+  }
+  uint32_t const required{get<uint16_t>(c + 4) & 0xfeffU};
+  uint32_t const excluded{static_cast<uint32_t>(h(c + 6))};
+  auto const live{[&](uint32_t p){return p && (u(p + 0x87) & 0x8000);}};
+  auto const eligible{[&](uint32_t p){return live(p) && (u(p + 0x87) & required) == required && !(u(p + 0x87) & excluded);}};
   if(get<uint16_t>(c + 4) & 0x100) {
     reference(0x51afd8, 0);
     auto const old{u(c + 8)};
@@ -153,7 +158,9 @@ int camera_state::initialise(uint32_t const c, std::function<void(int)> const &c
 void camera_state::outside_key(uint32_t const c, int const key) {
   auto p{u(c + 8)};
   bool const inspecting{inspect_crash && p == 0x481d50 && !(u(p + 0x87) & 0x8000)};
-  if(inspecting && (key == 0x37 || key == 0x74)) { crash_manual = true; }
+  if(inspecting && (key == 0x37 || key == 0x74)) {
+    crash_manual = true;
+  }
   bool const ship{p && (u(p + 0x87) & 0x200)};
   switch(key) {
   case 0:
@@ -229,7 +236,10 @@ void camera_state::outside_key(uint32_t const c, int const key) {
   }
   p = u(c + 8);
   if((!p || !(u(p + 0x87) & 0x8000)) && !inspecting) {
-    if(!get(0x4643e0) || narrow16(int64_t{get(0x4643e0)} - get(0x462b70)) < 1) { next(c, [&](int k){ outside_key(c, k); }); return; }
+    if(!get(0x4643e0) || narrow16(int64_t{get(0x4643e0)} - get(0x462b70)) < 1) {
+      next(c, [&](int k){outside_key(c, k);});
+      return;
+    }
     hput(c + 12, 512);
   }
   if(!p) {
@@ -340,7 +350,10 @@ void camera_state::chase_key(uint32_t const c, int const key) {
     return;
   }
   auto const p{u(c + 8)};
-  if(!p || !(u(p + 0x87) & 0x8000)) { next(c, [&](int k){ chase_key(c, k); }); return; }
+  if(!p || !(u(p + 0x87) & 0x8000)) {
+    next(c, [&](int k){chase_key(c, k);});
+    return;
+  }
   hput(c + 12, std::clamp(int{h(c + 12)}, 40, 256));
   int const yaw{h(c + 14) + 4};
   int const pitch{h(c + 16) + 5};
@@ -406,26 +419,53 @@ void camera_state::handoff(uint32_t const c, std::function<void(int)> const &com
 }
 
 void camera_state::outside_frame(uint32_t const c) {
-  auto p{u(c + 8)}; auto const command{[&](int k){ outside_key(c, k); }};
+  auto p{u(c + 8)};
+  auto const command{[&](int k){outside_key(c, k);}};
   if(inspect_crash && p == 0x481d50 && !(u(p + 0x87) & 0x8000)) {
-    if(!crash_tick) { crash_tick = get(0x462b70); crash_distance = h(c + 12); }
+    if(!crash_tick) {
+      crash_tick = get(0x462b70);
+      crash_distance = h(c + 12);
+    }
     // Hold the close view for three seconds, then pull back over three more.
     // Zoom keys take over permanently; inspecting the wreck never cycles away.
     if(!crash_manual) {
-      int const elapsed{std::clamp(get(0x462b70) - *crash_tick - 48,0,48)};
-      hput(c + 12,crash_distance + (512 - crash_distance) * elapsed / 48);
+      int const elapsed{std::clamp(get(0x462b70) - *crash_tick - 48, 0, 48)};
+      hput(c + 12, crash_distance + (512 - crash_distance) * elapsed / 48);
     }
     command(0);
   } else if(!p || !(u(p + 0x87) & 0x8000)) {
-    if(p && !get(0x4643e0)) { int const duration{actor_class(p) == 0x3007 && (get<uint8_t>(u(p + 0xc6) + 0x44) & 16) ? 48 : 288}; put(0x4643e0, int64_t{get(0x462b70)} + duration); command(0); } else if(!p || narrow16(int64_t{get(0x4643e0)} - get(0x462b70)) <= 0) { next(c, command); if(!u(c + 8)) { return; } }
-  } else { handoff(c, command); }
+    if(p && !get(0x4643e0)) {
+      int const duration{actor_class(p) == 0x3007 && (get<uint8_t>(u(p + 0xc6) + 0x44) & 16) ? 48 : 288};
+      put(0x4643e0, int64_t{get(0x462b70)} + duration);
+      command(0);
+    } else if(!p || narrow16(int64_t{get(0x4643e0)} - get(0x462b70)) <= 0) {
+      next(c, command);
+      if(!u(c + 8)) {
+        return;
+      }
+    }
+  } else {
+    handoff(c, command);
+  }
   vector3i pos;
   for(;;) {
-    p = u(c + 8); auto const target{u(0x482344)};
-    if(!target || !(u(target + 0x87) & 0x8000) || direction(difference(position(target + 0x43), position(p + 0x43))).second > 384000) { reference(0x482344, 0); } else {
-      auto forward{normalise14(shorten(difference(position(target + 0x43), position(p + 0x43)), false).first).first}; auto const side{normalise14(cross14(vector(p + 0x31), forward)).first};
-      for(size_t i{0}; i < 3; ++i) { forward[i] = narrow16(forward[i] + (side[i] >> 2)); } forward = normalise14(forward).first; set_vector(0x482348, forward);
-      vector3i offset; for(size_t i{0}; i < 3; ++i) { offset[i] = narrow32(int64_t{get(0x482358)} * forward[i] >> 14); } set_vector(0x482338, offset);
+    p = u(c + 8);
+    auto const target{u(0x482344)};
+    if(!target || !(u(target + 0x87) & 0x8000) || direction(difference(position(target + 0x43), position(p + 0x43))).second > 384000) {
+      reference(0x482344, 0);
+    } else {
+      auto forward{normalise14(shorten(difference(position(target + 0x43), position(p + 0x43)), false).first).first};
+      auto const side{normalise14(cross14(vector(p + 0x31), forward)).first};
+      for(size_t i{0}; i < 3; ++i) {
+        forward[i] = narrow16(forward[i] + (side[i] >> 2));
+      }
+      forward = normalise14(forward).first;
+      set_vector(0x482348, forward);
+      vector3i offset;
+      for(size_t i{0}; i < 3; ++i) {
+        offset[i] = narrow32(int64_t{get(0x482358)} * forward[i] >> 14);
+      }
+      set_vector(0x482338, offset);
     }
     pos = difference(position(p + 0x43), position(0x482338));
     if(u(p + 0x87) & 0xa00) {
@@ -451,7 +491,8 @@ void camera_state::outside_frame(uint32_t const c) {
 }
 
 void camera_state::chase_frame(uint32_t const c) {
-  auto p{u(c + 8)}; auto const command{[&](int k){ chase_key(c, k); }};
+  auto p{u(c + 8)};
+  auto const command{[&](int k){chase_key(c, k);}};
   if(!p || !(u(p + 0x87) & 0x8000)) {
     if(p && !get(0x4643e0)) {
       put(0x4643e0, int64_t{get(0x462b70)} + 48);
@@ -538,13 +579,25 @@ void camera_state::tower_key(uint32_t const c, int const key) {
 }
 
 void camera_state::tower_location(uint32_t const c) {
-  auto const p{u(0x51ae7c)}; vector3i pos; std::optional<vector3i> tower;
-  if(tower_position) { tower = tower_position(position(p + 0x25)); } else if(auto const q = nearby(position(p + 0x25),208000,32)) {
-    tower = position(q + 0x25); (*tower)[1] = narrow32(int64_t{(*tower)[1]} + h(0x47e9ac + (u(q + 0x7f) & 511) * 18) * 32);
+  auto const p{u(0x51ae7c)};
+  vector3i pos;
+  std::optional<vector3i> tower;
+  if(tower_position) {
+    tower = tower_position(position(p + 0x25));
+  } else if(auto const q = nearby(position(p + 0x25), 208000, 32)) {
+    tower = position(q + 0x25);
+    (*tower)[1] = narrow32(int64_t{(*tower)[1]} + h(0x47e9ac + (u(q + 0x7f) & 511) * 18) * 32);
   }
-  if(tower) { pos = *tower; } else {
-    pos = position(p + 0x25); auto const forward{vector(p + 0x13)}, up{vector(p + 0x19)};
-    for(size_t i{0}; i < 3; ++i) { pos[i] = narrow32(int64_t{pos[i]} + forward[i] - (up[i] >> 5)); } pos[1] = std::max(64, pos[1]);
+  if(tower) {
+    pos = *tower;
+  } else {
+    pos = position(p + 0x25);
+    auto const forward{vector(p + 0x13)};
+    auto const up{vector(p + 0x19)};
+    for(size_t i{0}; i < 3; ++i) {
+      pos[i] = narrow32(int64_t{pos[i]} + forward[i] - (up[i] >> 5));
+    }
+    pos[1] = std::max(64, pos[1]);
   }
   set_vector(c + 8, pos);
 }

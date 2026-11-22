@@ -21,14 +21,33 @@ void ai_aircraft::release_attack_target(int32_t const delay) {
 
 void ai_aircraft::incoming_missile(uint32_t const missile) {
   auto const leader{get<uint32_t>(0x171)};
-  if(leader && approximate_distance(ai_difference(e.vector<int32_t>(a + 0x25), e.vector<int32_t>(leader + 0x25))) < 16000) { send(leader, 7, e.get<int16_t>(missile + 0x10)); return; }
-  bool const modern{e.get<uint32_t>(0x4643f8) >= 0x32314d47}; int32_t const behaviour{get(0x242)};
-  if(!modern) { if(behaviour == 12 || ((get(0x216) & 4) && behaviour != 4)) { return; } } else if((get(0x216) & 4) && behaviour != 4 && (behaviour != 7 || (!get(0x22e) && get(0x1e4) > 2))) { e.reference(a + 0x252, missile); }
+  if(leader && approximate_distance(ai_difference(e.vector<int32_t>(a + 0x25), e.vector<int32_t>(leader + 0x25))) < 16000) {
+    send(leader, 7, e.get<int16_t>(missile + 0x10));
+    return;
+  }
+  bool const modern{e.get<uint32_t>(0x4643f8) >= 0x32314d47};
+  int32_t const behaviour{get(0x242)};
+  if(!modern) {
+    if(behaviour == 12 || ((get(0x216) & 4) && behaviour != 4)) {
+      return;
+    }
+  } else if((get(0x216) & 4) && behaviour != 4 && (behaviour != 7 || (!get(0x22e) && get(0x1e4) > 2))) {
+    e.reference(a + 0x252, missile);
+  }
   auto const target{get<uint32_t>(0x24a)};
   if(target) {
     auto const flags{e.get<uint32_t>(target + 0x87)};
-    if(flags & 0x1000) { if(get(0x22e) || approximate_distance(ai_difference(e.vector<int32_t>(target + 0x25), e.vector<int32_t>(a + 0x25))) <= 160000) { return; } } else {
-      if((flags & 0x2000) && !get(0x22e) && (!modern || behaviour != 7 || get(0x22a))) { if(modern) { e.reference(a + 0x252, missile); } return; }
+    if(flags & 0x1000) {
+      if(get(0x22e) || approximate_distance(ai_difference(e.vector<int32_t>(target + 0x25), e.vector<int32_t>(a + 0x25))) <= 160000) {
+        return;
+      }
+    } else {
+      if((flags & 0x2000) && !get(0x22e) && (!modern || behaviour != 7 || get(0x22a))) {
+        if(modern) {
+          e.reference(a + 0x252, missile);
+        }
+        return;
+      }
       release_attack_target(0);
     }
   }
@@ -62,13 +81,25 @@ int32_t ai_aircraft::evade(flight::terrain_queries const &terrain) {
   if(phase == 1 && missile && (e.get<uint32_t>(missile + 0x87) & 0x8000)) {
     relative_geometry(missile);
     if(get(0x198) < 1) {
-      auto const leader{get<uint32_t>(0x171)}, next{formation_follower(e, a)};
+      auto const leader{get<uint32_t>(0x171)};
+      auto const next{formation_follower(e, a)};
       auto const nearby{[&](uint32_t b){
-        if(!b) { return 0; } int32_t const length{approximate_distance(ai_difference(e.vector<int32_t>(b + 0x25), e.vector<int32_t>(a + 0x25)))}; return length < 16000 ? length : 0;
+        if(!b) {
+          return 0;
+        }
+        int32_t const length{approximate_distance(ai_difference(e.vector<int32_t>(b + 0x25), e.vector<int32_t>(a + 0x25)))};
+        return length < 16000 ? length : 0;
       }};
-      int32_t const ahead{nearby(leader)}, behind{nearby(next)};
-      if(!ahead && !behind) { int32_t const choice{random(narrow16(int64_t{get(0x188)} + 3)) & 65535}; put(0x1e0, choice == 0 ? 14 : choice == 1 ? 17 : choice == 2 ? 16 : 15); } else {
-        put<uint8_t>(0x17b, get<uint8_t>(0x17b) & 0xbd); if(behind) { send(next, 19, e.get<int16_t>(missile + 0x10)); }
+      int32_t const ahead{nearby(leader)};
+      int32_t const behind{nearby(next)};
+      if(!ahead && !behind) {
+        int32_t const choice{random(narrow16(int64_t{get(0x188)} + 3)) & 65535};
+        put(0x1e0, choice == 0 ? 14 : choice == 1 ? 17 : choice == 2 ? 16 : 15);
+      } else {
+        put<uint8_t>(0x17b, get<uint8_t>(0x17b) & 0xbd);
+        if(behind) {
+          send(next, 19, e.get<int16_t>(missile + 0x10));
+        }
         std::array<int32_t, 4> const choices{get(0x1b4) < 1 ? std::array<int32_t, 4>{16, 18, 19, 17} : std::array<int32_t, 4>{17, 19, 18, 16}};
         int32_t const depth{formation_depth(e, a)};
         if(depth >= 1 && depth <= 4) {
@@ -80,10 +111,20 @@ int32_t ai_aircraft::evade(flight::terrain_queries const &terrain) {
     }
     put(0x1e4, 2);
   } else if(phase == 2) {
-    if(!missile || !(e.get<uint32_t>(missile + 0x87) & 0x8000) || (!missile_guided(missile) && (e.get(0x462b70) & 63) == 0)) { put(0x1e4, 3); } else {
-      relative_geometry(missile); if(!get(0x21a)) { put(0x21a, (random(narrow16(int64_t{get(0x18c)} + 32)) & 65535) + 32); }
-      if(get(0x198) < 1) { put(0x1e0, get(0x1e0) == 21 ? 15 : 21); put(0x198, 320); } else if(get(0x198) == 310) {
-        auto const head{formation_root(e, a)}, next{formation_follower(e, a)}, last{formation_tail(e, a)};
+    if(!missile || !(e.get<uint32_t>(missile + 0x87) & 0x8000) || (!missile_guided(missile) && (e.get(0x462b70) & 63) == 0)) {
+      put(0x1e4, 3);
+    } else {
+      relative_geometry(missile);
+      if(!get(0x21a)) {
+        put(0x21a, (random(narrow16(int64_t{get(0x18c)} + 32)) & 65535) + 32);
+      }
+      if(get(0x198) < 1) {
+        put(0x1e0, get(0x1e0) == 21 ? 15 : 21);
+        put(0x198, 320);
+      } else if(get(0x198) == 310) {
+        auto const head{formation_root(e, a)};
+        auto const next{formation_follower(e, a)};
+        auto const last{formation_tail(e, a)};
         if(next) {
           if(head == a) {
             e.reference(next + 0x171, 0);
@@ -123,7 +164,17 @@ int32_t ai_aircraft::evade(flight::terrain_queries const &terrain) {
         }
       }
     }
-    if(!best) { put(0x1e4, 4); } else { e.reference(a + 0x24a, best); reset_task(); put(0x1e4, 2); put(0x242, 3); put<uint32_t>(0x216, (get<uint32_t>(0x216) | 2U) & ~4U); put<uint8_t>(0x17b, get<uint8_t>(0x17b) & ~2U); acquire_air_target(best, 14); }
+    if(!best) {
+      put(0x1e4, 4);
+    } else {
+      e.reference(a + 0x24a, best);
+      reset_task();
+      put(0x1e4, 2);
+      put(0x242, 3);
+      put<uint32_t>(0x216, (get<uint32_t>(0x216) | 2U) & ~4U);
+      put<uint8_t>(0x17b, get<uint8_t>(0x17b) & ~2U);
+      acquire_air_target(best, 14);
+    }
   } else if(phase == 4) {
     e.reference(a + 0x24e, 0);
     put(0x1e4, 5);
@@ -182,10 +233,35 @@ int32_t ai_aircraft::awacs() {
 }
 
 void ai_aircraft::defensive_target() {
-  auto const target{get<uint32_t>(0x24a)}; bool search{false};
-  if(!target) { put(0x226, int64_t{get(0x226)} - 1); search = get(0x226) < 0; } else if(e.get<uint32_t>(target + 0x87) & 0x1000) {
-    if(!(e.get<uint32_t>(target + 0x87) & 8)) { e.reference(a + 0x24a, 0); return; } target_geometry(target);
-    if(get(0x1ac) < 100) { if(get(0x1b4) < -14188 && get(0x242) != 10) { if(fire_guns) { fire_guns(); } else { fire_cannon(); } } } else if(get(0x1ac) < 176) { int32_t const old{get(0x226)}; put(0x226, int64_t{old} + 1); search = old >= 161; } else { search = true; }
+  auto const target{get<uint32_t>(0x24a)};
+  bool search{false};
+  if(!target) {
+    put(0x226, int64_t{get(0x226)} - 1);
+    search = get(0x226) < 0;
+  } else if(e.get<uint32_t>(target + 0x87) & 0x1000) {
+    if(!(e.get<uint32_t>(target + 0x87) & 8)) {
+      e.reference(a + 0x24a, 0);
+      return;
+    }
+    target_geometry(target);
+    if(get(0x1ac) < 100) {
+      if(get(0x1b4) < -14188 && get(0x242) != 10) {
+        if(fire_guns) {
+          fire_guns();
+        } else {
+          fire_cannon();
+        }
+      }
+    } else if(get(0x1ac) < 176) {
+      int32_t const old{get(0x226)};
+      put(0x226, int64_t{old} + 1);
+      search = old >= 161;
+    } else {
+      search = true;
+    }
+  }
+  if(search) {
+    e.reference(a + 0x24a, acquire_air_target());
   }
 }
 
@@ -201,9 +277,15 @@ void ai_aircraft::after_manoeuvre() {
   }
   auto const missile{get<uint32_t>(0x252)};
   if(missile) {
-    if(!(e.get<uint32_t>(missile + 0x87) & 0x8000) || !missile_guided(missile)) { e.reference(a + 0x252, 0); } else {
+    if(!(e.get<uint32_t>(missile + 0x87) & 0x8000) || !missile_guided(missile)) {
+      e.reference(a + 0x252, 0);
+    } else {
       incoming_missile(missile);
-      if(get<uint32_t>(0x24e) == get<uint32_t>(0x252)) { e.reference(a + 0x252, 0); } else if(!get(0x21a)) { put(0x21a, (random(narrow16(int64_t{get(0x18c)} + 32)) & 65535) + 32); }
+      if(get<uint32_t>(0x24e) == get<uint32_t>(0x252)) {
+        e.reference(a + 0x252, 0);
+      } else if(!get(0x21a)) {
+        put(0x21a, (random(narrow16(int64_t{get(0x18c)} + 32)) & 65535) + 32);
+      }
     }
   }
 }

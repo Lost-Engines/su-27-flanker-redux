@@ -23,9 +23,18 @@ void damage_system::direct(uint32_t const actor, int16_t const power, uint16_t c
     e.put(actor + 0x83, int64_t{e.get(actor + 0x83)} - power);
     if(e.get(actor + 0x83) < 1) {
       code = 0x25;
-      if(e.get<uint32_t>(actor + 0x87) & 0x10000) { aircraft_destroy(identifier, 2); }
-      if((identifier & 0xf000) != e.get<uint16_t>(0x4645e8)) { e.put<uint32_t>(actor + 0x87, e.get<uint32_t>(actor + 0x87) & ~15U); } else { notify({0, narrow16(identifier), 5, 0}); }
-    } else { code = 0x0d; notify({0, narrow16(identifier), 6, power}); }
+      if(e.get<uint32_t>(actor + 0x87) & 0x10000) {
+        aircraft_destroy(identifier, 2);
+      }
+      if((identifier & 0xf000) != e.get<uint16_t>(0x4645e8)) {
+        e.put<uint32_t>(actor + 0x87, e.get<uint32_t>(actor + 0x87) & ~15U);
+      } else {
+        notify({0, narrow16(identifier), 5, 0});
+      }
+    } else {
+      code = 0x0d;
+      notify({0, narrow16(identifier), 6, power});
+    }
   }
   e.log(code, actor, source);
 }
@@ -65,10 +74,19 @@ void damage_system::area(vector3i const &position, int16_t const power, int16_t 
           notify({0, e.get<int16_t>(actor + 0x10), 5, 0});
         }
         uint8_t const phase{kind == 8 ? uint8_t{0} : (e.get<uint16_t>(0x47e9b2 + model * 18) & 0x400) ? uint8_t{1} : uint8_t{3}};
-        e.put(actor + 4, int64_t{e.get(actor + 4)} + 1); scenery_destroy(actor, phase, 2);
-      } else if(e.get<uint32_t>(actor + 0x87) & 0x2000) { code = 0x0e; notify({0, e.get<int16_t>(actor + 0x10), 6, power}); }
-      if(e.get<uint32_t>(actor + 0x87) & 0x40000) { code |= 0x200; } else if(e.get<uint16_t>(0x47e9b2 + model * 18) & 8) { code |= 0x400; }
-      e.log(code, actor, source); changed = true;
+        e.put(actor + 4, int64_t{e.get(actor + 4)} + 1);
+        scenery_destroy(actor, phase, 2);
+      } else if(e.get<uint32_t>(actor + 0x87) & 0x2000) {
+        code = 0x0e;
+        notify({0, e.get<int16_t>(actor + 0x10), 6, power});
+      }
+      if(e.get<uint32_t>(actor + 0x87) & 0x40000) {
+        code |= 0x200;
+      } else if(e.get<uint16_t>(0x47e9b2 + model * 18) & 8) {
+        code |= 0x400;
+      }
+      e.log(code, actor, source);
+      changed = true;
     }
   }
   if(changed && (e.get<uint32_t>(0x482860) & 2)) {

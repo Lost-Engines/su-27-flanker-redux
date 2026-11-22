@@ -26,7 +26,7 @@ public:
   auto value() const->mission const & {
     return scenario;
   }
-  auto palette() const->std::array<rgb,256>;
+  auto palette() const->std::array<rgb, 256>;
   void command(int id);
   void open(std::filesystem::path const &path);
   void configure(game_settings *settings);
@@ -97,7 +97,7 @@ private:
   bool planning_toolbar{true};
   bool standard_toolbar{true};
   bool status_bar{true};
-  std::array<bool, 9> hidden{false, false, false, false, false, false, true, true, true};
+  std::array<bool, 9> hidden{false, false, false, false, false, false, true, false, false};
   std::array<std::array<bool, 9>, 5> side_hidden{};
   auto hidden_object(mission_record const &record) const->bool;
   std::optional<std::array<int, 2>> pan_from;

@@ -6,8 +6,12 @@ namespace flanker::simulation::detail {
 
 class ejection_actor {
 public:
-  ejection_actor(world_state &world, uint32_t actor, sine_table const &sine, angle_table const &angles) : e{world}, a{actor}, sine{sine}, angles{angles} {}
-  std::function<void(uint32_t, int32_t)> eject = [](uint32_t, int32_t){ throw format_error{"parachute creation is not connected"}; };
+  ejection_actor(world_state &world, uint32_t actor, sine_table const &sine, angle_table const &angles)
+    : e{world},
+      a{actor},
+      sine{sine},
+      angles{angles} {}
+  std::function<void(uint32_t, int32_t)> eject = [](uint32_t, int32_t){throw format_error{"parachute creation is not connected"};};
   void initialise(uint32_t parent, vector3i const &offset, int32_t model);
   int32_t tick();
   void render_state(uint32_t state) const;

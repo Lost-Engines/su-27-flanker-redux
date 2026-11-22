@@ -122,8 +122,14 @@ int32_t player_aircraft::main_tick() {
   }
   std::ranges::copy(state.data, storage.begin());
   for(auto const &event : environment.events) {
-    if(event.kind == flight::detail::event_kind::sound) { call(player_request::sound, {event.first, event.second}); } else if(event.kind == flight::detail::event_kind::mission_event) { call(player_request::group_departure, {event.first, event.second}); } else if(release_engine_trail) {
-      if(event.first < 0 || event.first > 1) { throw format_error{"invalid detached engine trail"}; }
+    if(event.kind == flight::detail::event_kind::sound) {
+      call(player_request::sound, {event.first, event.second});
+    } else if(event.kind == flight::detail::event_kind::mission_event) {
+      call(player_request::group_departure, {event.first, event.second});
+    } else if(release_engine_trail) {
+      if(event.first < 0 || event.first > 1) {
+        throw format_error{"invalid detached engine trail"};
+      }
       release_engine_trail(engine_trails[static_cast<size_t>(event.first)]);
     } else {
       call(player_request::detach_engine_effect, {event.first});

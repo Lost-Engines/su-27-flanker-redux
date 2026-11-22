@@ -13,7 +13,7 @@ struct joystick_profile {
   bool throttle{false};
 };
 struct joystick_sample {
-  std::array<int16_t,4> axes{};                                                // Roll, pitch, rudder, throttle; calibrated raw values.
+  std::array<int16_t, 4> axes{};                                               // Roll, pitch, rudder, throttle; calibrated raw values.
   uint16_t buttons{0};                                                         // Original held-action mask after host button mapping.
 };
 

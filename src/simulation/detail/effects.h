@@ -6,8 +6,10 @@ namespace flanker::simulation::detail {
 
 class shape_effect {
 public:
-  shape_effect(world_state &world, uint32_t actor) : e{world}, a{actor} {}
-  std::function<int32_t(uint16_t)> random = [](uint16_t)->int32_t { throw format_error{"effect random source is not connected"}; };
+  shape_effect(world_state &world, uint32_t actor)
+    : e{world},
+      a{actor} {}
+  std::function<int32_t(uint16_t)> random = [](uint16_t)->int32_t {throw format_error{"effect random source is not connected"};};
   void initialise(effect_request const &request);
   int32_t tick();
   void render_state(uint32_t state) const;

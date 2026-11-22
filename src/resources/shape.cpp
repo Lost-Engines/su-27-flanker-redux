@@ -106,7 +106,7 @@ void shape::read_node(binary_view const &file, size_t const offset, size_t const
         } else {
           surface.reserved = file.read<uint16_t>(at + 7);
         }
-        if(std::ranges::any_of(surface.indices, [&](auto const index){ return index >= node.vertices.size(); })) {
+        if(std::ranges::any_of(surface.indices, [&](auto const index){return index >= node.vertices.size();})) {
           warnings.push_back("surface vertex index exceeds node vertex count");
         }
       } else if(surface.kind >= 16 && surface.kind <= 18) {
@@ -145,7 +145,7 @@ void shape::read_node(binary_view const &file, size_t const offset, size_t const
     }
   }
   for(auto const &order : node.ordering) {
-    if(std::ranges::any_of(order.surfaces, [&](auto const index){ return index >= node.surfaces.size(); })) {
+    if(std::ranges::any_of(order.surfaces, [&](auto const index){return index >= node.surfaces.size();})) {
       warnings.push_back("ordering exceeds node surface count");
     }
   }

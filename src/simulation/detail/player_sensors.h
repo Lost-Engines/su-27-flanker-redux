@@ -12,13 +12,13 @@ class weapon_deployment;
 class player_sensors {
 public:
   explicit player_sensors(world_state &world, uint32_t state = 0x481b80);
-  std::function<bool(uint32_t)> visible = [](uint32_t)->bool { throw format_error{"sensor terrain visibility is not connected"}; };
-  std::function<void(actor_event const &)> notify = [](auto const &){ throw format_error{"sensor event delivery is not connected"}; };
-  std::function<void()> scan_complete = []{ throw format_error{"sensor scan notification is not connected"}; };
-  std::function<bool(vector3i const &, vector3i const &)> ground_visible = [](auto const &, auto const &)->bool { throw format_error{"ground sight visibility is not connected"}; };
-  std::function<actor_reference(vector3i const &, int32_t, uint16_t, uint16_t)> find_ground_target = [](auto const &, int32_t, uint16_t, uint16_t)->uint32_t { throw format_error{"ground sight target search is not connected"}; };
-  std::function<void(int32_t, int32_t)> sound = [](int32_t, int32_t){ throw format_error{"weapon sound is not connected"}; };
-  std::function<void(uint32_t, uint32_t)> camera_key = [](uint32_t, uint32_t){ throw format_error{"sensor camera command is not connected"}; };
+  std::function<bool(uint32_t)> visible = [](uint32_t)->bool {throw format_error{"sensor terrain visibility is not connected"};};
+  std::function<void(actor_event const &)> notify = [](auto const &){throw format_error{"sensor event delivery is not connected"};};
+  std::function<void()> scan_complete = []{throw format_error{"sensor scan notification is not connected"};};
+  std::function<bool(vector3i const &, vector3i const &)> ground_visible = [](auto const &, auto const &)->bool {throw format_error{"ground sight visibility is not connected"};};
+  std::function<actor_reference(vector3i const &, int32_t, uint16_t, uint16_t)> find_ground_target = [](auto const &, int32_t, uint16_t, uint16_t)->uint32_t {throw format_error{"ground sight target search is not connected"};};
+  std::function<void(int32_t, int32_t)> sound = [](int32_t, int32_t){throw format_error{"weapon sound is not connected"};};
+  std::function<void(uint32_t, uint32_t)> camera_key = [](uint32_t, uint32_t){throw format_error{"sensor camera command is not connected"};};
   void initialise();
   void clear_weapon_cues();
   void tick(weapon_deployment &deployment);

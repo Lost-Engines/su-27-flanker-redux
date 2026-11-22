@@ -20,7 +20,7 @@ public:
   uint32_t random_state() const {
     return random.state();
   }
-  void material_mapping(std::array<uint8_t,32> const &mapping, std::optional<std::array<uint8_t,32>> const &gains = {}) {
+  void material_mapping(std::array<uint8_t, 32> const &mapping, std::optional<std::array<uint8_t, 32>> const &gains = {}) {
     colours.mapping = mapping;
     colours.shade_gains = gains;
   }

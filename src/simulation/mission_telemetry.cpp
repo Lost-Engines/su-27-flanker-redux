@@ -6,7 +6,8 @@
 namespace flanker::simulation {
 
 flight::player_telemetry mission_runtime::telemetry() const {
-  auto &e{state->e}; uint32_t constexpr a{detail::player_aircraft::address};
+  auto &e{state->e};
+  uint32_t constexpr a{detail::player_aircraft::address};
   flight::detail::player_state p;
   auto const bytes{e.mutable_bytes(a, p.data.size())};
   std::copy(bytes.begin(), bytes.end(), p.data.begin());

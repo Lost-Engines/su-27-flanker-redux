@@ -47,7 +47,16 @@ int main(int argc, char **argv) {
       throw flanker::format_error{"live debrief roundtrip failed"};
     }
     std::cout << "Debrief events: " << runtime.debrief().events.size() << '\n';
-    if(argc > 4) { std::ofstream out{argv[4],std::ios::binary}; out.write(reinterpret_cast<char const *>(log.data()),static_cast<std::streamsize>(log.size())); if(!out) { throw flanker::format_error{"could not write debrief"}; } }
+    if(argc > 4) {
+      std::ofstream out{argv[4], std::ios::binary};
+      out.write(reinterpret_cast<char const *>(log.data()), static_cast<std::streamsize>(log.size()));
+      if(!out) {
+        throw flanker::format_error{"could not write debrief"};
+      }
+    }
     return EXIT_SUCCESS;
-  } catch(std::exception const &error) { std::cerr << error.what() << '\n'; return EXIT_FAILURE; }
+  } catch(std::exception const &error) {
+    std::cerr << error.what() << '\n';
+    return EXIT_FAILURE;
+  }
 }

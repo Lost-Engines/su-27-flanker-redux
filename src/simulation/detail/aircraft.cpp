@@ -64,31 +64,69 @@ void enter_aircraft_waypoint(world_state &e, uint32_t const a, int32_t command, 
   e.put(a + 0x23a, 0);
   e.put(a + 0x236, 1);
   int16_t const index{e.get<int16_t>(a + 0xff)};
-  if(index < 0 || index >= e.get<int16_t>(a + 0x101)) { throw format_error{"AI waypoint index outside route"}; }
-  auto const route{e.get<uint32_t>(a + 0x103) + static_cast<uint32_t>(index) * 18}, leader{e.get<uint32_t>(a + 0x171)};
-  e.put(a + 0x1c8, e.get<int16_t>(route + 12)); e.put(a + 0x1a4, e.get(route + 4)); e.put(a + 0x202, e.get(a + 0x29)); e.put(a + 0x242, 0);
+  if(index < 0 || index >= e.get<int16_t>(a + 0x101)) {
+    throw format_error{"AI waypoint index outside route"};
+  }
+  auto const route{e.get<uint32_t>(a + 0x103) + static_cast<uint32_t>(index) * 18};
+  auto const leader{e.get<uint32_t>(a + 0x171)};
+  e.put(a + 0x1c8, e.get<int16_t>(route + 12));
+  e.put(a + 0x1a4, e.get(route + 4));
+  e.put(a + 0x202, e.get(a + 0x29));
+  e.put(a + 0x242, 0);
   if(leader) {
-    if(command == 1) { e.put(a + 0x1e4, 3); command = 13; } else if(command == 9 || (command == 2 && !(e.get<uint16_t>(a + 0x17b) & 32))) { command = 13; }
+    if(command == 1) {
+      e.put(a + 0x1e4, 3);
+      command = 13;
+    } else if(command == 9 || (command == 2 && !(e.get<uint16_t>(a + 0x17b) & 32))) {
+      command = 13;
+    }
   }
   auto const select{[&](uint16_t id){
-    payloads payload; payload.changed = e.get<uint16_t>(a + 0x11d); payload.selected_slot = e.get<int16_t>(a + 0x123);
-    for(uint32_t i{0}; i < payload.slots.size(); ++i) { payload.slots[i] = {e.get<int16_t>(a + 0x129 + i * 6), weapons.identifier(e.get<uint32_t>(a + 0x12b + i * 6))}; }
+    payloads payload;
+    payload.changed = e.get<uint16_t>(a + 0x11d);
+    payload.selected_slot = e.get<int16_t>(a + 0x123);
+    for(uint32_t i{0}; i < payload.slots.size(); ++i) {
+      payload.slots[i] = {e.get<int16_t>(a + 0x129 + i * 6), weapons.identifier(e.get<uint32_t>(a + 0x12b + i * 6))};
+    }
     payload.select_definition(id, weapons, e.get<uint16_t>(e.get<uint32_t>(a + 0x125)));
     e.put<uint32_t>(a + 0x11f, weapons.at(payload.selected).address);
     e.put<int16_t>(a + 0x123, payload.selected_slot);
   }};
   switch(command) {
-  case 0: case 7: case 8:
-    if(e.get<uint32_t>(a + 0x23e) & 0x5e) { e.put(a + 0x242, 3); } else if(e.get<uint32_t>(a + 0x23e) & 0x100) { e.put(a + 0x242, 8); } else if(e.get<uint32_t>(a + 0x23e) & 0x800) { e.put(a + 0x242, 9); }
+  case 0:
+  case 7:
+  case 8:
+    if(e.get<uint32_t>(a + 0x23e) & 0x5e) {
+      e.put(a + 0x242, 3);
+    } else if(e.get<uint32_t>(a + 0x23e) & 0x100) {
+      e.put(a + 0x242, 8);
+    } else if(e.get<uint32_t>(a + 0x23e) & 0x800) {
+      e.put(a + 0x242, 9);
+    }
     break;
   case 1:
-    e.put(a + 0x242, 1); animation = flight::actuators::initialise(1, e.get(0x462b70), limits); e.put<uint32_t>(a + 0x216, e.get<uint32_t>(a + 0x216) | 4); break;
-  case 2: e.put(a + 0x242, 2); break;
-  case 3: {
-    e.put(a + 0x242, 5); select(17); auto const selected{e.get<uint32_t>(a + 0x11f)};
-    if(!selected) { e.put(a + 0x236, 0); } else {
-      auto const slot{static_cast<uint32_t>(e.get<int16_t>(a + 0x123))}; auto const p{a + 0x129 + slot * 6}; int32_t quantity{e.get<uint16_t>(p)};
-      if(e.get<uint32_t>(p + 8) == selected) { quantity += e.get<uint16_t>(p + 6); } e.put(a + 0x236, quantity);
+    e.put(a + 0x242, 1);
+    animation = flight::actuators::initialise(1, e.get(0x462b70), limits);
+    e.put<uint32_t>(a + 0x216, e.get<uint32_t>(a + 0x216) | 4);
+    break;
+  case 2:
+    e.put(a + 0x242, 2);
+    break;
+  case 3:
+    {
+    e.put(a + 0x242, 5);
+    select(17);
+    auto const selected{e.get<uint32_t>(a + 0x11f)};
+    if(!selected) {
+      e.put(a + 0x236, 0);
+    } else {
+      auto const slot{static_cast<uint32_t>(e.get<int16_t>(a + 0x123))};
+      auto const p{a + 0x129 + slot * 6};
+      int32_t quantity{e.get<uint16_t>(p)};
+      if(e.get<uint32_t>(p + 8) == selected) {
+        quantity += e.get<uint16_t>(p + 6);
+      }
+      e.put(a + 0x236, quantity);
     }
     break;
   }
@@ -192,23 +230,65 @@ void initialise_aircraft(world_state &e, uint32_t const a, vector3i const &posit
   e.put<uint16_t>(a + 0xf9, 0);
   uint32_t const model{e.get<uint32_t>(definition)};
   e.put<uint32_t>(a + 0x87, (e.get<uint16_t>(0x47e9b2 + (model & 511) * 18) & 2047) | 0x17000);
-  e.put<uint8_t>(a + 0xea, descriptor[1]); e.put<int16_t>(a + 0x101, descriptor[6]); e.put<uint8_t>(a + 0x12, descriptor[2]);
-  int16_t const speed{route ? e.get<int16_t>(route + 12) : int16_t{0}}; e.put(a + 0x91, speed); e.put<int16_t>(a + 0xef, speed);
-  auto basis{identity_basis()}; rotate(basis, 1, heading, data.trigonometry); e.set_basis(a + 0x13, basis); e.set_vector(a + 0x25, position);
-  vector3s velocity; for(size_t i{0}; i < 3; ++i) { velocity[i] = narrow16(basis[0][i] * speed >> 14); } e.set_vector(a + 0x95, velocity);
-  for(uint32_t offset : {0xebU, 0xedU, 0x177U, 0x179U, 0x17bU, 0xf3U, 0xf5U, 0xf7U}) { e.put<int16_t>(a + offset, 0); }
-  flight::actuator_values limits; for(uint32_t i{0}; i < limits.size(); ++i) { limits[i] = e.get<int16_t>(0x465948 + i * 2); }
-  bool const ground{position[1] < 320}; auto const animation{flight::actuators::initialise(ground ? 1 : 0, e.get(0x462b70), limits)};
-  e.put<uint16_t>(a + 0x107, animation.desired); e.put<uint16_t>(a + 0x109, animation.changing); e.put(a + 0x10b, animation.tick);
-  for(uint32_t i{0}; i < limits.size(); ++i) { e.put<int16_t>(a + 0x10f + i * 2, animation.values[i]); }
-  if(ground) { e.put(a + 0x29, e.get(definition + 0x3b)); e.put<int16_t>(a + 0xff, 0); } else { e.put<int16_t>(a + 0xff, leader ? 0 : index ? index : 1); }
-  auto precise_position{e.vector<int32_t>(a + 0x25)}; for(auto &v : precise_position) { v = shift_left(v, 3); } e.set_vector(a + 0x73, precise_position);
-  basis3i precise_basis; for(size_t j{0}; j < 3; ++j) { for(size_t i{0}; i < 3; ++i) { precise_basis[j][i] = basis[j][i] * 8; } } e.set_basis(a + 0x4f, precise_basis);
-  e.set_basis(a + 0x31, basis); e.set_vector(a + 0x43, e.vector<int32_t>(a + 0x25));
-  std::array<std::array<uint16_t, 2>, 12> pairs; binary_view const raw{descriptor};
-  for(size_t i{0}; i < pairs.size(); ++i) { pairs[i] = {raw.read<uint16_t>(20 + i * 4), raw.read<uint16_t>(22 + i * 4)}; }
-  auto payload{payloads::load(pairs, weapons)}; payload.selected_slot = e.get<int16_t>(a + 0x123);
-  auto const layout{e.get<uint32_t>(definition + 0x5b)}; e.put<uint32_t>(a + 0x125, layout);
+  e.put<uint8_t>(a + 0xea, descriptor[1]);
+  e.put<int16_t>(a + 0x101, descriptor[6]);
+  e.put<uint8_t>(a + 0x12, descriptor[2]);
+  int16_t const speed{route ? e.get<int16_t>(route + 12) : int16_t{0}};
+  e.put(a + 0x91, speed);
+  e.put<int16_t>(a + 0xef, speed);
+  auto basis{identity_basis()};
+  rotate(basis, 1, heading, data.trigonometry);
+  e.set_basis(a + 0x13, basis);
+  e.set_vector(a + 0x25, position);
+  vector3s velocity;
+  for(size_t i{0}; i < 3; ++i) {
+    velocity[i] = narrow16(basis[0][i] * speed >> 14);
+  }
+  e.set_vector(a + 0x95, velocity);
+  for(uint32_t offset : {0xebU, 0xedU, 0x177U, 0x179U, 0x17bU, 0xf3U, 0xf5U, 0xf7U}) {
+    e.put<int16_t>(a + offset, 0);
+  }
+  flight::actuator_values limits;
+  for(uint32_t i{0}; i < limits.size(); ++i) {
+    limits[i] = e.get<int16_t>(0x465948 + i * 2);
+  }
+  bool const ground{position[1] < 320};
+  auto const animation{flight::actuators::initialise(ground ? 1 : 0, e.get(0x462b70), limits)};
+  e.put<uint16_t>(a + 0x107, animation.desired);
+  e.put<uint16_t>(a + 0x109, animation.changing);
+  e.put(a + 0x10b, animation.tick);
+  for(uint32_t i{0}; i < limits.size(); ++i) {
+    e.put<int16_t>(a + 0x10f + i * 2, animation.values[i]);
+  }
+  if(ground) {
+    e.put(a + 0x29, e.get(definition + 0x3b));
+    e.put<int16_t>(a + 0xff, 0);
+  } else {
+    e.put<int16_t>(a + 0xff, leader ? 0 : index ? index : 1);
+  }
+  auto precise_position{e.vector<int32_t>(a + 0x25)};
+  for(auto &v : precise_position) {
+    v = shift_left(v, 3);
+  }
+  e.set_vector(a + 0x73, precise_position);
+  basis3i precise_basis;
+  for(size_t j{0}; j < 3; ++j) {
+    for(size_t i{0}; i < 3; ++i) {
+      precise_basis[j][i] = basis[j][i] * 8;
+    }
+  }
+  e.set_basis(a + 0x4f, precise_basis);
+  e.set_basis(a + 0x31, basis);
+  e.set_vector(a + 0x43, e.vector<int32_t>(a + 0x25));
+  std::array<std::array<uint16_t, 2>, 12> pairs;
+  binary_view const raw{descriptor};
+  for(size_t i{0}; i < pairs.size(); ++i) {
+    pairs[i] = {raw.read<uint16_t>(20 + i * 4), raw.read<uint16_t>(22 + i * 4)};
+  }
+  auto payload{payloads::load(pairs, weapons)};
+  payload.selected_slot = e.get<int16_t>(a + 0x123);
+  auto const layout{e.get<uint32_t>(definition + 0x5b)};
+  e.put<uint32_t>(a + 0x125, layout);
   auto const result{payload.select_definition(40, weapons, e.get<uint16_t>(layout))};
   e.put<uint16_t>(a + 0x11d, payload.changed);
   e.put<uint32_t>(a + 0x11f, weapons.at(payload.selected).address);

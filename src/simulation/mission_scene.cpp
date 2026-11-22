@@ -18,21 +18,40 @@ world_scene mission_runtime::scene() {
   world_scene result;
   result.detail_level = static_cast<uint8_t>(e.get<uint32_t>(0x4659c8) & 3);
   result.random_state = e.get<uint32_t>(0x462d04);
-  result.commit_random = [this](uint32_t seed){ state->e.put<uint32_t>(0x462d04,seed); };
+  result.commit_random = [this](uint32_t seed){state->e.put<uint32_t>(0x462d04, seed);};
   result.compose = [this](uint32_t a, model_transform &transform, std::vector<int16_t> &parameters){
-    shape_pose pose; pose.transform = transform;
-    state->appearance.write(a,pose); transform = pose.transform;
-    if(pose.count < 0 || pose.count > 128) { throw format_error{"invalid scene parameter count"}; }
-    parameters.assign(pose.parameters.begin(),pose.parameters.begin() + pose.count);
+    shape_pose pose;
+    pose.transform = transform;
+    state->appearance.write(a, pose);
+    transform = pose.transform;
+    if(pose.count < 0 || pose.count > 128) {
+      throw format_error{"invalid scene parameter count"};
+    }
+    parameters.assign(pose.parameters.begin(), pose.parameters.begin() + pose.count);
   };
   auto const add{[&](uint32_t a){
-    auto const flags{e.get<uint32_t>(a + 0x87)}, type{actor_class(e,a)};
-    if(flags & 0x800) { return; }
+    auto const flags{e.get<uint32_t>(a + 0x87)};
+    auto const type{actor_class(e, a)};
+    if(flags & 0x800) {
+      return;
+    }
     if(type == 0x300e) {
-      trail_view trail; auto &v{trail.value}; v.position = e.vector<int32_t>(a + 0x25); v.flags = e.get<uint8_t>(a + 0xa2); v.width_shift = e.get<uint8_t>(a + 0xa3); v.material = e.get<uint8_t>(a + 0xa4);
-      v.active = e.get(a + 0xab); v.age = e.get(a + 0xaf); v.age_offset = e.get(a + 0xb3); v.first = e.get<int16_t>(a + 0xbb); v.last = e.get<int16_t>(a + 0xbd);
-      for(uint32_t j{0}; j < 40; ++j) { v.history[j] = e.vector(a + 0xbf + j * 6); }
-      trail.commit = [this,a](smoke_trail const &v){ state->e.put<int16_t>(a + 0xbd,v.last); }; result.late.emplace_back(std::move(trail));
+      trail_view trail;
+      auto &v{trail.value};
+      v.position = e.vector<int32_t>(a + 0x25);
+      v.flags = e.get<uint8_t>(a + 0xa2);
+      v.width_shift = e.get<uint8_t>(a + 0xa3);
+      v.material = e.get<uint8_t>(a + 0xa4);
+      v.active = e.get(a + 0xab);
+      v.age = e.get(a + 0xaf);
+      v.age_offset = e.get(a + 0xb3);
+      v.first = e.get<int16_t>(a + 0xbb);
+      v.last = e.get<int16_t>(a + 0xbd);
+      for(uint32_t j{0}; j < 40; ++j) {
+        v.history[j] = e.vector(a + 0xbf + j * 6);
+      }
+      trail.commit = [this, a](smoke_trail const &v){state->e.put<int16_t>(a + 0xbd, v.last);};
+      result.late.emplace_back(std::move(trail));
     } else if(type == 0x300d) {
       smoke_plume plume;
       auto const parent{e.get<uint32_t>(a + 0xa2)};
@@ -46,10 +65,19 @@ world_scene mission_runtime::scene() {
       }
       result.late.emplace_back(plume);
     } else {
-      actor_view actor; actor.address = a; actor.model = e.get<uint16_t>(a + 0x7f); actor.flags = flags; actor.type = type;
-      actor.pose.basis = e.basis(a + 0x31); actor.pose.position = e.vector<int32_t>(a + 0x43);
-      actor.compose = [compose = result.compose,a](model_transform &t,std::vector<int16_t> &p){ compose(a,t,p); };
-      if(type == 0x3010) { result.late.emplace_back(std::move(actor)); } else { result.actors.push_back(std::move(actor)); }
+      actor_view actor;
+      actor.address = a;
+      actor.model = e.get<uint16_t>(a + 0x7f);
+      actor.flags = flags;
+      actor.type = type;
+      actor.pose.basis = e.basis(a + 0x31);
+      actor.pose.position = e.vector<int32_t>(a + 0x43);
+      actor.compose = [compose = result.compose, a](model_transform &t, std::vector<int16_t> &p){compose(a, t, p);};
+      if(type == 0x3010) {
+        result.late.emplace_back(std::move(actor));
+      } else {
+        result.actors.push_back(std::move(actor));
+      }
     }
   }};
   for(auto const head : {0x482450U, 0x4645f4U}) {

@@ -6,10 +6,16 @@
 namespace flanker::simulation::detail {
 namespace {
 void check_chain(size_t const count) {
-  if(count > 65536) { throw format_error{"cyclic AI actor list"}; }
+  if(count > 65536) {
+    throw format_error{"cyclic AI actor list"};
+  }
 }
 int32_t slot_count(world_state const &e, uint32_t const a) {
-  int32_t const count{e.get<int16_t>(e.get<uint32_t>(a + 0x125))}; if(count < 0 || count > 12) { throw format_error{"invalid AI payload layout"}; } return count;
+  int32_t const count{e.get<int16_t>(e.get<uint32_t>(a + 0x125))};
+  if(count < 0 || count > 12) {
+    throw format_error{"invalid AI payload layout"};
+  }
+  return count;
 }
 uint32_t radar_profile(int16_t const radar) {
   return radar == 0x2001 ? 0x47bb00 : radar == 0x1001 ? 0x47bb10 : 0x47bb20;
@@ -138,8 +144,16 @@ int32_t ai_aircraft::air_combat(flight::terrain_queries const &terrain) {
     if(get(0x21e) < 1) {
       auto const target{acquire_air_target()};
       if(target) {
-        auto const engage{[&]{ if(select_payload(0x410)) { put(0x1e4, int64_t{get(0x1e4)} + 1); e.reference(a + 0x24a, target); put<uint32_t>(0x216, get<uint32_t>(0x216) & ~64U); } }};
-        if(!get<int16_t>(0x177)) { engage(); } else {
+        auto const engage{[&]{
+          if(select_payload(0x410)) {
+            put(0x1e4, int64_t{get(0x1e4)} + 1);
+            e.reference(a + 0x24a, target);
+            put<uint32_t>(0x216, get<uint32_t>(0x216) & ~64U);
+          }
+        }};
+        if(!get<int16_t>(0x177)) {
+          engage();
+        } else {
           auto b{formation_tail(e, a)};
           for(size_t count{0}; b; ++count) {
             check_chain(count);
@@ -170,10 +184,30 @@ int32_t ai_aircraft::air_combat(flight::terrain_queries const &terrain) {
   }
   if(phase == 3) {
     auto const target{get<uint32_t>(0x24a)};
-    if(!(e.get<uint32_t>(target + 0x87) & 8)) { put(0x1e4, 4); } else {
+    if(!(e.get<uint32_t>(target + 0x87) & 8)) {
+      put(0x1e4, 4);
+    } else {
       select_tactic(target, terrain);
       if((get(0x1ac) < 563 || get<uint32_t>(0x11f)) && e.get(target + 0x29) > 224) {
-        if(get(0x1ac) < 100) { put(0x216, get(0x216) | 16); if(get(0x1b4) > 16135 && get(0x1b8) > 0) { if(fire_guns) { fire_guns(); } else { fire_cannon(); } } } else if(!get<uint32_t>(0x11f)) { put(0x216, get(0x216) | 16); } else { put<uint32_t>(0x216, get<uint32_t>(0x216) & ~16U); if(request_missile) { request_missile(); } else { fire_missile(); } }
+        if(get(0x1ac) < 100) {
+          put(0x216, get(0x216) | 16);
+          if(get(0x1b4) > 16135 && get(0x1b8) > 0) {
+            if(fire_guns) {
+              fire_guns();
+            } else {
+              fire_cannon();
+            }
+          }
+        } else if(!get<uint32_t>(0x11f)) {
+          put(0x216, get(0x216) | 16);
+        } else {
+          put<uint32_t>(0x216, get<uint32_t>(0x216) & ~16U);
+          if(request_missile) {
+            request_missile();
+          } else {
+            fire_missile();
+          }
+        }
         if((e.get(0x462b70) & 127) == 0 && get(0x1ac) < 1250 && !get<uint32_t>(0x171) && get<int16_t>(0x177)) {
           int32_t limit{384000};
           uint32_t best{0};
@@ -237,7 +271,13 @@ void ai_aircraft::fire_missile() {
   if(!get(0x22a)) {
     put(0x226, e.get(profile));
     if(length < e.get<int16_t>(profile + 8) && (e.get<uint32_t>(target + 0x87) & 2) && e.get<int16_t>(profile + 4) < alignment && e.get(target + 0x91) > 40 && line_of_sight(target, a)) {
-      if(length < e.get<int16_t>(profile + 10)) { if(!narrow16(random(narrow16(get<int16_t>(0x188) + 1)))) { put(0x22a, 1); } } else if(radar && !(e.get<uint8_t>(target + 0x8b) & (1U << (get<uint8_t>(0x12) & 31)))) { send(target, 3, 0); }
+      if(length < e.get<int16_t>(profile + 10)) {
+        if(!narrow16(random(narrow16(get<int16_t>(0x188) + 1)))) {
+          put(0x22a, 1);
+        }
+      } else if(radar && !(e.get<uint8_t>(target + 0x8b) & (1U << (get<uint8_t>(0x12) & 31)))) {
+        send(target, 3, 0);
+      }
       return;
     }
     if(radar) {
