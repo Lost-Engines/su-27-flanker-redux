@@ -38,6 +38,28 @@ void check(bool pass, char const *message) {
 uint32_t rgba(uint8_t r, uint8_t g, uint8_t b) {
   return std::bit_cast<uint32_t>(std::array<uint8_t, 4>{r, g, b, 255});
 }
+
+void check_demo_runway(flanker::game_data &data, std::filesystem::path const &directory, flanker::opengl_scene &renderer) {
+  data.select_terrain(true, true, true);
+  flanker::simulation::mission_runtime demo{data, flanker::load_dos_demo(directory), true};
+  flanker::flight_view view{data};
+  // At 11 seconds the recorded outside camera sees both grass verges.
+  for(int substep{0}; substep < 187 * 8; ++substep) {
+    demo.step();
+  }
+  for(auto const &event : demo.take_events()) {
+    view.event(event);
+  }
+  check(view.selected() == flanker::flight_camera::outside, "DOS demo takeoff camera missing");
+  flanker::framebuffer frame{960, 527};
+  frame.backend = &renderer;
+  view.draw(frame, demo);
+  auto const pixels{frame.rgba(view.palette())};
+  for(auto const &[x, y] : {flanker::point2s{80, 260}, flanker::point2s{880, 326}}) {
+    auto const colour{std::bit_cast<std::array<uint8_t, 4>>(pixels[static_cast<size_t>(y * frame.width + x)])};
+    check(colour[1] > colour[0] && colour[1] > colour[2], "smooth DOS demo takeoff lost the grass beside the runway");
+  }
+}
 }
 int main(int argc, char const *const *argv) {
   using flanker::basis3s;
@@ -240,8 +262,10 @@ int main(int argc, char const *const *argv) {
     ground_case({3840, 2160}, {-1921, 0}, 226);
     std::cout << ground_cases << " ground-detail edge cases match Flat rendering\n";
     if(argc > 1) {
-      game_data const data{argv[1], false, true};
       auto const directory{std::filesystem::path{argv[1]}};
+      game_data data{directory};
+      check_demo_runway(data, directory, renderer);
+      data.select_terrain(false, true);
       std::filesystem::path missions;
       for(auto const &entry : std::filesystem::directory_iterator{directory}) {
         if(entry.is_directory() && lower_ascii(entry.path().filename().string()) == "mission") {

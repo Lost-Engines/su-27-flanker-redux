@@ -85,8 +85,7 @@ game_data::game_data(std::filesystem::path const &directory, bool const legacy_t
   }
 }
 
-void game_data::select_terrain(bool const legacy, bool alternate, bool const dos_demo) {
-  alternate = alternate && !dos_demo;
+void game_data::select_terrain(bool const legacy, bool const alternate, bool const dos_demo) {
   if(legacy == legacy_terrain && alternate == alternate_terrain && dos_demo == demo_terrain) {
     return;
   }
@@ -94,6 +93,7 @@ void game_data::select_terrain(bool const legacy, bool alternate, bool const dos
   std::map<std::string, terrain_tile> decoded;
   for(auto const &[name, raw] : replacement.members()) {
     if(name.ends_with(".map")) {
+      // OpenGL needs convex land polygons in every map bank, including the DOS demo.
       decoded.emplace(name, decode_terrain(raw, name, alternate));
     }
   }
