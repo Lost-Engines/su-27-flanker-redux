@@ -534,7 +534,7 @@ std::vector<command> hdd(std::span<uint8_t const> data, state &e, sine_table con
       d.text(-61, -52, std::format("{}0", divide(g(target + 0x91) * 9, 50)));
       int16_t const v{narrow16(divide(g(0x481be8), 3200))};
       d.text(-61, -42, std::format("{}.{}", v / 10, v % 10));
-      d.text(-61, -32, std::format("{}0", divide(g(0x481bec) * -9, 50)));
+      d.text(-61, -32, std::format("{}0", divide(h(0x481bec) * -9, 50)));
     }
   }
   if(mask & 8) {
