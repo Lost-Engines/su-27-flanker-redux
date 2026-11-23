@@ -13,6 +13,14 @@ weapon_catalogue::weapon_catalogue(data_tables const &image) {
   }
 }
 
+void weapon_catalogue::refresh(address_space const &world) {
+  for(size_t i{1}; i < definitions.size(); ++i) {
+    auto &definition{definitions[i]};
+    definition.extension = world.get<int32_t>(definition.address + 45);
+    definition.selection_order = world.get<int16_t>(definition.address + 45);
+  }
+}
+
 uint16_t weapon_catalogue::identifier(uint32_t const address) const {
   for(uint16_t i{0}; i < definitions.size(); ++i) {
     if(definitions[i].address == address) {

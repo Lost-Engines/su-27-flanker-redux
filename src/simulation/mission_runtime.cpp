@@ -48,6 +48,10 @@ mission_runtime::implementation::implementation(game_data const &data, mission c
     appearance{data, e},
     keys{e},
     head{e, data.trigonometry} {
+  if(this->online && (scenario.dos_demo || scenario.flight_model != flight::model::retail)) {
+    throw format_error{"multiplayer requires the retail flight model"};
+  }
+  e.dos_demo = scenario.dos_demo;
   ground_detail = detail & 3;
   auto const raw{data.image.read(0x462658, angles.size() * 2)};
   for(size_t i{0}; i < angles.size(); ++i) {
@@ -56,6 +60,22 @@ mission_runtime::implementation::implementation(game_data const &data, mission c
   // Load original constants and zero-initialised globals as data, never machine code.
   e.blocks.clear();
   e.blocks.emplace(0x462000, data.image.read(0x462000, 0xb9024));
+  if(scenario.dos_demo) {
+    binary_view const tables{data.demo_world_tables};
+    tables.require(tables.string(0, 8) == "D95WRL01", "invalid DOS demo world tables");
+    binary_reader reader{tables};
+    reader.take(8);
+    auto const count{reader.read<uint32_t>()};
+    for(uint32_t i{0}; i < count; ++i) {
+      auto const address{reader.read<uint32_t>()};
+      auto const length{reader.read<uint32_t>()};
+      auto const values{reader.take(length)};
+      auto output{e.mutable_bytes(address, length)};
+      std::copy(values.begin(), values.end(), output.begin());
+    }
+    reader.done();
+    weapons.refresh(e);
+  }
   // Native stack records must not consume persistent actor addresses each tick.
   e.allocate_temporary = [this](size_t size){
     if(!size || size > 65536) {
@@ -76,6 +96,9 @@ mission_runtime::implementation::implementation(game_data const &data, mission c
       throw format_error{"recording requires its original terrain variant"};
     }
     playback.emplace(decode_recording(scenario.recording));
+  }
+  if(scenario.flight_model == flight::model::dos_demo) {
+    player.environment.select_model(scenario.flight_model, data.demo_flight_model);
   }
   connect();
   connect_combat();
@@ -364,6 +387,9 @@ void mission_runtime::implementation::step() {
     }
     tasks.advance();
     e.main_tick(guard);
+    if(scenario.flight_model == flight::model::dos_demo && e.get<uint32_t>(0x4643f8) >= 0x35314d46 && (e.get<uint32_t>(player_address + 0x87) & 0x4000)) {
+      player.movement_step(false);
+    }
     input.pitch = e.get<int16_t>(0x462a34);
     if(!playback) {
       recorder.tick();
@@ -444,7 +470,7 @@ void mission_runtime::take_control() {
 }
 
 bool mission_runtime::can_save_recording() const {
-  return !state->recording_interrupted;
+  return !state->recording_interrupted && !state->scenario.dos_demo;
 }
 mission mission_runtime::recorded_mission() const {
   if(!can_save_recording()) {

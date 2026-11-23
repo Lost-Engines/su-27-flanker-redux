@@ -12,7 +12,7 @@ void aerodynamic_initialise(environment &e) {
 
 void initialise_flight(player_state &p, environment &e, int32_t const fuel, std::span<payload_load const> const payloads) {
   /// Player-specific setup follows the common aircraft pose, route and payload setup.
-  if(e.get(0x4643f8) > 0x32314d46) {
+  if(e.get(0x4643f8) > 0x32314d46 && e.motion.flight_model != model::dos_demo) {
     p.put<uint32_t>(0x87, p.get<uint32_t>(0x87) | 0x20000);
   }
   auto const basis{p.basis(0x13)};

@@ -40,6 +40,10 @@ int main(int const argc, char const *const *const argv) try {
   bool direct_mission{false};
   bool mirrors{false};
   bool replay{false};
+  bool dos_demo{false};
+  bool mission_option{false};
+  bool inspector_option{false};
+  std::optional<flanker::flight::model> flight_model;
   std::string mission_name{"t_freef.mis"};
   std::optional<bool> smooth;
   std::optional<flanker::peer_options> command_network;
@@ -67,10 +71,11 @@ int main(int const argc, char const *const *const argv) try {
     } else if(option == "--flight") {
       flight_mode = true;
     } else if(option == "--inspect") {
+      inspector_option = true;
       flight_mode = false;
     } else if(option == "--model") {
       selected = flanker::lower_ascii(value());
-      model_view = true;
+      model_view = inspector_option = true;
       flight_mode = false;
     } else if(option == "--host") {
       if(command_network) {
@@ -90,10 +95,20 @@ int main(int const argc, char const *const *const argv) try {
       network_port = port_value(value(), false);
     } else if(option == "--local-port") {
       local_port = port_value(value(), true);
+    } else if(option == "--demo-dos") {
+      dos_demo = direct_mission = flight_mode = replay = true;
+    } else if(option == "--flight-model") {
+      auto const name{value()};
+      if(name != "retail" && name != "dos-demo") {
+        throw std::invalid_argument{"flight model must be retail or dos-demo"};
+      }
+      flight_model = name == "dos-demo" ? flanker::flight::model::dos_demo : flanker::flight::model::retail;
     } else if(option == "--replay") {
+      mission_option = true;
       mission_name = value();
       direct_mission = flight_mode = replay = true;
     } else if(option == "--mission") {
+      mission_option = true;
       mission_name = value();
       direct_mission = true;
     } else if(option == "--renderer") {
@@ -134,7 +149,9 @@ int main(int const argc, char const *const *const argv) try {
         << "--port N         Host UDP port (default 10325)\n"
         << "--bind-address A Bind only this local IPv4 interface\n"
         << "--local-port N   Local UDP port (default 10325; 0 selects a free port)\n"
-        << "--replay FILE    Watch a saved recording\n"
+        << "--replay FILE    Play a supplied .trk demo or a saved recording\n"
+        << "--demo-dos       Play the September 1995 DOS demo showcase\n"
+        << "--flight-model M retail (default) or dos-demo; --demo-dos selects dos-demo\n"
         << "--flight         Fly the selected mission with live cockpit instruments\n"
         << "--inspect        Browse the scenery without simulation\n"
         << "--model NAME     Open the model inspector instead\n"
@@ -152,6 +169,12 @@ int main(int const argc, char const *const *const argv) try {
     } else {
       throw std::invalid_argument{"unknown option: " + option};
     }
+  }
+  if(dos_demo && (mission_option || inspector_option)) {
+    throw std::invalid_argument{"--demo-dos cannot be combined with another mission or inspector"};
+  }
+  if(command_network && flight_model == flanker::flight::model::dos_demo) {
+    throw std::invalid_argument{"multiplayer requires the retail flight model"};
   }
   if(command_network) {
     if(replay || !flight_mode) {
@@ -191,7 +214,7 @@ int main(int const argc, char const *const *const argv) try {
   std::unique_ptr<flanker::opengl_scene> smooth_scene;
   flanker::framebuffer frame;
   flanker::framebuffer scene_frame;
-  auto const configure_rendering{[&](bool legacy){
+  auto const configure_rendering{[&](bool legacy, bool demo = false){
     if(settings.smooth && !smooth_scene) {
       try {
         smooth_scene = std::make_unique<flanker::opengl_scene>();
@@ -203,18 +226,18 @@ int main(int const argc, char const *const *const argv) try {
     }
     frame.backend = settings.smooth ? smooth_scene.get() : nullptr;
     frame.scene_palette = data.palette;
-    data.select_terrain(legacy, settings.smooth);
+    data.select_terrain(legacy, settings.smooth, demo);
   }};
   configure_rendering(false);
   flanker::world_renderer world{data};
   flanker::bitmap_font const font{data.cockpit_resources.at("fint8x8.fnt")};
   std::filesystem::path mission_path{mission_name};
-  if(!std::filesystem::is_regular_file(mission_path)) {
+  if(!dos_demo && !std::filesystem::is_regular_file(mission_path)) {
     mission_path = flanker::find_file(directory / "mission" / mission_path.parent_path(), mission_path.filename().string());
   }
-  auto mission{flanker::decode_mission(flanker::read_file(mission_path))};
+  auto mission{dos_demo ? flanker::load_dos_demo(directory) : flanker::decode_mission(flanker::read_file(mission_path))};
   if(replay) {
-    configure_rendering(mission.format == "FM10");
+    configure_rendering(mission.format == "FM10", mission.dos_demo);
   }
   std::unique_ptr<flanker::debrief_menu> debrief;
   std::unique_ptr<flanker::settings_menu> options;
@@ -228,9 +251,9 @@ int main(int const argc, char const *const *const argv) try {
   if(flight_mode) {
     editor = std::make_unique<flanker::mission_editor>(data, mission, !direct_mission, directory);
     editor->configure(&settings);
-    if(direct_mission) {
+    if(direct_mission && !dos_demo) {
       editor->open(mission_path);
-    } else {
+    } else if(!direct_mission) {
       editor->command(57601);
     }
   }
@@ -248,6 +271,9 @@ int main(int const argc, char const *const *const argv) try {
   // deterministic for tools, while fresh interactive launches vary the mission.
   auto const launch_mission{[&](bool playback){
     auto result{mission};
+    if(flight_model) {
+      result.flight_model = *flight_model;
+    }
     if(!playback) {
       auto const seed{static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count())};
       for(size_t j{0}; j < 4; ++j) {
@@ -289,6 +315,9 @@ int main(int const argc, char const *const *const argv) try {
     network_audio_attempted = false;
   }};
   auto const launch_network{[&](flanker::peer_options const &o){
+    if(mission.dos_demo || flight_model == flanker::flight::model::dos_demo) {
+      throw std::invalid_argument{"Multiplayer requires a retail mission and flight model."};
+    }
     auto connection{std::make_unique<flanker::network_peer>(o)};
     disconnect();
     audio.reset();
@@ -321,7 +350,7 @@ int main(int const argc, char const *const *const argv) try {
     runtime.reset();
     network_ended = false;
     browsing = false;
-    configure_rendering(replaying && mission.format == "FM10");
+    configure_rendering((replaying && mission.format == "FM10") || mission.dos_demo, mission.dos_demo);
     runtime = std::make_unique<flanker::simulation::mission_runtime>(data, launch_mission(replaying), replaying, static_cast<uint8_t>(settings.detail));
     runtime->presentation_state().put<uint8_t>(0x4645d0, settings.mirrors ? 3 : 0);
     flight = std::make_unique<flanker::flight_view>(data);

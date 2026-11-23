@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the definitive SCE 1.5 resources; no original executables run.
+"""Build SCE 1.5 resources and the DOS showcase; no original executables run.
 
 This is a development tool. The generated assets are checked in and included in
 normal builds, so neither Python nor an original installation is needed to play.
@@ -7,6 +7,7 @@ normal builds, so neither Python nor an original installation is needed to play.
 from __future__ import annotations
 import argparse
 from editor_resources import convert as editor_resources
+from demo_assets import collect as demo_assets
 import binascii
 import hashlib
 import json
@@ -185,7 +186,7 @@ def loading_image(data: bytes) -> bytes:
             + b''.join(bytes([i])+palette[i*3:i*3+3] for i in range(256)) + pixels)
 
 
-def collect(source: Path) -> dict[str, bytes]:
+def collect(source: Path, dos_demo: Path) -> dict[str, bytes]:
     files, records = {}, []
 
     def add(path, content, original, operation, **details):
@@ -245,6 +246,7 @@ def collect(source: Path) -> dict[str, bytes]:
         raise ValueError(f'expected 208 distributed missions, found {missions}')
     if tracks != 118:
         raise ValueError(f'expected 118 distributed recordings, found {tracks}')
+    demo_assets(dos_demo, add, members, lambda address, size: read_address(sources['FSIM.LBB'], address, size))
     manifest = dict(format=1, edition="Su-27 Flanker Squadron Commander's Edition 1.5",
                     sources=SOURCE_HASHES, files=sorted(records, key=lambda r: r['path']))
     files['manifest.json'] = (json.dumps(manifest, indent=2) + '\n').encode()
@@ -256,9 +258,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('installation', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--dos-demo-installation', type=Path, required=True)
     parser.add_argument('--check', action='store_true', help='compare against an existing bundle without writing')
     args = parser.parse_args()
-    files = collect(args.installation)
+    files = collect(args.installation, args.dos_demo_installation)
     if args.output.exists():
         actual = {p.relative_to(args.output).as_posix() for p in args.output.rglob('*') if p.is_file()}
         if actual != set(files) or any(p.is_symlink() for p in args.output.rglob('*')) or args.output.is_symlink():
@@ -266,7 +269,7 @@ def main():
         for name, content in files.items():
             if (args.output / name).read_bytes() != content:
                 raise ValueError(f'output differs: {name}; use a fresh directory')
-        print(f'Verified {len(files)} bundled files against SCE 1.5.')
+        print(f'Verified {len(files)} bundled files against SCE 1.5 and the September 1995 DOS demo.')
         return
     if args.check:
         raise ValueError('bundle does not exist')

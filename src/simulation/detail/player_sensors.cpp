@@ -389,7 +389,11 @@ void player_sensors::air_launch_solution() {
   if(get<int16_t>(0x74) <= e.get<int16_t>(definition + 0x31)) {
     put<int16_t>(0xd0, 0);
   } else if(code == 0x411 || code == 0x412) {
-    if(get(0x68) < divide(int64_t{infrared(target)} * 2, 3)) {
+    // The demo uses target aspect alone for infrared launch clearance.
+    bool const in_range{e.dos_demo
+      ? displayed < ((8192 + std::abs(int{get<int16_t>(0x72)})) * 3125 >> 14)
+      : get(0x68) < divide(int64_t{infrared(target)} * 2, 3)};
+    if(in_range) {
       put<uint16_t>(0xd0, get<uint16_t>(0xd2));
     }
   } else if(!(get<uint16_t>(0) & 4)) {

@@ -295,7 +295,8 @@ int32_t ai_aircraft::pass_waypoint(vector3i const &waypoint) {
     if(get(0x1ec) < 1) {
       auto const [v, length]{wanted()};
       set_level_up();
-      if(narrow32(int64_t{length} - int64_t{get(0x91)} * 32) < 1 || narrow16(dot14(vector(0x13), v)) < 15528) {
+      int16_t const alignment{narrow16(dot14(vector(0x13), v))};
+      if(e.dos_demo ? alignment <= 0 : narrow32(int64_t{length} - int64_t{get(0x91)} * 32) < 1 || alignment < 15528) {
         put(0x1e0, 0);
         correct_basis();
         return -1;
@@ -314,6 +315,9 @@ int32_t ai_aircraft::follow_route(vector3i const &waypoint, int32_t const comman
   int32_t result{0};
   put(0x216, get<uint32_t>(0x216) | 64);
   if(get(0x1d8) == 1) {
+    if(e.dos_demo) {
+      put(0x202, get(0x29));
+    }
     int32_t const turn{toward_waypoint(waypoint)};
     if(turn == 1) {
       put(0x1d8, 2);

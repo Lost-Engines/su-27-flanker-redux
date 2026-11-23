@@ -60,6 +60,7 @@ public:
     }
   }
 
+  void select_model(model variant, std::span<uint8_t const> tables);
   int32_t impact();
 };
 

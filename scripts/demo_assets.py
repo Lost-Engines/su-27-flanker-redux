@@ -1,0 +1,89 @@
+"""Extract the September 1995 showcase, terrain and numerical tuning tables."""
+import hashlib
+from pathlib import Path
+
+SOURCE_HASHES = {
+    'DEMO.MIS': '4bbc585d25a6cd072dd0cdf4e7f2774ab14be32cf030bbd44b67ef86a71abbb5',
+    'DEMO.TRK': '98185e737f853860960ad8a8b925c856db690e71d941c59f2d6b23c2ae307d94',
+    'MAP.LBB': '160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a',
+    'SU27.EXE': '91f8f3686cd1fe5f757042b350f756dc06dbc21f4a2be8567b234ea1b8eb4a13',
+}
+
+
+def collect(source: Path, add, members, retail):
+    files = {}
+    for name, expected in SOURCE_HASHES.items():
+        raw = (source / name).read_bytes()
+        if hashlib.sha256(raw).hexdigest() != expected:
+            raise ValueError(f'{name}: not the September 1995 DOS demo resource')
+        files[name] = raw
+    for original, output in [('DEMO.MIS', 'mission.mis'), ('DEMO.TRK', 'inputs.bin')]:
+        add('demo_dos/' + output, files[original], 'demo_dos/' + original, 'copy',
+            source_sha256=SOURCE_HASHES[original])
+    # LE object 2 begins at file 0x48c00, preferred virtual address 0x50000.
+    # These ranges contain integers only; no executable code is retained.
+    image = files['SU27.EXE']
+    table = bytearray(b'D95FLM01')
+    for address, size in [(0x52014, 160), (0x51ea8, 364), (0x51df4, 48)]:
+        offset = 0x48c00 + address - 0x50000
+        table += image[offset:offset + size]
+    if len(table) != 580:
+        raise ValueError('truncated demo flight tables')
+    add('demo_dos/flight.bin', bytes(table), 'demo_dos/SU27.EXE',
+        'extract thrust, aerodynamic and control-surface force tables',
+        source_sha256=SOURCE_HASHES['SU27.EXE'])
+    add('demo_dos/world.bin', world_tables(image, retail), 'demo_dos/SU27.EXE',
+        'convert missile dynamics tables', source_sha256=SOURCE_HASHES['SU27.EXE'])
+    for name, content in members(files['MAP.LBB']):
+        add('demo_dos/terrain/' + name, content, 'demo_dos/MAP.LBB',
+            'extract member', member=name, source_sha256=SOURCE_HASHES['MAP.LBB'])
+
+
+def world_tables(image, retail):
+    """Translate demo missile values into the retail runtime's data layout."""
+    import struct
+    patches = {}
+    def demo(address, size):
+        offset = 0x48c00 + address - 0x50000
+        return image[offset:offset + size]
+    def u32(raw, offset=0):
+        return struct.unpack_from('<I', raw, offset)[0]
+    def patch(address, raw):
+        if retail(address, len(raw)) != raw:
+            if address in patches and patches[address] != raw:
+                raise ValueError('conflicting demo table conversion')
+            patches[address] = raw
+    # The LE's stored pointers are object-relative. These records contain no
+    # code references; their source has already passed the exact hash check.
+    def pointer(address):
+        return 0x50000 + u32(demo(address, 4))
+    originals = list(range(0x53418, 0x53a64, 52))
+    profiles = sorted({pointer(a + 45) for a in originals}) + [0x53418]
+    for index in range(1, 69):
+        address = u32(retail(0x467d30 + index * 4, 4))
+        record = retail(address, 71)
+        if index <= 44:
+            original = pointer(0x53ed8 + index * 4)
+        else:
+            matches = [a for a in originals if demo(a + 2, 10) == record[5:15]]
+            if not matches:
+                continue
+            if len(matches) != 1:
+                raise ValueError('ambiguous demo weapon name')
+            original = matches[0]
+        if original not in originals:
+            continue
+        # Range, seeker limits, maximum speed, arming delay and lifetime.
+        patch(address + 45, demo(original + 28, 13))
+        patch(address + 58, struct.pack('<I', struct.unpack('<H', demo(original + 41, 2))[0]))
+        patch(address + 62, demo(original + 43, 2))
+        patch(address + 68, demo(original + 49, 3))
+        profile = pointer(original + 45)
+        end = profiles[profiles.index(profile) + 1]
+        motor = b''.join(struct.pack('<ih', age, thrust)
+                         for age, thrust in struct.iter_unpack('<hh', demo(profile, end - profile)))
+        patch(u32(record, 64), motor)
+    output = bytearray(b'D95WRL01' + struct.pack('<I', len(patches)))
+    for address, raw in sorted(patches.items()):
+        output += struct.pack('<II', address, len(raw)) + raw
+    return bytes(output)

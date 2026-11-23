@@ -189,7 +189,17 @@ Launch a specific demo directly by its bundled filename:
 ```sh
 ./build/flanker --replay aeros_s.trk   # Solo aerobatics
 ./build/flanker --replay air3.trk      # Landing approach and landing
+./build/flanker --demo-dos            # September 1995 demo: takeoff, combat and landing
 ```
+
+`--demo-dos` includes the demo's terrain, startup settings, AI and weapon tuning,
+and its earlier flight model. Escape lets you take over this flight too.
+
+To try the earlier aircraft handling in a regular mission, use
+`--flight-model dos-demo`. The default is `--flight-model retail`; an explicit
+choice also overrides the model selected by `--demo-dos`. The demo model has
+different thrust and aerodynamic curves, stronger pitch stabilization, and the
+original 16 Hz movement. These options apply to single-player flight.
 
 F saves your own flight recording from the pause menu. Find it under
 **Recordings** in the Open Mission folder selector, then choose **Run** or
@@ -201,7 +211,10 @@ They replay the flight from its starting mission; they are not resumable saves.
 Network recordings also load; the original format has weather and timing
 limitations described in [validation](docs/validation.md#connected-multiplayer-missions).
 Use the same ground-detail setting
-when replaying: the original recording format does not store this preference.
+and `--flight-model` when replaying: the original recording format does not
+store these preferences. The bundled DOS showcase is launched with `--demo-dos`
+and cannot be exported as a standalone retail recording. Tactical saves from
+that showcase reopen as retail missions.
 
 S saves the current situation from the pause menu. Load it from **Saved situations**
 in the Open Mission dialog. These use the original tactical-save format: aircraft,

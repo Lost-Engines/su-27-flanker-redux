@@ -72,6 +72,15 @@ void mission_runtime::implementation::connect_input() {
   };
   keys.camera_key = [this](uint32_t camera, uint8_t code){
     if(camera == 0x51ae94) {
+      // The demo's recorded vertical keypad directions predate the SCE layout.
+      // Manual camera input and flight takeover keep the current controls.
+      if(scenario.dos_demo && playback && !playback->manual_camera) {
+        if(code >= 0x47 && code <= 0x49) {
+          code += 8;
+        } else if(code >= 0x4f && code <= 0x51) {
+          code -= 8;
+        }
+      }
       head.select(code);
     } else if(camera == 0x484e20) {
       flanker::detail::tactical_map_state{e}.key(code);

@@ -485,8 +485,10 @@ void flight_view::draw_scene(framebuffer &target, flight::player_telemetry const
   cameras.tower_position = mission ? std::function<std::optional<vector3i>(vector3i const &)>{[mission](vector3i const &p){return mission->tower_position(p);}} : nullptr;
   update_camera(p, tick, sub_tick, mission ? &mission->world() : nullptr);
   auto scene{mission ? mission->scene() : world_scene{}};
+  // The DOS showcase uses elapsed time from zero and fixed daylight.
+  int32_t const lighting_time{mission && mission->world().dos_demo ? day_ticks / 2 : p.mission_time};
   auto const update_light{[&]{
-    return time_of_day.update(lighting, p.mission_time, [&]{cockpit.brightness(time_of_day.panel_brightness(static_cast<uint32_t>(p.mission_time)));}) != 0;
+    return time_of_day.update(lighting, lighting_time, [&]{cockpit.brightness(time_of_day.panel_brightness(static_cast<uint32_t>(lighting_time)));}) != 0;
   }};
   if(!light_initialised) {
     update_light();

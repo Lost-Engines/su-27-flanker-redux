@@ -249,7 +249,9 @@ int32_t mission_runtime::implementation::tick_actor(uint32_t const a) {
 void mission_runtime::implementation::move_actor(uint32_t const a, bool const fine) {
   switch(e.get<uint32_t>(a)) {
   case 0x45e0e8:
-    player.movement_step(fine);
+    if(!fine || scenario.flight_model != flight::model::dos_demo) {
+      player.movement_step(fine);
+    }
     break;
   case 0x45e710:
     detail::move_aircraft(e, a, fine);

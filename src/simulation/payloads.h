@@ -3,6 +3,7 @@
 #include <span>
 #include <vector>
 #include "resources/data_tables.h"
+#include "io/address_space.h"
 
 namespace flanker::simulation {
 
@@ -19,6 +20,7 @@ struct weapon_definition {
 class weapon_catalogue {
 public:
   explicit weapon_catalogue(data_tables const &image);
+  void refresh(address_space const &world);
   weapon_definition const &at(uint16_t id) const;
   uint16_t identifier(uint32_t address) const;
 private:

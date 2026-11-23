@@ -24,7 +24,7 @@ void player_aircraft::automatic_control() {
   manual.roll = e.get<int16_t>(0x462a36);
   manual.rudder = e.get<int16_t>(0x462a38);
   manual.throttle = e.get<int16_t>(0x462a3a);
-  flight::controller_sample const sample{e.get<uint32_t>(0x481d34), e.get<uint32_t>(0x4820e0), e.get(address + 0x29), e.get(address + 0x1b2), e.get(address + 0x1b6), e.get(address + 0x1ec), e.get(address + 0x1f4), e.get(address + 0x91), e.get<int16_t>(address + 0xf3), e.get<int16_t>(address + 0xf7), e.get<int16_t>(address + 0xeb), e.get<int16_t>(address + 0x21e)};
+  flight::controller_sample const sample{e.get<uint32_t>(0x481d34), e.get<uint32_t>(0x4820e0), e.get(address + 0x29), e.get(address + 0x1b2), e.get(address + 0x1b6), e.get(address + 0x1ec), e.get(address + 0x1f4), e.get(address + 0x91), e.get<int16_t>(address + 0xf3), e.get<int16_t>(address + 0xf7), e.get<int16_t>(address + 0xeb), e.get<int16_t>(address + 0x21e), environment.motion.flight_model, e.get(address + 0x328), e.get(0x463b74)};
   control.update(manual, sample, data.trigonometry);
   e.put<uint16_t>(0x481b58, control.enabled);
   e.put<uint16_t>(0x481b5a, control.active);

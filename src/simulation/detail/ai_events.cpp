@@ -311,7 +311,7 @@ void ai_aircraft::handle_event(actor_event const &event) {
     if(code == 6) {
       source = acquire_air_target(0, code);
     }
-    if(code != 17 && e.get<uint32_t>(0x4643f8) == 0x30314d46 && narrow16(random(narrow16(int64_t{get(0x188)} + 1)))) {
+    if(!e.dos_demo && code != 17 && e.get<uint32_t>(0x4643f8) == 0x30314d46 && narrow16(random(narrow16(int64_t{get(0x188)} + 1)))) {
       return;
     }
     if((code == 18 && (get(0x23e) & 0x2000)) || !source) {
@@ -326,7 +326,7 @@ void ai_aircraft::handle_event(actor_event const &event) {
   case 7:
     if(get(0x87) & 8) {
       if(e.get<uint32_t>(0x4643f8) <= 0x31314d46) {
-        put(0x21a, (random(narrow16(int64_t{get(0x18c)} + 48)) & 65535) + 32);
+        put(0x21a, (random(narrow16(int64_t{get(0x18c)} + (e.dos_demo ? 64 : 48))) & 65535) + (e.dos_demo ? 64 : 32));
       } else {
         incoming_missile(e.find(event.value));
       }

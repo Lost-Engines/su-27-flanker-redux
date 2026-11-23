@@ -3,7 +3,9 @@
 
 namespace flanker {
 game_data::game_data(std::filesystem::path const &directory, bool const legacy_terrain, bool const alternate_terrain)
-  : image{directory / "tables/flight.tbl"},
+  : demo_flight_model{read_file(directory / "demo_dos/flight.bin")},
+    demo_world_tables{read_file(directory / "demo_dos/world.bin")},
+    image{directory / "tables/flight.tbl"},
     editor_image{directory / "tables/editor.tbl"},
     editor_ui{read_file(directory / "editor/ui.bin")},
     model_resources{directory / "models"},
@@ -83,11 +85,12 @@ game_data::game_data(std::filesystem::path const &directory, bool const legacy_t
   }
 }
 
-void game_data::select_terrain(bool const legacy, bool const alternate) {
-  if(legacy == legacy_terrain && alternate == alternate_terrain) {
+void game_data::select_terrain(bool const legacy, bool alternate, bool const dos_demo) {
+  alternate = alternate && !dos_demo;
+  if(legacy == legacy_terrain && alternate == alternate_terrain && dos_demo == demo_terrain) {
     return;
   }
-  resource_bank replacement{asset_root / (legacy ? "terrain_legacy" : "terrain")};
+  resource_bank replacement{asset_root / (dos_demo ? "demo_dos/terrain" : legacy ? "terrain_legacy" : "terrain")};
   std::map<std::string, terrain_tile> decoded;
   for(auto const &[name, raw] : replacement.members()) {
     if(name.ends_with(".map")) {
@@ -98,6 +101,7 @@ void game_data::select_terrain(bool const legacy, bool const alternate) {
   terrain = std::move(decoded);
   legacy_terrain = legacy;
   alternate_terrain = alternate;
+  demo_terrain = dos_demo;
 }
 
 } // namespace flanker

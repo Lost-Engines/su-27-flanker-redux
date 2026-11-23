@@ -4,6 +4,36 @@
 
 namespace flanker {
 
+mission load_dos_demo(std::filesystem::path const &directory) {
+  auto result{decode_mission(read_file(directory / "demo_dos/mission.mis"))};
+  result.format = "FM10";
+  result.dos_demo = true;
+  result.flight_model = flight::model::dos_demo;
+  result.title = "September 1995 DOS demo";
+  result.briefing = "The original demo showcase: takeoff, aerobatics, combat and landing. Esc opens the playback menu.";
+  result.header[10] = 1;
+  result.header[13] = 3;
+  result.header[38] = 3; // The demo's built-in l3 option multiplies durability by eight.
+  bool player{false};
+  for(auto &aircraft : result.aircraft) {
+    aircraft.skills.fill(1); // FM10 stores 3 - skill; the demo uses internal skill 2.
+    if(!player && aircraft.side == 1 && aircraft.type == 0) {
+      aircraft.skills[0] = 4; // Only the player spawns before t2; its wingman follows later.
+      player = true;
+    }
+  }
+  std::erase_if(result.records, [](mission_record const &record){return record.kind == 4;});
+  for(auto &record : result.records) {
+    if(record.kind == 2) {
+      record.payload.resize(21, 0); // Surface units also spawn before t2.
+    }
+  }
+  result.recording = {13, 0};
+  auto const inputs{read_file(directory / "demo_dos/inputs.bin")};
+  result.recording.insert(result.recording.end(), inputs.begin(), inputs.end());
+  return result;
+}
+
 mission decode_mission(std::span<uint8_t const> const data) {
   /// Keep every record and the replay tail, including fields not used by flight yet.
   binary_view const file{data, "mission"};

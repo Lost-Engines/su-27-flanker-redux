@@ -18,8 +18,12 @@ int32_t multiply(int32_t const a, int32_t const b) {
 
 void controller::hold_pitch(controller_sample const &sample) {
   int32_t const error{angle_error(sample.pitch, target_pitch)};
-  int32_t value{narrow32((int64_t{sample.pitch_acceleration} + divide(sample.pitch_rate * 9, 6)) * 32 + pitch_gain * error) & -8};
-  value = std::clamp(multiply(value, 1625) >> 14, -48, 48);
+  int32_t value{narrow32((int64_t{sample.pitch_acceleration} + divide(sample.pitch_rate * 9, 6)) * 32 + pitch_gain * error)};
+  if(sample.flight_model == model::dos_demo) {
+    value = std::clamp(divide(int64_t{value >> 3} * divide(sample.mass, sample.wing_area), 75), -96, 96);
+  } else {
+    value = std::clamp(multiply(value & -8, 1625) >> 14, -48, 48);
+  }
   correction[0] = narrow16(std::clamp(int{narrow16(correction[0] + value)}, -2048, 2048));
 }
 
@@ -39,11 +43,12 @@ void controller::update(controls &manual, controller_sample const &sample, sine_
   if(mask & 2) {
     correction[1] = 0;
     correction[2] = 0;
-    if(narrow16(std::abs(int{correction[0]})) < 48) {
+    int const release{sample.flight_model == model::dos_demo ? 6 : 3};
+    if(narrow16(std::abs(int{correction[0]})) < release * 16) {
       correction[0] = 0;
       active = 0;
     } else {
-      correction[0] = narrow16(correction[0] - (correction[0] > 0 ? 3 : -3));
+      correction[0] = narrow16(correction[0] - (correction[0] > 0 ? release : -release));
     }
   }
   if(mask & 32) {

@@ -166,13 +166,13 @@ int32_t normal_flight(player_state &p, environment &e) {
     int32_t demand{-mul(scaled(scaled(p.get(0x310), pitch, 13), divide(shift_left(e.get(0x463ccc), 12), 11500), 12), p.get(0x32c)) >> 14};
     demand = std::clamp(demand, -384, 1664);
     target = divide(shift_left(divide(shift_left(demand, 10), p.get(0x31c)), 12), e.get(0x463cd4));
-    if(!((e.get(0x481d34) & 0x180) || (damage & 0x20))) {
+    if(!((e.motion.flight_model != model::dos_demo && (e.get(0x481d34) & 0x180)) || (damage & 0x20))) {
       int32_t const mach{p.get<int16_t>(0xf1)};
       int32_t const multiplier{mach > 2048 ? 4096 + ((mach - 2048) >> 1) : 4096};
       int32_t const pressure2{scaled(multiplier, pressure, 12)};
       int32_t const damper{pressure2 >= 3072 ? 1024 : (3584 - pressure2) * 2};
       int32_t const g_damper{pressure2 >= 6656 ? 1024 : 7680 - pressure2};
-      target -= scaled(p.get<int16_t>(0xf7) + (p.get(0x1ec) >> 2), damper, 12) + scaled(p.get<int16_t>(0x2f6) - 128, g_damper, 14);
+      target -= scaled(p.get<int16_t>(0xf7) + (p.get(0x1ec) >> (e.motion.flight_model == model::dos_demo ? 1 : 2)), damper, 12) + scaled(p.get<int16_t>(0x2f6) - 128, g_damper, 14);
     }
   }
   target += divide(mul(e.get(0x463cd0) - e.get(0x481d20), 4096), e.get(0x463cd8));

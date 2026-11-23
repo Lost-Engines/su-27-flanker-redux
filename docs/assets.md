@@ -1,7 +1,8 @@
 # Bundled resources
 
-The application ships with one resource set: Su-27 Flanker Squadron Commander's
-Edition 1.5. It reads `assets` beside its executable. There is no installation
+The application ships with Su-27 Flanker Squadron Commander's Edition 1.5
+resources and a small separate bundle for the September 1995 DOS showcase.
+It reads `assets` beside its executable. There is no installation
 picker, remembered installation path, environment override or `--data-dir`
 option. Launching from another directory or through a shortcut uses the same
 bundle. User missions, saves, recordings and settings remain in the user's
@@ -63,8 +64,8 @@ Git attributes preserve the mission and resource bytes on every platform.
 The standalone converter needs Python 3, with no extra packages:
 
 ```sh
-python3 scripts/build_assets.py /path/to/clean-sce-1.5 /tmp/flanker-assets
-python3 scripts/build_assets.py /path/to/clean-sce-1.5 assets --check
+python3 scripts/build_assets.py /path/to/clean-sce-1.5 /tmp/flanker-assets --dos-demo-installation /path/to/dos-demo
+python3 scripts/build_assets.py /path/to/clean-sce-1.5 assets --dos-demo-installation /path/to/dos-demo --check
 ```
 
 It checks the source library and executable hashes, validates member CRCs, and
@@ -87,7 +88,7 @@ ctest --test-dir build --output-on-failure
 The comparison tools now take the bundled `assets` directory where older
 commands used an installation path. Original-code fixture capture remains in
 the separate analysis project. The reconstruction itself has one resource
-loader and one definitive set of data.
+loader; the demo additions are selected only by the demo options.
 
 Before switching loaders, we captured a cockpit view, an external view and a
 320-tick flight trace from the installation-backed build. Both image pairs
@@ -110,3 +111,21 @@ frontend uses that original font. `scripts/build_dialog_font.py` embeds
 only Python's standard library. Normal builds need neither Python nor system
 fonts. The former Liberation Sans substitute and its associated files have
 been removed.
+
+## September 1995 DOS showcase
+
+`demo_dos/` contains `DEMO.MIS`, its raw input stream, the 170 unpacked members
+of its map library, and converted numerical tables. The converter checks the
+exact source hashes before extraction. It adds about 250 KiB; no DOS executable
+or installation media is included.
+
+`flight.bin` starts with `D95FLM01`, followed by 8 × 5 thrust coefficients,
+13 × 7 aerodynamic coefficients, and 12 control-surface force coefficients,
+all little-endian signed 32-bit integers. `world.bin` starts with `D95WRL01`,
+a uint32 entry count, then address/length/data entries translating the demo's
+missile tables into the runtime layout. These addresses are data keys.
+
+The dedicated launcher supplies the demo executable's built-in `l3 t2` options,
+player selection, skill levels, clock and random seed. `--flight-model dos-demo`
+selects only player dynamics; the demo's world and weapon changes belong to
+`--demo-dos`.

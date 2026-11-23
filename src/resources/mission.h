@@ -1,11 +1,13 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <span>
 #include <string>
 #include <vector>
 #include "io/binary.h"
+#include "flight/model.h"
 
 namespace flanker {
 
@@ -36,6 +38,8 @@ struct mission_record {
 };
 
 struct mission {
+  flight::model flight_model{flight::model::retail};
+  bool dos_demo{false};
   std::string format;
   std::string recording_source;
   std::optional<uint8_t> network_slot;                                         // F=12 network recording wrapper.
@@ -47,6 +51,7 @@ struct mission {
   bytes recording;
 };
 
+mission load_dos_demo(std::filesystem::path const &directory);
 mission decode_mission(std::span<uint8_t const> data);
 bytes encode_mission(mission const &value);
 

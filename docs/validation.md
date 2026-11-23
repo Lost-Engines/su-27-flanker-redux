@@ -36,6 +36,18 @@ included in the eight palette-bearing image checks.
 
 This validates resource decoding, not a complete flight session.
 
+## September 1995 DOS showcase
+
+`flanker_dos_demo_check` runs the bundled 11-minute 54-second showcase through
+its final landing. It compares player position, speed and mass at 22 checkpoints
+with captures from the original DOS executable. It also checks recorded camera
+inputs, daylight, takeover, and the independent flight-model option in a retail
+mission. Normal retail recordings continue through the existing replay checks.
+
+The player trajectory matches these checkpoints exactly. Damage totals still
+differ slightly: the DOS player finishes at health 607, Redux at 617, from a
+starting 640. Redux retains its retail models and cockpit artwork.
+
 ## Actual window presentation
 
 The original launch tests exercised X11 with software OpenGL and checked internal

@@ -29,6 +29,33 @@ environment::environment(data_tables const &image, std::map<uint32_t, bytes> &sh
   terrain_bound = [](player_state const &){return 0;};
 }
 
+void environment::select_model(model const variant, std::span<uint8_t const> raw) {
+  motion.flight_model = variant;
+  if(variant == model::retail) {
+    return;
+  }
+  binary_view const data{raw};
+  data.require(raw.size() == 580 && data.string(0, 8) == "D95FLM01", "invalid DOS demo flight tables");
+  binary_reader reader{data};
+  reader.take(8);
+  for(auto &row : tables.thrust) {
+    for(auto &value : row) {
+      value = reader.read<int32_t>();
+    }
+  }
+  for(size_t i{0}; i < 13; ++i) {
+    for(auto &value : tables.aerodynamic_primary[i]) {
+      value = reader.read<int32_t>();
+    }
+  }
+  // The demo has thirteen Mach breakpoints; retain its final sentinel.
+  tables.aerodynamic_primary[13] = tables.aerodynamic_primary[12];
+  tables.aerodynamic_primary[14] = tables.aerodynamic_primary[12];
+  for(uint32_t i{0}; i < 12; ++i) {
+    put(0x463868 + i * 4, reader.read<int32_t>());
+  }
+}
+
 int32_t environment::impact() {
   put(0x47bac0, 2);
   return 2;

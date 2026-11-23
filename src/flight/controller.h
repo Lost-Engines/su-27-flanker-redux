@@ -3,6 +3,7 @@
 #include <cstdint>
 #include "math/fixed.h"
 #include "flight/input.h"
+#include "flight/model.h"
 
 namespace flanker::flight {
 
@@ -19,6 +20,9 @@ struct controller_sample {
   int16_t pitch_rate{0};
   int16_t angle_of_attack{0};
   int16_t vertical_basis{0};
+  model flight_model{model::retail};
+  int32_t mass{0};
+  int32_t wing_area{65};
 };
 
 struct controller {

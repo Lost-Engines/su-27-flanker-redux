@@ -362,6 +362,9 @@ int32_t mission_spawner::spawn(uint32_t const task) {
       }
       construct_ai_aircraft(e, actor, position, heading, definition, bytes, route, e.get<int16_t>(task + 0x18), member ? previous : 0, data, weapons);
       if(!member) {
+        if(e.dos_demo) {
+          e.reference(actor + 0x171, previous);
+        }
         e.put<int16_t>(actor + 0x175, previous ? e.get<int16_t>(previous + 0x10) : 0);
       } else if(e.get<uint32_t>(previous + 0x7f) == 255) {
         e.put<uint32_t>(actor + 0x7f, 330);

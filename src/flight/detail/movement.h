@@ -1,5 +1,6 @@
 #pragma once
 #include "math/attitude.h"
+#include "flight/model.h"
 #include "flight/detail/player_state.h"
 #include "resources/data_tables.h"
 
@@ -7,6 +8,7 @@ namespace flanker::flight::detail {
 
 struct motion_environment {
   explicit motion_environment(data_tables const &image);
+  model flight_model{model::retail};
   sine_table sine;
   angle_table atan;
   int32_t side_coefficient{-5916};

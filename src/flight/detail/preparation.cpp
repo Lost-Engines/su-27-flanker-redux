@@ -135,7 +135,7 @@ void preparation(player_state &p, environment &e) {
   p.put(0x33a, angle_atan2(relative[2] == -1 ? 0 : relative[2], narrow16(std::abs(int{relative[1]})), e.motion.atan));
   if(p.get(0x1d4) == 0) {
     int32_t const target{divide(shift_left(e.get(0x463b70) & -4096, 2), p.get(0x328))};
-    p.put(0x32c, p.get(0x32c) + ((target - p.get(0x32c)) >> 3));
+    p.put(0x32c, e.motion.flight_model == model::dos_demo ? target : p.get(0x32c) + ((target - p.get(0x32c)) >> 3));
     weather_words weather;
     for(size_t i{0}; i < weather.size(); ++i) {
       weather[i] = e.get<int16_t>(0x465770 + static_cast<uint32_t>(i * 2));

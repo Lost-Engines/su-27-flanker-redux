@@ -492,6 +492,1568 @@
       "member": "tv.dat"
     },
     {
+      "path": "demo_dos/flight.bin",
+      "bytes": 580,
+      "sha256": "120ade7b423889e185fb86cc0df9630009fecf52e2f4a02b5d92fb0de3f5615e",
+      "source": "demo_dos/SU27.EXE",
+      "operation": "extract thrust, aerodynamic and control-surface force tables",
+      "source_sha256": "91f8f3686cd1fe5f757042b350f756dc06dbc21f4a2be8567b234ea1b8eb4a13"
+    },
+    {
+      "path": "demo_dos/inputs.bin",
+      "bytes": 65236,
+      "sha256": "98185e737f853860960ad8a8b925c856db690e71d941c59f2d6b23c2ae307d94",
+      "source": "demo_dos/DEMO.TRK",
+      "operation": "copy",
+      "source_sha256": "98185e737f853860960ad8a8b925c856db690e71d941c59f2d6b23c2ae307d94"
+    },
+    {
+      "path": "demo_dos/mission.mis",
+      "bytes": 1714,
+      "sha256": "4bbc585d25a6cd072dd0cdf4e7f2774ab14be32cf030bbd44b67ef86a71abbb5",
+      "source": "demo_dos/DEMO.MIS",
+      "operation": "copy",
+      "source_sha256": "4bbc585d25a6cd072dd0cdf4e7f2774ab14be32cf030bbd44b67ef86a71abbb5"
+    },
+    {
+      "path": "demo_dos/terrain/000000.map",
+      "bytes": 550,
+      "sha256": "e3cd676674edb778b1c354a6d35d16f0025418d63dc276a4e55bddcc1fe31700",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "000000.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/000001.map",
+      "bytes": 1410,
+      "sha256": "10363e20a040cc22e7175190a4c5a3c08e457a7e77318d96edff9c3ca0205e07",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "000001.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/000002.map",
+      "bytes": 234,
+      "sha256": "8ef61d5c958965c34b3b2a58988fe593e6a859a9c5f7cbf00c4a43a2d57323c0",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "000002.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/000ffb.map",
+      "bytes": 206,
+      "sha256": "56d3a6ab86fef2d6585669d652c8619501aad18fc3f62c1cef2195fe424a2524",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "000ffb.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/000ffc.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "000ffc.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/000ffd.map",
+      "bytes": 246,
+      "sha256": "fb249535a9a5b6b777008c8cd1c8360ebbb3c7af65680301cacdd016d9b7862b",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "000ffd.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/000ffe.map",
+      "bytes": 458,
+      "sha256": "c0c3e4bbacef02d44799ff1c17f290d7d41288a51076bba096ab86f4d7269181",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "000ffe.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/000fff.map",
+      "bytes": 672,
+      "sha256": "d95ec0c05c0d54b0f98ec6373c701a88124448926908c52485527a88060dfbf8",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "000fff.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/001000.map",
+      "bytes": 1008,
+      "sha256": "aede686f03494a098fe1355527e936f00a68580ee1b1b4bbfc57c143f6a818cd",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "001000.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/0010005.map",
+      "bytes": 1947,
+      "sha256": "77ce6de79e0396da5390ac54683b66d683bed374a463edfa5ea19628980af5f3",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "0010005.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/001001.map",
+      "bytes": 470,
+      "sha256": "84a043c612310ac28b459fb79bc316563c6a29a351ef3a66d8cc499dab69dbe9",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "001001.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/001002.map",
+      "bytes": 194,
+      "sha256": "5cfafb59a5b96e9956fa819d7e418db5336b9a46441d766d02ad408a5f3bf25a",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "001002.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/001ffa.map",
+      "bytes": 118,
+      "sha256": "3590be742ef5225b4fcd5a0b4eecbc27c972fecc7083df874412c47f07a1c957",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "001ffa.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/001ffb.map",
+      "bytes": 254,
+      "sha256": "6798b14fa281dd481ee9d1287a5cb162a28a66a20156d41d8d5167ed971b71bd",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "001ffb.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/001ffc.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "001ffc.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/001ffd.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "001ffd.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/001ffe.map",
+      "bytes": 214,
+      "sha256": "54ba82138fd531bb077b34b63758ff640e8353150c681ae27b46323afdc29b4a",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "001ffe.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/001fff.map",
+      "bytes": 912,
+      "sha256": "18df15721b8f7215c23768b842bfb9dc7f3d16d7f296318ca7f989a977bbad1a",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "001fff.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/002000.map",
+      "bytes": 770,
+      "sha256": "109847d13e8f05e189e306ccf121af3842fb229e538fb702f4aeeff924f157ea",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "002000.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/002000b.map",
+      "bytes": 2858,
+      "sha256": "718df5ca7aa2d538cb1aeed6e04f1f09d51858c0bda86c9923b6a5ac15ece3a4",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "002000b.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/002001.map",
+      "bytes": 214,
+      "sha256": "54ba82138fd531bb077b34b63758ff640e8353150c681ae27b46323afdc29b4a",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "002001.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/002002.map",
+      "bytes": 302,
+      "sha256": "74c19a0ccc4c89473e824d181328dfae7c67e2b89e1a1fe24419d8255a1a0e07",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "002002.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/002ff9.map",
+      "bytes": 106,
+      "sha256": "23366aa3bab7518a5b5a35813de498c0b3b52a9956de49dccb308594b6765b59",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "002ff9.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/002ffa.map",
+      "bytes": 246,
+      "sha256": "bd5de6dda9b66d9adbc03f2234a99ea35fcbdb6d9ca85d8c71793d1bf791e65d",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "002ffa.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/002ffb.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "002ffb.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/002ffc.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "002ffc.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/002ffd.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "002ffd.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/002ffe.map",
+      "bytes": 214,
+      "sha256": "54ba82138fd531bb077b34b63758ff640e8353150c681ae27b46323afdc29b4a",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "002ffe.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/002fff.map",
+      "bytes": 282,
+      "sha256": "e22230d1eb9978dade10391229e52996a069333655b52b6a61ad5376f5607d61",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "002fff.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/003000.map",
+      "bytes": 690,
+      "sha256": "f9c7483a541625e0fea6fa7387fd2a05a7cdff2afb38d8f0f1c9f868b06e65f0",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "003000.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/003001.map",
+      "bytes": 182,
+      "sha256": "252baffc96d8e432a075c286ec9cd60c2fcec704a954e063605aaa02d101d720",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "003001.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/003002.map",
+      "bytes": 302,
+      "sha256": "1ef8212ba320ead9327f86754c3da19451970af01d222437c7a190c8c600eb28",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "003002.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/003003.map",
+      "bytes": 158,
+      "sha256": "f23cec125ad2471fc51e5d065dcdec053b99dd152aecfd004899cefa0273a8f4",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "003003.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/003ff9.map",
+      "bytes": 190,
+      "sha256": "0bc470e3b85074ef5d1adcdab51965690035ed4179ac339e2cf1b26a179c3a3d",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "003ff9.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/003ffa.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "003ffa.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/003ffb.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "003ffb.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/003ffc.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "003ffc.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/003ffd.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "003ffd.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/003ffe.map",
+      "bytes": 214,
+      "sha256": "54ba82138fd531bb077b34b63758ff640e8353150c681ae27b46323afdc29b4a",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "003ffe.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/003fff.map",
+      "bytes": 306,
+      "sha256": "2ead23929ccb5f303f4e54dd511936f687aaa44006f41c05bbd4dd5e107e68ff",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "003fff.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/004000.map",
+      "bytes": 126,
+      "sha256": "2d51bb80bf9317f184e37fa3027c0fcb58221d6239f3daae59d342f7d121a260",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "004000.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/004001.map",
+      "bytes": 322,
+      "sha256": "93740dbadbf62746d0c2d7c03f1475c24f834486b8b9c7a7dc21c2eeac452e02",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "004001.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/004002.map",
+      "bytes": 386,
+      "sha256": "384560258cef3e0a71e0c036d9c15e5d59043f50c6217d356202bbf1df07d14a",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "004002.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/004003.map",
+      "bytes": 254,
+      "sha256": "31df67319bf43f43bfafe5939f295c7552e0320bc9db3f8c06f64c4fa60fc5c0",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "004003.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/004ff9.map",
+      "bytes": 182,
+      "sha256": "666c4309e6848786188598c3f11f57c351b1e7e0c4351cb3898022110d14e594",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "004ff9.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/004ffa.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "004ffa.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/004ffb.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "004ffb.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/004ffc.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "004ffc.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/004ffd.map",
+      "bytes": 246,
+      "sha256": "1e9996b807186005e32ebfdded8ed7e673415ca0c6e30efa9a648816a3a03556",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "004ffd.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/004ffe.map",
+      "bytes": 182,
+      "sha256": "252baffc96d8e432a075c286ec9cd60c2fcec704a954e063605aaa02d101d720",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "004ffe.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/004fff.map",
+      "bytes": 278,
+      "sha256": "e65f8bb9e559eb8a4b8a778ed9becaedd0fbf910be257c6e3ae316754ffe49f4",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "004fff.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/005001.map",
+      "bytes": 114,
+      "sha256": "c57dca37f9baa138eaeea947a269383c785eff9791c8d987c49c32164d0ac010",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "005001.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/005002.map",
+      "bytes": 358,
+      "sha256": "b1a404864d8ca7c01ac5e0f890b59582d62f49b0a7d33590285ebe56973ec66c",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "005002.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/005003.map",
+      "bytes": 294,
+      "sha256": "9db7fa152dc17ca4187421290db507bf31f2dc1803cba145456f64c58d901bc9",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "005003.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/005ff9.map",
+      "bytes": 174,
+      "sha256": "7143a4aeef5d12eef26a19f27b882f28ac1caf8af1b58e1d439175b8ecef5d66",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "005ff9.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/005ffa.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "005ffa.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/005ffb.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "005ffb.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/005ffc.map",
+      "bytes": 246,
+      "sha256": "1e9996b807186005e32ebfdded8ed7e673415ca0c6e30efa9a648816a3a03556",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "005ffc.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/005ffd.map",
+      "bytes": 182,
+      "sha256": "252baffc96d8e432a075c286ec9cd60c2fcec704a954e063605aaa02d101d720",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "005ffd.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/005ffe.map",
+      "bytes": 274,
+      "sha256": "bb0cd797128318bdfd6f6c77196631b6b93d26ff9334f7c90c8ff71896866589",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "005ffe.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/005fff.map",
+      "bytes": 186,
+      "sha256": "054ad3395e0e678bb9b674713f1c5e9ebef88dbf995bafde6b0a75311b756bc6",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "005fff.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/006003.map",
+      "bytes": 66,
+      "sha256": "47f03cf6d43e43f7dcaedf4b0220120f11c8f6ff3e0dc81bfa1bdd7fa371431e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "006003.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/006ff9.map",
+      "bytes": 174,
+      "sha256": "c17f720a8f166be4a2813933918be9ad852e0a5ed568f65bd371da89ca616553",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "006ff9.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/006ffa.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "006ffa.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/006ffb.map",
+      "bytes": 246,
+      "sha256": "1e9996b807186005e32ebfdded8ed7e673415ca0c6e30efa9a648816a3a03556",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "006ffb.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/006ffc.map",
+      "bytes": 182,
+      "sha256": "252baffc96d8e432a075c286ec9cd60c2fcec704a954e063605aaa02d101d720",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "006ffc.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/006ffd.map",
+      "bytes": 270,
+      "sha256": "ac50219ee4d36ae210856767c5724c6be27464f5a73a8326779a2700c8c5a7a3",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "006ffd.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/006ffe.map",
+      "bytes": 182,
+      "sha256": "fc5fad5b15250886fdb5358c648e9118651e4c6c2161d3d81b771203526938fe",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "006ffe.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/007ff9.map",
+      "bytes": 150,
+      "sha256": "22da17599a68c6e97dc59a662bee649c5a553df0353de47896054cc331de764e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "007ff9.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/007ffa.map",
+      "bytes": 246,
+      "sha256": "8b3020f4585b450577d4be27ee2aafa1293013aa9844acc0ee1dea8563ae447e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "007ffa.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/007ffb.map",
+      "bytes": 214,
+      "sha256": "54ba82138fd531bb077b34b63758ff640e8353150c681ae27b46323afdc29b4a",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "007ffb.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/007ffc.map",
+      "bytes": 354,
+      "sha256": "12a694497d0b92422e0d0f0849f63d1b41f1f2d24924b99be28af540999083bf",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "007ffc.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/007ffd.map",
+      "bytes": 218,
+      "sha256": "515833074b2b5f19b4e1fd0dab1ac8134b2b684fc133557b3665604813c6deab",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "007ffd.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/008ff9.map",
+      "bytes": 186,
+      "sha256": "51145a86c4a790234d49244e9cfa7db370f730f40a4929e890b59ae3bb9f0a72",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "008ff9.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/008ffa.map",
+      "bytes": 246,
+      "sha256": "96a73d95ff1239104e4cf98f420fd256467550ff4bcee91dc4c88119cb86b8ea",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "008ffa.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/008ffb.map",
+      "bytes": 182,
+      "sha256": "252baffc96d8e432a075c286ec9cd60c2fcec704a954e063605aaa02d101d720",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "008ffb.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/008ffc.map",
+      "bytes": 230,
+      "sha256": "c7befc65a4c666dea42b01b0f29c66a71c09ff8b83975bd6b5f8897c9690b411",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "008ffc.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/009ff9.map",
+      "bytes": 206,
+      "sha256": "98d1d868b734ba63bf54b2e2cba12c8c223b4ca00c1d8f88b60e3d91127f3d85",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "009ff9.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/009ffa.map",
+      "bytes": 218,
+      "sha256": "2247fe96167cd95dc5bc302cdda21365fa7e7bbb0b4e255e7855504895236f19",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "009ffa.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/009ffb.map",
+      "bytes": 294,
+      "sha256": "e13e0cdbe00c270e12defaa02fd42713f8b43e3b22f21297568cde2792fb546f",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "009ffb.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/009ffc.map",
+      "bytes": 186,
+      "sha256": "02526df0ac6a81d2338497b32b0085b012141e925572e96dbd1a8aacfaf2763b",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "009ffc.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ff6ff8.map",
+      "bytes": 38,
+      "sha256": "c44d86bd3c06d1b5bce20f654205588c07252bcc3178494e6fcc39a334e9c58e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ff6ff8.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ff7ff8.map",
+      "bytes": 146,
+      "sha256": "88e7e22f777c6ab6dd263368293fae97769fd62cae5992963e86145ccc72a65d",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ff7ff8.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ff7ff9.map",
+      "bytes": 102,
+      "sha256": "6e0d28f77be73e3c2f1cf0f9aab37348389b73cc7758cbc81f4e723818520115",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ff7ff9.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ff8ff8.map",
+      "bytes": 118,
+      "sha256": "618650ad0ac3b988f8af8cc329f1862035ca00b0f4a43155fa63ee80801e0596",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ff8ff8.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ff8ff9.map",
+      "bytes": 250,
+      "sha256": "0a17d94de7426c41e0bece89351d1a8d4740a6811c1b4c9024347702c60c68da",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ff8ff9.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ff8ffa.map",
+      "bytes": 114,
+      "sha256": "a756e0594bd3b1e2d79deec04689a24247a8a5a445df563aa6536a1987e3dd0a",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ff8ffa.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ff8ffb.map",
+      "bytes": 170,
+      "sha256": "2f4c130b0ad117f0f4fe6ec55aa35685e77e3fe75daf817b0ba6d2f076de7a90",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ff8ffb.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ff8ffc.map",
+      "bytes": 150,
+      "sha256": "d97b2a5eaa2e8a31a88e8f817a95be4f94c8f5aa57104f484b41865bf1eff2b6",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ff8ffc.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ff8ffd.map",
+      "bytes": 110,
+      "sha256": "69d016bffea550b395e7f192e0f18461b13d77a378f5e2651fb3ad04b02e50bf",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ff8ffd.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ff9ff8.map",
+      "bytes": 114,
+      "sha256": "82c0b0e31e3e65c5b86e1e1fff07c11751dd25859fa08fcb53cf731517336cc3",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ff9ff8.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ff9ff9.map",
+      "bytes": 366,
+      "sha256": "e259a750cb4be4c0dcea095eed1eb9be4e79815a022619431bb84ee9fe768d9c",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ff9ff9.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ff9ffa.map",
+      "bytes": 234,
+      "sha256": "f1f71187f46b9944a7b95b4fef6fc2301ec3d279d88682862ce2860c677a86a2",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ff9ffa.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ff9ffb.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ff9ffb.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ff9ffc.map",
+      "bytes": 246,
+      "sha256": "fb249535a9a5b6b777008c8cd1c8360ebbb3c7af65680301cacdd016d9b7862b",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ff9ffc.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ff9ffd.map",
+      "bytes": 346,
+      "sha256": "e38b923b11553b85eb1fc002670b9cfec8b6843c7fc5ecc2bc81506d3d66e539",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ff9ffd.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ff9ffe.map",
+      "bytes": 150,
+      "sha256": "5b1ac3a15f58f3a336064672426da30e50d24e32a1ec85f3a03a28da68546db2",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ff9ffe.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ff9fff.map",
+      "bytes": 114,
+      "sha256": "2198fc6d27fd36ba0be0534a81c391781e28d7f205119a9e519dcaa164ecff63",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ff9fff.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffa000.map",
+      "bytes": 314,
+      "sha256": "aef5746caa3db023a1c29d684b51cd5e06ab34a8a5705ebf81e0fc9af79224cd",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffa000.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffa001.map",
+      "bytes": 134,
+      "sha256": "465da68643f1bb3c6c93ee391e2b24b6001946454692a23c11c9c793cc5e74f8",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffa001.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffaff8.map",
+      "bytes": 98,
+      "sha256": "8e087665a0e6f014314ab45d31f3f6dd013c74d634570e5b3428a0ddc768b5d7",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffaff8.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffaff9.map",
+      "bytes": 354,
+      "sha256": "25d5319fec2af93f5735c0670bb1a078672096c49e21bff9ce3c370b34450b49",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffaff9.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffaffa.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffaffa.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffaffb.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffaffb.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffaffc.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffaffc.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffaffd.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffaffd.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffaffe.map",
+      "bytes": 246,
+      "sha256": "fb249535a9a5b6b777008c8cd1c8360ebbb3c7af65680301cacdd016d9b7862b",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffaffe.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffafff.map",
+      "bytes": 378,
+      "sha256": "7bb2a18e82dd1e0cf402e9c236db7dbbfc663f1ead2ee2258adabc7548c27823",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffafff.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffb000.map",
+      "bytes": 482,
+      "sha256": "2dd9acfc97aeb40c6fc162d75a2bb66479859e8e18dc01e539914ff32f8970d7",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffb000.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffb001.map",
+      "bytes": 154,
+      "sha256": "75e336f308c7a1646186ac3fe528ae9ea85dea6662bb3b75cbf884bd7fcbee53",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffb001.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffb002.map",
+      "bytes": 162,
+      "sha256": "3d998b9d9060f49f00beeab9f6727e0490aac339bfed418908bba6ec17746359",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffb002.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffbff9.map",
+      "bytes": 182,
+      "sha256": "5be4b3f3721fcdd1eb831d45dc353025cdb55cbe2350e478d35d07b0cbda8e49",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffbff9.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffbffa.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffbffa.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffbffb.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffbffb.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffbffc.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffbffc.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffbffd.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffbffd.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffbffe.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffbffe.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffbfff.map",
+      "bytes": 246,
+      "sha256": "fb249535a9a5b6b777008c8cd1c8360ebbb3c7af65680301cacdd016d9b7862b",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffbfff.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffc000.map",
+      "bytes": 246,
+      "sha256": "1e9996b807186005e32ebfdded8ed7e673415ca0c6e30efa9a648816a3a03556",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffc000.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffc001.map",
+      "bytes": 182,
+      "sha256": "252baffc96d8e432a075c286ec9cd60c2fcec704a954e063605aaa02d101d720",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffc001.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffc002.map",
+      "bytes": 370,
+      "sha256": "85f9c8f1a14d099227d51cbc081f155bfa2f65bea9166f036cf2c6fa5955df52",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffc002.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffcff9.map",
+      "bytes": 150,
+      "sha256": "54730ad7b0fa28be4ec166db30555264558340de44ae837634dc911884ec10bb",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffcff9.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffcffa.map",
+      "bytes": 246,
+      "sha256": "8b3020f4585b450577d4be27ee2aafa1293013aa9844acc0ee1dea8563ae447e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffcffa.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffcffb.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffcffb.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffcffc.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffcffc.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffcffd.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffcffd.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffcffe.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffcffe.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffcfff.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffcfff.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffd000.map",
+      "bytes": 182,
+      "sha256": "252baffc96d8e432a075c286ec9cd60c2fcec704a954e063605aaa02d101d720",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffd000.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffd001.map",
+      "bytes": 310,
+      "sha256": "885d5b274bca05415bdb59239e163d29a5e1a5efe0c73d198ad5a648b45ce08a",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffd001.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffd002.map",
+      "bytes": 478,
+      "sha256": "c2e5a7c8114b94cf924a880cd13575ae69ef8bcc1e2cad1b450e816a6a2f7c0e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffd002.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffdff9.map",
+      "bytes": 70,
+      "sha256": "86aebb7dcf73a53b45dd51db9875d58aae5b0fb97baf262e783f9705d854c0d7",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffdff9.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffdffa.map",
+      "bytes": 342,
+      "sha256": "bfa2e6401283bbea556c495a9f1d520e67ce4750e1ab80888e992194ce86f932",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffdffa.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffdffb.map",
+      "bytes": 246,
+      "sha256": "8b3020f4585b450577d4be27ee2aafa1293013aa9844acc0ee1dea8563ae447e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffdffb.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffdffc.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffdffc.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffdffd.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffdffd.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffdffe.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffdffe.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffdfff.map",
+      "bytes": 246,
+      "sha256": "1e9996b807186005e32ebfdded8ed7e673415ca0c6e30efa9a648816a3a03556",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffdfff.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffe000.map",
+      "bytes": 1060,
+      "sha256": "1211921f98c876fbc099533a566b7ceb56c3291bb13ec22ef3fe71d3ca583425",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffe000.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffe001.map",
+      "bytes": 896,
+      "sha256": "6eb003f0c306cff673a15a5398e95160b8ef44ba61e12c690d1e1d84053484b4",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffe001.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffeffa.map",
+      "bytes": 110,
+      "sha256": "d0b7a5c01661e04e9fb938d66a5bf31d63e68cdca0e7925205c2ca56a08c9ef4",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffeffa.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffeffb.map",
+      "bytes": 350,
+      "sha256": "a594e7f6c90440ba4418e9723f5894a0c6fbe0b19596db551ac8500eec628817",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffeffb.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffeffc.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffeffc.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffeffd.map",
+      "bytes": 246,
+      "sha256": "1e9996b807186005e32ebfdded8ed7e673415ca0c6e30efa9a648816a3a03556",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffeffd.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffeffe.map",
+      "bytes": 214,
+      "sha256": "87522ea870b1c219515229c7b441cde18ba729bd2d0c1bc1e6d8f0b4c7a2a602",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffeffe.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffefff.map",
+      "bytes": 182,
+      "sha256": "252baffc96d8e432a075c286ec9cd60c2fcec704a954e063605aaa02d101d720",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffefff.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/fff000.map",
+      "bytes": 752,
+      "sha256": "89185e5e1b86db771f4bbf5d961d226a59ae3adc3154f4a68db494738442c5aa",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "fff000.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/fff0001.map",
+      "bytes": 2957,
+      "sha256": "346098be87f4c74d6f1aeab50b4d9c3487fe89b4f4b9e687a81a1a0e4d3e9b9a",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "fff0001.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/fff0002.map",
+      "bytes": 10985,
+      "sha256": "fe4afde122ad1630b7d64815ccee4bd8d68f286350b2de6a2cbbc17d104e00fa",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "fff0002.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/fff0003.map",
+      "bytes": 2389,
+      "sha256": "9f9b8e47525a4b3df371a22796c1e6b45bf17ec4780fef4c4f919bb770aaf6f1",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "fff0003.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/fff0004.map",
+      "bytes": 3280,
+      "sha256": "ca37ceb1ce195d4e35ede7cb1ab100300c5abf7165c9e13e9570ac9a04e25f75",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "fff0004.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/fff0005.map",
+      "bytes": 3268,
+      "sha256": "646a78980b292d934f183e71a7f1d9edf05950179410b207bda9774dc2885837",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "fff0005.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/fff0006.map",
+      "bytes": 6718,
+      "sha256": "22b5a9bb54971f0341ae3598eb996b73dcfa073ff2c7fc4f047ed3963caf48cd",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "fff0006.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/fff0007.map",
+      "bytes": 3784,
+      "sha256": "f47bab584174d2252eee7785e6d9e8e21ff79cc07dfc47b5b1109657a04c85ee",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "fff0007.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/fff001.map",
+      "bytes": 558,
+      "sha256": "0604001e70d53f702bb918eadc69c19ef30083c22445a50a269503a6ec06334f",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "fff001.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/fff0015.map",
+      "bytes": 2299,
+      "sha256": "3386e2879d59b3cc9749cdc82b025110aecf5f5990c67a0acfc8a0f87b54687d",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "fff0015.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/fff002.map",
+      "bytes": 142,
+      "sha256": "c597158d36fee31527e2e0ede42b2676342793d3388a744a959c5903d58fa1dd",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "fff002.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/fffffb.map",
+      "bytes": 326,
+      "sha256": "08443e56d8136a9319af6bfc1e3d1364059de6e75666f521d3b9581ddc0da5cd",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "fffffb.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/fffffc.map",
+      "bytes": 278,
+      "sha256": "5ec3b20c403413c0de5b71988be40368eff1b6e05041dfc5313162959c008d2e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "fffffc.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/fffffd.map",
+      "bytes": 214,
+      "sha256": "54ba82138fd531bb077b34b63758ff640e8353150c681ae27b46323afdc29b4a",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "fffffd.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/fffffe.map",
+      "bytes": 912,
+      "sha256": "a61f5e9bc5882185311ebe9574a7ed3d69c8147ff472c08b495dc56d2b82265d",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "fffffe.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffffff.map",
+      "bytes": 868,
+      "sha256": "8451f7f5fa0569cc87fbac33ffecd13eb8e8517140d02f4f549216fb8970eec2",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffffff.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffffff1.map",
+      "bytes": 7836,
+      "sha256": "a730cd86f69d93e7642e7eb8099f826865122c629d47893fd24e939e9ec96b1e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffffff1.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffffff2.map",
+      "bytes": 19868,
+      "sha256": "1f8d06b8c6e50009a6fb06eec894a7326d20214b70b06203e55784818c61388e",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffffff2.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffffff5.map",
+      "bytes": 17559,
+      "sha256": "0c15a93c6c433207845ae0062f3df63b292e5fbe83f7f95838d29b6dbaa66e49",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffffff5.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffffff6.map",
+      "bytes": 21982,
+      "sha256": "2adbe174baf876dea56010051967e92877e7b0fcfd92b73a3522b400518c6edb",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffffff6.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffffff9.map",
+      "bytes": 1152,
+      "sha256": "eed404e02800b7f66c990aaa85359061bdc42660ba8c6d815ee2a9d10151ab54",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffffff9.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffffffa.map",
+      "bytes": 15716,
+      "sha256": "9046b7a19340f15542ce52cfdb596449308699776e44f185a41993d9ff3a5eb4",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffffffa.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/ffffffe.map",
+      "bytes": 11444,
+      "sha256": "4e0aa2c1a79b84045efab19286c57a56b2da7c70d83e8e23fb02d989021b8d34",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "ffffffe.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/terrain/fffffff.map",
+      "bytes": 4987,
+      "sha256": "2a3ef33f73abe3a918c89aa298238bc60894ed2b23b06084a23da046a5d3fc47",
+      "source": "demo_dos/MAP.LBB",
+      "operation": "extract member",
+      "member": "fffffff.map",
+      "source_sha256": "160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a"
+    },
+    {
+      "path": "demo_dos/world.bin",
+      "bytes": 453,
+      "sha256": "8de7ac1755391d8fb739d38b360ba7da36d0bb5c9482c11d43aaef4e6297d6af",
+      "source": "demo_dos/SU27.EXE",
+      "operation": "convert missile dynamics tables",
+      "source_sha256": "91f8f3686cd1fe5f757042b350f756dc06dbc21f4a2be8567b234ea1b8eb4a13"
+    },
+    {
       "path": "editor/tech.dat",
       "bytes": 43409,
       "sha256": "4ca68590d0b42512f2c727844d63a18a8c8d5332c5dc0b076804e7df77e8d14a",

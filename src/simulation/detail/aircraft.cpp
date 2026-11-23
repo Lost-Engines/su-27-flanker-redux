@@ -324,6 +324,10 @@ void move_aircraft(world_state &e, uint32_t const a, bool const fine) {
   for(auto const &[out, request] : std::array<std::pair<uint32_t, uint32_t>, 2>{{{0xf7, 0x1fc}, {0xf5, 0x1fa}}}) {
     int16_t const current{e.get<int16_t>(a + out)};
     int16_t const desired{e.get<int16_t>(a + request)};
+    if(e.dos_demo && out == 0xf5) {
+      e.put<int16_t>(a + out, desired);
+      continue;
+    }
     int16_t const delta{narrow16((desired - current) >> 1)};
     e.put<int16_t>(a + out, delta == 0 || delta == -1 ? desired : current + delta);
   }

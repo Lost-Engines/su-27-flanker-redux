@@ -16,7 +16,7 @@ namespace flanker {
 class game_data {
 public:
   explicit game_data(std::filesystem::path const &directory, bool legacy_terrain = false, bool alternate_terrain = false);
-  void select_terrain(bool legacy, bool alternate = false);
+  void select_terrain(bool legacy, bool alternate = false, bool dos_demo = false);
   bool uses_legacy_terrain() const {
     return legacy_terrain;
   }
@@ -28,6 +28,8 @@ public:
     uint16_t flags{0};
     std::array<uint8_t, 6> remaining{};
   };
+  bytes demo_flight_model;
+  bytes demo_world_tables;
   data_tables image;
   data_tables editor_image;
   gui::resources editor_ui;
@@ -46,6 +48,7 @@ private:
   std::filesystem::path asset_root;
   bool legacy_terrain{false};
   bool alternate_terrain{false};
+  bool demo_terrain{false};
 };
 
 } // namespace flanker

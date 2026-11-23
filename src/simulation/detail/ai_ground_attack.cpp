@@ -252,7 +252,8 @@ int32_t ai_aircraft::ground_attack(flight::terrain_queries const &terrain) {
 
 int32_t ai_aircraft::bombing_run(flight::terrain_queries const &terrain) {
   auto const weapon{get<uint32_t>(0x11f)};
-  int32_t const phase{get(0x1e4)};
+  // The demo starts with target selection; SCE added a level-flight phase.
+  int32_t const phase{e.dos_demo && get(0x1e4) == 1 ? 2 : get(0x1e4)};
   auto const route{get<uint32_t>(0x103) + static_cast<uint32_t>(get<int16_t>(0xff)) * 18};
   auto const waypoint{e.vector<int32_t>(route)};
   auto const horizontal_delta{[&](vector3i const &point){
@@ -263,6 +264,32 @@ int32_t ai_aircraft::bombing_run(flight::terrain_queries const &terrain) {
     if(level_attitude()) {
       put(0x1e4, 2);
     }
+  } else if(phase == 2 && e.dos_demo) {
+    if(get(0x198) > 0) {
+      return 0;
+    }
+    if(!weapon) {
+      reset_task();
+      put(0x242, 0);
+    } else if(e.get<uint32_t>(weapon + 1) == 0x224) {
+      e.set_vector(a + 0x206, waypoint);
+      put(0x1e4, 3);
+    } else {
+      auto const flags{e.get<uint32_t>(weapon + 1)};
+      auto const target{find_ground_target(waypoint, 320000, get<uint16_t>(0x23a) | 0x808, (flags & 0x200) ? 0x100 : 0)};
+      if(!target) {
+        reset_task();
+        put(0x242, 0);
+      } else if((get<uint16_t>(0x17b) & 3) == 1 && !get<uint32_t>(0x171) && request_follower(e, a, 10, 0, emit_event)) {
+        put(0x198, 128);
+        return 0;
+      } else {
+        e.set_vector(a + 0x206, e.vector<int32_t>(target + 0x25));
+        claim_target(target);
+        put(0x1e4, 3);
+      }
+    }
+    e.reference(a + 0x24a, 0);
   } else if(phase == 2) {
     put(0x216, get(0x216) | 64);
     put(0x21e, int64_t{get(0x21e)} - 1);
@@ -319,16 +346,16 @@ int32_t ai_aircraft::bombing_run(flight::terrain_queries const &terrain) {
     if(narrow16(toward_waypoint(point))) {
       put(0x1e4, 4);
       int32_t height{terrain.maximum_along_segment(e.vector<int32_t>(a + 0x25), point)};
-      if(get(0x216) & 256) {
+      if(!e.dos_demo && (get(0x216) & 256)) {
         height = 1280;
       } else {
-        if(e.get<uint32_t>(weapon + 1) & 0x200) {
+        if(e.dos_demo || (e.get<uint32_t>(weapon + 1) & 0x200)) {
           height = std::max(height, terrain.height_bound(point, false));
         }
         height = narrow32(int64_t{height} + 1600);
       }
       if(height <= waypoint[1]) {
-        height = std::min(320000, waypoint[1]);
+        height = std::min(e.dos_demo ? 224000 : 320000, waypoint[1]);
       }
       put(0x202, height);
       put(0x20a, height);
@@ -464,7 +491,7 @@ int32_t ai_aircraft::bombing_run(flight::terrain_queries const &terrain) {
       }
     }
     if(!get(0x22a)) {
-      put(0x198, int64_t{get(0x18c)} + (bomb ? 16 : 128));
+      put(0x198, e.dos_demo ? 160 : int64_t{get(0x18c)} + (bomb ? 16 : 128));
       auto const current{get<uint32_t>(0x24a)};
       if(bomb && current) {
         target_timeout(current, get(0x22e));
@@ -475,7 +502,7 @@ int32_t ai_aircraft::bombing_run(flight::terrain_queries const &terrain) {
       e.reference(a + 0x24a, 0);
     }
   } else if(phase == 9 && get(0x198) < 0) {
-    put<uint32_t>(0x216, get<uint32_t>(0x216) & ~6U);
+    put<uint32_t>(0x216, get<uint32_t>(0x216) & ~(e.dos_demo ? 4U : 6U));
     send(formation_root(e, a), 15, get<int16_t>(0x10));
     return -1;
   }

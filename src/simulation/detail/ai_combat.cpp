@@ -83,6 +83,10 @@ uint32_t ai_aircraft::acquire_air_target(uint32_t const requested, int32_t const
     if(event == 6) {
       limit = awacs ? 800000 : 320000;
     }
+    if(e.dos_demo) {
+      int32_t const task{get(0x23e)};
+      limit = event == 6 ? 160000 : (task & 0x18) ? 2240000 : (task & 0x64) ? 800000 : (task & 2) ? 480000 : 384000;
+    }
     auto cursor{e.get<uint32_t>(0x482450)};
     for(size_t count{0}; cursor; ++count) {
       check_chain(count);
@@ -96,7 +100,7 @@ uint32_t ai_aircraft::acquire_air_target(uint32_t const requested, int32_t const
       }
       auto const delta{ai_difference(e.vector<int32_t>(b + 0x25), e.vector<int32_t>(a + 0x25))};
       int32_t const length{approximate_distance(delta)};
-      if(!(flags & 64) && !awacs && dot14(vector(0x13), ai_direction(delta)) < 10531 && rear_range < length) {
+      if(!e.dos_demo && !(flags & 64) && !awacs && dot14(vector(0x13), ai_direction(delta)) < 10531 && rear_range < length) {
         continue;
       }
       if(length < limit) {
@@ -108,7 +112,13 @@ uint32_t ai_aircraft::acquire_air_target(uint32_t const requested, int32_t const
     chosen = requested;
     auto const [direction, length]{ai_unit(ai_difference(e.vector<int32_t>(requested + 0x25), e.vector<int32_t>(a + 0x25)))};
     limit = length;
-    if(event != 14) {
+    if(e.dos_demo) {
+      if(event == 14) {
+        limit = 96000;
+      } else if(limit > (event == 8 ? 96000 : 320000)) {
+        return 0;
+      }
+    } else if(event != 14) {
       int32_t maximum{event == 8 ? 128000 : event == 17 ? 448000 : 384000};
       if(e.get<uint32_t>(requested + 0x87) & 0x20000) {
         maximum += 160000;
@@ -124,7 +134,7 @@ uint32_t ai_aircraft::acquire_air_target(uint32_t const requested, int32_t const
       put(0x226, 0);
       return chosen;
     }
-    put(0x226, std::min(get(0x22a), 160));
+    put(0x226, std::min(e.dos_demo ? (limit - 16000) >> 10 : get(0x22a), 160));
     return 0;
   }
   if(chosen) {
@@ -145,7 +155,7 @@ int32_t ai_aircraft::air_combat(flight::terrain_queries const &terrain) {
       auto const target{acquire_air_target()};
       if(target) {
         auto const engage{[&]{
-          if(select_payload(0x410)) {
+          if(e.dos_demo || select_payload(0x410)) {
             put(0x1e4, int64_t{get(0x1e4)} + 1);
             e.reference(a + 0x24a, target);
             put<uint32_t>(0x216, get<uint32_t>(0x216) & ~64U);
@@ -157,10 +167,10 @@ int32_t ai_aircraft::air_combat(flight::terrain_queries const &terrain) {
           auto b{formation_tail(e, a)};
           for(size_t count{0}; b; ++count) {
             check_chain(count);
-            if(!e.get<int16_t>(b + 0x179) && ((e.get<uint8_t>(b + 0x17b) & 2) || (e.get<uint32_t>(0x4643f8) != 0x30314d46 && b == a))) {
+            if(!e.get<int16_t>(b + 0x179) && (e.dos_demo || (e.get<uint8_t>(b + 0x17b) & 2) || (e.get<uint32_t>(0x4643f8) != 0x30314d46 && b == a))) {
               if(b == a) {
                 engage();
-              } else if(select_payload(0x410, b)) {
+              } else if(e.dos_demo || select_payload(0x410, b)) {
                 send(b, 14, e.get<int16_t>(target + 0x10));
                 break;
               }
@@ -184,14 +194,14 @@ int32_t ai_aircraft::air_combat(flight::terrain_queries const &terrain) {
   }
   if(phase == 3) {
     auto const target{get<uint32_t>(0x24a)};
-    if(!(e.get<uint32_t>(target + 0x87) & 8)) {
+    if(!(e.get<uint32_t>(target + 0x87) & 8) || (e.dos_demo && ((get(0x1ac) >= 563 && !get<uint32_t>(0x11f)) || e.get(target + 0x29) <= 224))) {
       put(0x1e4, 4);
     } else {
       select_tactic(target, terrain);
-      if((get(0x1ac) < 563 || get<uint32_t>(0x11f)) && e.get(target + 0x29) > 224) {
+      if(e.dos_demo || ((get(0x1ac) < 563 || get<uint32_t>(0x11f)) && e.get(target + 0x29) > 224)) {
         if(get(0x1ac) < 100) {
           put(0x216, get(0x216) | 16);
-          if(get(0x1b4) > 16135 && get(0x1b8) > 0) {
+          if(get(0x1b4) > 16135 && get(0x1b8) > (e.dos_demo ? 8192 : 0)) {
             if(fire_guns) {
               fire_guns();
             } else {
@@ -208,7 +218,7 @@ int32_t ai_aircraft::air_combat(flight::terrain_queries const &terrain) {
             fire_missile();
           }
         }
-        if((e.get(0x462b70) & 127) == 0 && get(0x1ac) < 1250 && !get<uint32_t>(0x171) && get<int16_t>(0x177)) {
+        if(!e.dos_demo && (e.get(0x462b70) & 127) == 0 && get(0x1ac) < 1250 && !get<uint32_t>(0x171) && get<int16_t>(0x177)) {
           int32_t limit{384000};
           uint32_t best{0};
           auto b{formation_tail(e, a)};
