@@ -456,6 +456,7 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
         continue;
       }
       auto const material{resolve(surface.colour, parameters)};
+      bool const mesh{material != 65535 && surface.pattern_colour == 65535 && surface.edge_colour != 65535};
       if(material != 65535) {
         auto const colour{colours.flat(material, view.ambient)};
         uint8_t mode{0};
@@ -469,9 +470,11 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
           }
         }
         command(drawing_kind::fill, xy, colour, mode, 0x465ea8 + uint32_t{surface.pattern} * 8);
+        commands.back().mesh = mesh;
       }
       if(surface.edge_colour != 65535 && (detail_flags & 2)) {
         command(drawing_kind::line, xy, colours.flat(resolve(surface.edge_colour, parameters), view.ambient), 0, 0, true);
+        commands.back().mesh = mesh;
       }
     } else if(surface.kind == 6 && (globals[0] & 1)) {
       auto xy{coordinates(surface, projected, prepared.fast, view.centre)};

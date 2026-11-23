@@ -1,5 +1,7 @@
 #pragma once
+#include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <cstdint>
 #include <filesystem>
 #include <span>
@@ -7,6 +9,14 @@
 #include "resources/image.h"
 
 namespace flanker {
+
+struct mesh_span {
+  int x0, end, y;
+};
+struct scene_samples {
+  std::vector<uint8_t> ground_colours;
+  std::vector<std::vector<mesh_span>> mesh_spans;
+};
 
 class framebuffer;
 class scene_backend {
@@ -52,10 +62,33 @@ public:
   std::vector<uint32_t> colour_pixels;
   bytes colour_coverage;
   uint8_t ground_detail_colour(point2s position) const;
-  // Smooth uses the same indexed pass to obtain each ground batch's sampled
-  // colour before submitting the commands to OpenGL.
-  void draw(std::span<draw_command const> commands, std::vector<uint8_t> *ground_colours = nullptr);
-  void polygon(draw_command const &command);
+  // Smooth reuses the indexed pass for ground colours and the painted runs
+  // of mesh panels, which can fold around several sides of a deck.
+  void draw(std::span<draw_command const> commands, scene_samples *samples = nullptr);
+  void polygon(draw_command const &command, std::vector<mesh_span> *mesh_spans = nullptr);
+  int mesh_pixel_size() const {
+    return std::max(1, std::min(width / 640, height / 480));
+  }
+  template<typename Segment>
+  void mesh_outline(std::span<point2s const> points, Segment segment) const {
+    if(points.empty()) {
+      return;
+    }
+    auto previous{points.back()};
+    int const size{mesh_pixel_size()};
+    for(auto p : points) {
+      // Offset perpendicular to the dominant axis so the wires keep their
+      // width through a bend and both renderers close the same perimeter.
+      size_t const axis{std::abs(p[0] - previous[0]) >= std::abs(p[1] - previous[1]) ? 1U : 0U};
+      for(int i{0}; i < size; ++i) {
+        auto a{previous}, b{p};
+        a[axis] = narrow16(a[axis] + i - size / 2);
+        b[axis] = narrow16(b[axis] + i - size / 2);
+        segment(a, b);
+      }
+      previous = p;
+    }
+  }
   void line(point2s a, point2s b, uint8_t colour);
   void bitmap(std::span<uint8_t const> record, point2s point, uint8_t colour);
   void image(indexed_image const &source, std::array<int, 2> position);

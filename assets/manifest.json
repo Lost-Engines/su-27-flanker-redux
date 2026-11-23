@@ -5686,10 +5686,11 @@
     {
       "path": "models/katersm4.ssh",
       "bytes": 41529,
-      "sha256": "64e01a856505ac6bf407039bb7bab4a84177583c0047a4e1e93bf49550827a89",
+      "sha256": "a37212472266abb7e41a863f7d79a043a1a170ba888859eb78c3e0490dc03517",
       "source": "SHPLIB.LBB",
-      "operation": "extract member",
-      "member": "katersm4.ssh"
+      "operation": "restore DOS Tarantul-2 railing and mast materials",
+      "member": "katersm4.ssh",
+      "source_sha256": "64e01a856505ac6bf407039bb7bab4a84177583c0047a4e1e93bf49550827a89"
     },
     {
       "path": "models/katersmd.ssh",

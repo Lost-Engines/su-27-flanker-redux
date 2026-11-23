@@ -39,6 +39,63 @@ uint32_t rgba(uint8_t r, uint8_t g, uint8_t b) {
   return std::bit_cast<uint32_t>(std::array<uint8_t, 4>{r, g, b, 255});
 }
 
+void check_tarantul_railings(flanker::game_data const &data, flanker::opengl_scene &renderer) {
+  flanker::view_context view;
+  view.smooth = true;
+  flanker::model_renderer model{data, view};
+  flanker::model_transform pose;
+  flanker::rotate(pose.basis, 0, 1500, data.trigonometry);
+  flanker::rotate(pose.basis, 1, 2100, data.trigonometry);
+  pose.position[2] = data.models.at("katersm4").nodes.at(0).radius * 3;
+  model.draw_preview("katersm4", pose, 0);
+  std::vector<flanker::draw_command> panels;
+  for(auto const &c : model.commands) {
+    if(c.mesh && c.kind == flanker::drawing_kind::fill) {
+      panels.push_back(c);
+    }
+  }
+  auto const hull_rail{std::ranges::find_if(panels, [](auto const &c){return c.points.size() == 16;})};
+  check(hull_rail != panels.end(), "Tarantul hull rail missing");
+  for(auto [width, height] : {std::array{640, 479}, std::array{641, 479}, std::array{1920, 1440}}) {
+    flanker::framebuffer flat{width, height}, smooth{width, height};
+    flat.origin = smooth.origin = {311, 223};
+    flat.clear(255);
+    smooth.clear(255);
+    flat.scene_palette = smooth.scene_palette = data.palette;
+    flat.draw(panels);
+    renderer.draw(smooth, panels);
+    check(std::ranges::count_if(flat.pixels, [](uint8_t p){return p != 255;}) > 100, "Tarantul mesh did not cover the frame");
+    check(flat.rgba(data.palette) == smooth.rgba(data.palette), "smooth Tarantul mesh differs from indexed coverage");
+    if(width == 1920) {
+      auto rail{*hull_rail};
+      rail.points = {{0, 0}, {24, 0}, {24, 24}, {0, 24}};
+      flat.origin = {0, 0};
+      flat.polygon(rail);
+      for(int y{0}; y < 12; ++y) {
+        for(int x{0}; x < 12; ++x) {
+          bool const painted{(rail.pattern[y / 3] & (1U << (x / 3))) != 0};
+          check(flat.pixels[y * width + x] == (painted ? rail.colour : 255), "Tarantul mesh lost its three-pixel dots");
+        }
+      }
+      rail.kind = flanker::drawing_kind::line;
+      rail.closed = true;
+      rail.points = {{6, 6}, {18, 6}, {18, 18}, {6, 18}};
+      flat.clear(255);
+      smooth.clear(255);
+      smooth.origin = flat.origin;
+      flat.draw(std::span{&rail, 1});
+      renderer.draw(smooth, std::span{&rail, 1});
+      auto const wire{smooth.rgba(data.palette)};
+      for(int x{4}; x <= 8; ++x) {
+        uint8_t const expected{x >= 5 && x <= 7 ? rail.colour : uint8_t{255}};
+        auto const at{static_cast<size_t>(12 * width + x)};
+        auto const &c{data.palette[expected]};
+        check(flat.pixels[at] == expected && wire[at] == rgba(c.red, c.green, c.blue), "Tarantul outline failed to close at its scaled width");
+      }
+    }
+  }
+}
+
 void check_demo_runway(flanker::game_data &data, std::filesystem::path const &directory, flanker::opengl_scene &renderer) {
   data.select_terrain(true, true, true);
   flanker::simulation::mission_runtime demo{data, flanker::load_dos_demo(directory), true};
@@ -264,6 +321,7 @@ int main(int argc, char const *const *argv) {
     if(argc > 1) {
       auto const directory{std::filesystem::path{argv[1]}};
       game_data data{directory};
+      check_tarantul_railings(data, renderer);
       check_demo_runway(data, directory, renderer);
       data.select_terrain(false, true);
       std::filesystem::path missions;

@@ -238,7 +238,7 @@ void framebuffer::copy_span(size_t at, framebuffer const &source, size_t from, s
   }
 }
 
-void framebuffer::polygon(draw_command const &command) {
+void framebuffer::polygon(draw_command const &command, std::vector<mesh_span> *const mesh_spans) {
   /// Preserve the original inclusive edge coverage and pattern address phase.
   if(command.points.size() < 2) {
     return;
@@ -312,6 +312,8 @@ void framebuffer::polygon(draw_command const &command) {
   });
   int y{std::max(ymin, 0)};
   int last{std::min(ymax, height - 1)};
+  int const mesh_scale{command.mesh ? mesh_pixel_size() : 1};
+  int const mesh_pitch{command.mesh ? (width + mesh_scale - 1) / mesh_scale : 0};
   std::vector<edge> active;
   std::vector<edge> pending;
   for(auto const &value : edges) {
@@ -360,6 +362,25 @@ void framebuffer::polygon(draw_command const &command) {
           auto const chunk{std::min(written, count - written)};
           std::memcpy(pixels.data() + begin + written, pixels.data() + begin, chunk);
           written += chunk;
+        }
+        continue;
+      }
+      if(command.mesh) {
+        // Sample the DOS 4x4 screen at its original scale. At 4K each dot
+        // covers several pixels, and the polygon edges retain full resolution.
+        int const row{y / mesh_scale};
+        uint8_t const bits{static_cast<uint8_t>(command.pattern[row & 3] & 15)};
+        if(bits) {
+          for(int x{x0}, column{x0 / mesh_scale}; x <= x1; ++column) {
+            int const end{std::min(x1 + 1, (column + 1) * mesh_scale)};
+            if(bits & (1U << ((row * mesh_pitch + column) & 3))) {
+              fill(static_cast<size_t>(y * width + x), static_cast<size_t>(end - x), command.colour);
+              if(mesh_spans) {
+                mesh_spans->push_back({x, end, y});
+              }
+            }
+            x = end;
+          }
         }
         continue;
       }
@@ -529,9 +550,10 @@ uint8_t framebuffer::ground_detail_colour(point2s const position) const {
   return static_cast<uint8_t>(underneath == 220 || underneath == 226 ? 7 : 0);
 }
 
-void framebuffer::draw(std::span<draw_command const> const commands, std::vector<uint8_t> *const ground_colours) {
-  if(ground_colours) {
-    ground_colours->clear();
+void framebuffer::draw(std::span<draw_command const> const commands, scene_samples *const samples) {
+  if(samples) {
+    samples->ground_colours.clear();
+    samples->mesh_spans.clear();
   }
   if(std::ranges::any_of(commands, [](auto const &c){return c.shadow == shadow_layer::shadow;})) {
     shadow_receivers.assign(pixels.size(), 1);
@@ -547,9 +569,13 @@ void framebuffer::draw(std::span<draw_command const> const commands, std::vector
       }
       break;
     case drawing_kind::fill:
-      polygon(command);
+      polygon(command, samples && command.mesh ? &samples->mesh_spans.emplace_back() : nullptr);
       break;
     case drawing_kind::line:
+      if(command.mesh) {
+        mesh_outline(command.points, [&](point2s a, point2s b){line(a, b, command.colour);});
+        break;
+      }
       for(size_t i{1}; i < command.points.size(); ++i) {
         line(command.points[i - 1], command.points[i], command.colour);
       }
@@ -566,8 +592,8 @@ void framebuffer::draw(std::span<draw_command const> const commands, std::vector
       if(!command.ground_marks.empty()) {
         auto const &first{command.ground_marks.front()};
         uint8_t const colour{ground_detail_colour({first[1], first[2]})};
-        if(ground_colours) {
-          ground_colours->push_back(colour);
+        if(samples) {
+          samples->ground_colours.push_back(colour);
         }
         for(auto const &mark : command.ground_marks) {
           if(mark[0] < 1) {

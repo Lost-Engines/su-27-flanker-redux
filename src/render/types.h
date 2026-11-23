@@ -83,6 +83,7 @@ struct draw_command {
   std::vector<vector3s> ground_marks;
   std::array<std::array<uint8_t, 16>, 8> ground_bitmaps{};
   std::vector<uint8_t> shades;                                                 // Alternate backend: one palette colour per vertex.
+  bool mesh{false};                                                            // Outlined SSH panels with a transparent pixel pattern.
   bool radial{false};                                                          // Blast plume: opaque centre fading to transparent edges in GL.
 };
 

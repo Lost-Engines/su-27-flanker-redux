@@ -150,9 +150,10 @@ void opengl_scene::draw(framebuffer &target, std::span<draw_command const> comma
   auto const &palette{target.scene_palette};
   // Keep the indexed sample semantics, but draw the software commands in one
   // batch. In particular, the shadow receiver mask must span the whole scene.
-  std::vector<uint8_t> ground_colours;
-  target.draw(commands, &ground_colours);
+  scene_samples samples;
+  target.draw(commands, &samples);
   size_t ground_index{0};
+  size_t mesh_index{0};
   bool native_projection{false};
   bool blending{false};
   bool stippling{false};
@@ -250,7 +251,32 @@ void opengl_scene::draw(framebuffer &target, std::span<draw_command const> comma
       }
       current_shadow = shadow;
     }
-    if(c.kind == drawing_kind::fill) {
+    if(c.mesh) {
+      if(c.kind == drawing_kind::fill) {
+        auto const &spans{samples.mesh_spans.at(mesh_index++)};
+        if(spans.empty()) {
+          continue;
+        }
+        pipeline(false);
+        ink(c.colour);
+        glBegin(GL_QUADS);
+        for(auto const &[x0, end, y] : spans) {
+          glVertex2i(x0, y);
+          glVertex2i(end, y);
+          glVertex2i(end, y + 1);
+          glVertex2i(x0, y + 1);
+        }
+        glEnd();
+      } else {
+        pipeline(false);
+        glBegin(GL_LINES);
+        target.mesh_outline(c.points, [&](point2s a, point2s b){
+          pixel(a[0] + target.origin[0], a[1] + target.origin[1], c.colour);
+          pixel(b[0] + target.origin[0], b[1] + target.origin[1], c.colour);
+        });
+        glEnd();
+      }
+    } else if(c.kind == drawing_kind::fill) {
       if(auto p=prepare_opengl_polygon(c, target.width, target.height, target.origin)) {
         pipeline(true, p->blend, p->stipple, p->smooth);
         if(p->stipple && (!have_mask || current_mask != p->mask)) {
@@ -305,7 +331,7 @@ void opengl_scene::draw(framebuffer &target, std::span<draw_command const> comma
         if(!c.ground_marks.empty()) {
           pipeline(false);
           point_size(1);
-          uint8_t const index{ground_colours.at(ground_index++)};
+          uint8_t const index{samples.ground_colours.at(ground_index++)};
           for(auto p : c.ground_marks) {
             if(p[0] < 1) {
               glBegin(GL_POINTS);

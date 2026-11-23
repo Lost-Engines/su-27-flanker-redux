@@ -56,6 +56,30 @@ def restore_model_clocks(content, commands):
         struct.pack_into('<H', result, offset, restored)
     return bytes(result)
 
+def restore_tarantul_railings(content):
+    # In DOS 1.1 these same vertices form two-sided, outlined screens. The
+    # SCE face records have room for the DOS material without moving a pointer.
+    result = bytearray(content)
+
+    def pointer(offset):
+        return struct.unpack_from('<H', content, offset)[0] - 4
+
+    def paint(node, faces, original, ink, pattern):
+        table = pointer(node + 19)
+        for index in faces:
+            face = pointer(table + 2 + 2 * index)
+            if content[face] != 2 or struct.unpack_from('<HH', content, face + 5) != (original, 0xffff):
+                raise ValueError(f'unexpected Tarantul material on node {node:#x}, face {index}')
+            result[face] = 3
+            struct.pack_into('<4H', result, face + 5, ink, 0xffff, ink, pattern)
+
+    paint(0, range(58, 61), 0x490f, 8, 3)          # Hull railings
+    paint(0x1053, range(135, 146), 0x490f, 8, 3)   # Superstructure railings
+    for faces in (range(2, 4), range(6, 10), range(14, 22), range(25, 31)):
+        paint(0x553a, faces, 0x4d0f, 7, 3)         # Mast lattice
+    paint(0x553a, range(22, 25), 0x4000, 0, 7)    # Mast crossbars
+    return bytes(result)
+
 # RGB immediates in FSIM.LBB's map-palette constructor at 0x434e50.
 MAP_COLOUR_OFFSETS = (
     0xcf6,0xcfb,0xd00,0xcf6,0xcfb,0xd00,0xcf6,0xcfb,0xd00,0xcf6,0xcfb,0xd00,
@@ -209,6 +233,9 @@ def collect(source: Path, dos_demo: Path) -> dict[str, bytes]:
             if directory == 'models' and member in MODEL_CLOCKS:
                 add(f'{directory}/{member}', restore_model_clocks(content, MODEL_CLOCKS[member]), name,
                     'restore DOS dish or propeller animation commands', member=member, source_sha256=sha(content))
+            elif directory == 'models' and member == 'katersm4.ssh':
+                add(f'{directory}/{member}', restore_tarantul_railings(content), name,
+                    'restore DOS Tarantul-2 railing and mast materials', member=member, source_sha256=sha(content))
             else:
                 add(f'{directory}/{member}', content, name, 'extract member', member=member)
     add('cockpit/loading.img', loading_image(sources['SU27.PCX']), 'SU27.PCX', 'decode PCX into indexed IMG')

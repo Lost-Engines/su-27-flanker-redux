@@ -44,6 +44,10 @@ indices but changed seven rotation commands to fixed angles. The converter
 restores those seven command words in the 1.5 models. The Tu-95C shares
 its propeller assembly with the Tu-95.
 
+The Tarantul-2 (`katersm4.ssh`) has the same railing and mast geometry in DOS
+1.1 and SCE 1.5. SCE painted those panels solid. Redux restores the DOS outlines,
+colours and transparent fill patterns on 14 railing panels and 23 mast panels.
+
 Four supplied HMASP bonus missions had accidental LF-to-CRLF conversion applied
 to their binary data. Conversion reverses that damage for the four known source
 hashes, checks the exact inverse, and records both hashes. The original media is
