@@ -105,6 +105,9 @@ auto mission_editor::enabled(int const id) const->bool {
   case 32724:
     return debrief_available;
   case 32720:
+  case 32721:
+    return !scenario.recording.empty() || !scenario.aircraft.empty() ||
+      std::ranges::any_of(scenario.records, [](auto const &r){return r.kind == 2;});
   case 32855:
     return std::ranges::any_of(scenario.aircraft, [](auto const &a){
       return a.skills[0] == 4;
@@ -369,12 +372,6 @@ void mission_editor::command(int const id) {
       break;
     }
     validate();
-    if(std::ranges::none_of(scenario.aircraft, [](auto const &a){
-      return a.skills[0] == 4 && !a.route.empty();
-    })) {
-      message("Start flight", "Select an aircraft and set its leader to Me before starting a flight.");
-      break;
-    }
     next = id == 32721 ? action::record : action::fly;
     break;
   case 32722:
@@ -816,7 +813,7 @@ auto mission_editor::hidden_object(mission_record const &r) const->bool {
     return true;
   }
   binary_view const b{r.payload};
-  if(b.read<uint16_t>(0) & 32) {
+  if(b.read<uint16_t>(0) & (32 | 128)) {
     return true;
   }
   auto const &vis{side_hidden.at(std::min<size_t>(4, r.payload[2]))};
@@ -889,13 +886,18 @@ void mission_editor::draw_map(framebuffer &target) {
       }
     }
   }};
-  for(size_t i{0}; i < scenario.aircraft.size(); ++i) {
+  auto boxed_symbol{[&](point2s point, int resource, uint8_t ink){
+    symbol(point, 197, ink);
+    symbol(point, 194, gui::black);
+    symbol(point, resource, gui::black);
+  }};
+  auto draw_flight{[&](size_t i){
     auto const &a{scenario.aircraft[i]};
     if(placing_aircraft && !aircraft_placed && i == aircraft) {
-      continue;
+      return;
     }
     if((a.flags & 32) || side_hidden.at(std::min<size_t>(4, a.side))[0]) {
-      continue;
+      return;
     }
     bool const selected{selection_kind == 1 && i == aircraft};
     uint8_t const colour{static_cast<uint8_t>(settings ? settings->side_colours.at(a.skills[0] == 4 ? 5U : std::min<size_t>(4, a.side)) : 232)};
@@ -919,9 +921,7 @@ void mission_editor::draw_map(framebuffer &target) {
       auto const action{a.route[j].command};
       uint8_t const ink{selected && j == waypoint_index ? route_colour : colour};
       if(action == 1 || action == 2) {
-        symbol(point, 197, ink);
-        symbol(point, 194, gui::black);
-        symbol(point, action == 1 ? 199 : 204, gui::black);
+        boxed_symbol(point, action == 1 ? 199 : 204, ink);
       } else if(selected) {
         symbol(point, action >= 3 && action <= 6 ? 196 : 198, ink);
         symbol(point, action >= 3 && action <= 6 ? 175 : 176, gui::black);
@@ -938,47 +938,67 @@ void mission_editor::draw_map(framebuffer &target) {
     if(selected && waypoint_index < a.route.size()) {
       waypoint(waypoint_index);
     }
-  }
-  auto const list{objects()};
-  for(size_t j{0}; j < list.size(); ++j) {
-    auto const &r{scenario.records[list[j]]};
-    if(r.kind != 2 && r.kind != 12) {
-      continue;
-    }
+  }};
+  auto draw_object{[&](mission_record const &r, size_t j){
     if(hidden_object(r)) {
-      continue;
+      return;
     }
-    size_t const at{r.kind == 12 ? 1U : 4U};
     binary_view const b{r.payload};
-    if(r.kind == 2 && r.payload[3] != 255) {
-      for(auto const &unit : catalogue.objects) {
-        if(!(unit.flags & 7) || unit.type != r.payload[3]) {
+    bool const selected{selection_kind == 2 && j == object};
+    if(r.kind == 12) {
+      auto point{project({b.read<int32_t>(1), 0, b.read<int32_t>(9)})};
+      // The DOS flag marks the target at the foot of its pole.
+      point[0] += 1;
+      point[1] -= 8;
+      size_t const colour{selected ? 6U : r.payload[0] ? 9U : 8U};
+      symbol(point, 195, settings ? settings->side_colours[colour] : 224);
+      return;
+    }
+    auto const centre{project({b.read<int32_t>(4), 0, b.read<int32_t>(12)})};
+    size_t const side{std::min<size_t>(4, r.payload[2])};
+    uint8_t const ink{settings ? settings->side_colours[selected ? 6U : side] : uint8_t{221}};
+    if(r.payload[3] == 255) {
+      // Scenery placed by the editor shares one pictogram (symbol 56).
+      boxed_symbol(centre, catalogue.map_bitmaps[56], ink);
+      return;
+    }
+    auto const unit{std::ranges::find_if(catalogue.objects, [&](auto const &u){
+      return (u.flags & 7) && u.type == r.payload[3];
+    })};
+    if(unit != catalogue.objects.end()) {
+      auto const &vis{side_hidden[side]};
+      for(int ring{0}; ring < 2; ++ring) {
+        uint32_t const range{ring ? unit->threat : unit->detection};
+        if(!range || vis[static_cast<size_t>(7 + ring)]) {
           continue;
         }
-        auto const centre{project({b.read<int32_t>(4), 0, b.read<int32_t>(12)})};
-        auto const &vis{side_hidden.at(std::min<size_t>(4, r.payload[2]))};
-        for(int ring{0}; ring < 2; ++ring) {
-          uint32_t const range{ring ? unit.threat : unit.detection};
-          if(!range || vis[static_cast<size_t>(7 + ring)]) {
-            continue;
-          }
-          double const radius{static_cast<double>(range) * 32 * 321 / std::max(1, eye[1])};
-          if(radius > 10000) {
-            continue;
-          }
-          for(int n{0}; n < 180; ++n) {
-            double const a{n * 3.141592653589793 / 90};
-            int const px{static_cast<int>(centre[0] + radius * std::cos(a))};
-            int const py{static_cast<int>(centre[1] + radius * std::sin(a))};
-            if(px >= 0 && px < map.width && py >= 0 && py < map.height) {
-              p.fill({px + map_x, py + map_y, 1, 1}, ring ? 12 : 14);
-            }
+        double const radius{static_cast<double>(range) * 32 * 321 / std::max(1, eye[1])};
+        if(radius > 10000) {
+          continue;
+        }
+        for(int n{0}; n < 180; ++n) {
+          double const a{n * 3.141592653589793 / 90};
+          int const px{static_cast<int>(centre[0] + radius * std::cos(a))};
+          int const py{static_cast<int>(centre[1] + radius * std::sin(a))};
+          if(px >= 0 && px < map.width && py >= 0 && py < map.height) {
+            p.fill({px + map_x, py + map_y, 1, 1}, ring ? 12 : 14);
           }
         }
-        break;
       }
+      boxed_symbol(centre, catalogue.map_bitmaps.at(unit->symbol), ink);
     }
-    marker(project({b.read<int32_t>(at), 0, b.read<int32_t>(at + 8)}), settings ? settings->side_colours.at(j == object && selection_kind == 2 ? 6U : r.kind == 12 ? r.payload[0] ? 9U : 8U : std::min<size_t>(4, r.payload[2])) : 221, 3);
+  }};
+  // The DOS planner paints overlapping flights and units in mission-file order.
+  size_t flight{0}, object_number{0};
+  for(auto const &r : scenario.records) {
+    if(r.kind == 1 && flight < scenario.aircraft.size()) {
+      draw_flight(flight++);
+    } else if(r.kind == 2 || r.kind == 8 || r.kind == 12) {
+      draw_object(r, object_number++);
+    }
+  }
+  while(flight < scenario.aircraft.size()) {
+    draw_flight(flight++);
   }
 }
 void mission_editor::draw(framebuffer &target) {

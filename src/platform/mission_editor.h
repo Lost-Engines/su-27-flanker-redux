@@ -97,7 +97,7 @@ private:
   bool planning_toolbar{true};
   bool standard_toolbar{true};
   bool status_bar{true};
-  std::array<bool, 9> hidden{false, false, false, false, false, false, true, false, false};
+  std::array<bool, 9> hidden{false, false, false, false, false, false, true, true, true};
   std::array<std::array<bool, 9>, 5> side_hidden{};
   auto hidden_object(mission_record const &record) const->bool;
   std::optional<std::array<int, 2>> pan_from;

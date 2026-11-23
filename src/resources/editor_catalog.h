@@ -39,5 +39,6 @@ public:
   explicit editor_catalog(data_tables const &image);
   std::array<editor_aircraft, 40> aircraft;
   std::array<editor_object, 363> objects;
+  std::array<uint32_t, 60> map_bitmaps;
 };
 } // namespace flanker

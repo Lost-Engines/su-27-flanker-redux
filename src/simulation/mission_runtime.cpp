@@ -261,9 +261,8 @@ void mission_runtime::implementation::populate(bool const client) {
   while(flight_index < scenario.aircraft.size()) {
     spawner.prepare(e.allocate(26), scenario.aircraft[flight_index++]);
   }
-  e.put<uint32_t>(0x465978, 0x51ae94);
-  e.put<uint32_t>(0x46596c, 0x51ae94);
-  e.put<uint32_t>(0x465970, 0x51ae94);
+  // The camera table starts in Outside. Spawning a player selects the cockpit.
+  e.put<uint32_t>(0x465970, e.get<uint32_t>(0x46596c));
   e.put<int16_t>(0x48149e, 176);
   e.put<uint8_t>(0x4659b0, 1);
   head.select(0);
@@ -272,6 +271,8 @@ void mission_runtime::implementation::populate(bool const client) {
     e.put<uint8_t>(0x484e46 + j, std::array<int, 5>{7, 13, 14, 12, 3}[j]);
   }
   e.put<uint8_t>(0x4cfe4b, 2);
+  // Establish the opening view before the first scheduled flights take off.
+  find_observer_subject();
   if(!online || online->slot) {
     tasks.advance();
   }

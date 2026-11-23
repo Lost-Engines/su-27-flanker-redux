@@ -42,8 +42,7 @@ void map_checks(flanker::game_data const &data, std::filesystem::path const &ass
   auto const palette{editor.palette()};
   std::array<flanker::gui::rectangle, 4> const regions{{{260, 296, 21, 21}, {309, 239, 21, 21}, {315, 318, 15, 14}, {346, 294, 15, 15}}};
   std::array<uint64_t, 4> const hashes{0xc4d0f4c222c37052ULL, 0xbb3c46c075a1e966ULL, 0x54f535f281963a4dULL, 0xdcd5104df8cbdcb0ULL};
-  for(size_t i{0}; i < regions.size(); ++i) {
-    auto const r{regions[i]};
+  auto region_hash{[&](flanker::gui::rectangle r){
     uint64_t hash{14695981039346656037ULL};
     for(int y{r.y}; y < r.y + r.height; ++y) {
       for(int x{r.x}; x < r.x + r.width; ++x) {
@@ -53,7 +52,10 @@ void map_checks(flanker::game_data const &data, std::filesystem::path const &ass
         }
       }
     }
-    require(hash == hashes[i], "map marker pixels differ from the original DOS capture");
+    return hash;
+  }};
+  for(size_t i{0}; i < regions.size(); ++i) {
+    require(region_hash(regions[i]) == hashes[i], "map marker pixels differ from the original DOS capture");
   }
   // Sample the whole map as well: correct route coordinates alone cannot catch
   // distant terrain disappearing when narrowed to the flight renderer's range.
@@ -136,6 +138,32 @@ void map_checks(flanker::game_data const &data, std::filesystem::path const &ass
   editor.command(611);
   editor.draw(frame);
   require(std::equal(map.begin() + 16 * 640, map.end(), frame.pixels.begin() + 16 * 640), "100% map button did not restore the original map extent");
+  editor.open(assets / "mission/general1.mis");
+  editor.draw(frame);
+  capture("map-general1");
+  // The DOSBox map contains crowded ship, airfield and vehicle markers and two target flags.
+  auto const observer_map{region_hash({56, 16, 584, 464})};
+  require(observer_map == 0x1d5549b5a9d49761ULL, "GENERAL1 map differs from DOS");
+  editor.command(32718);
+  auto *display{editor.active_dialog()};
+  require(display && !display->get(3014).checked && !display->get(3015).checked, "range rings enabled by default");
+  display->get(3014).checked = display->get(3015).checked = true;
+  display->set_focus(1);
+  flanker::gui::input accept;
+  accept.keys = {GLFW_KEY_ENTER};
+  editor.update(accept);
+  editor.draw(frame);
+  require(std::ranges::find(frame.pixels, 12) != frame.pixels.end() &&
+          std::ranges::find(frame.pixels, 14) != frame.pixels.end(), "enabling the range overlays did not draw both rings");
+  flanker::gui::input fly;
+  fly.clicked = true;
+  fly.x = 41;
+  fly.y = 47;
+  require(editor.update(fly) == mission_editor::action::fly, "Fly button rejected the observer mission");
+  fly = {};
+  fly.ctrl = true;
+  fly.keys = {GLFW_KEY_F};
+  require(editor.update(fly) == mission_editor::action::fly, "Ctrl+F rejected the observer mission");
   std::cout << "DOS map placement and waypoint interactions passed\n";
 }
 

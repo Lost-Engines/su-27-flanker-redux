@@ -259,9 +259,14 @@ void flight_view::camera_world(simulation::detail::world_state const &e) {
   c.lookup = [&e](int16_t id){return id ? e.find(id) : e.get<uint32_t>(0x51ae7c);};
   auto const followed{e.get<uint32_t>(0x51ae7c)};
   if(followed != followed_actor) {
+    // The opening Outside view keeps its subject as scheduled aircraft join.
+    if(camera_mode == flight_camera::outside && followed_actor == subject_address &&
+       !e.get<uint32_t>(0x462428) && followed) {
+      c.reference(0x484dc8, followed);
+    }
     followed_actor = followed;
     c.put<uint32_t>(0x51ae7c, followed);
-    if(camera_mode == flight_camera::cockpit) {
+    if(camera_mode == flight_camera::cockpit && followed != subject_address) {
       select(flight_camera::outside);
     } else {
       camera_changed = true;
@@ -287,7 +292,7 @@ void flight_view::update_camera(flight::player_telemetry const &p, int32_t const
     c.put<uint32_t>(subject_address + 0x87, p.visuals.actor_flags | 0x8000);
     c.put<uint8_t>(subject_address + 18, p.visuals.side);
   }
-  c.put<uint8_t>(0x4643fc, p.visuals.side);
+  c.put<uint8_t>(0x4643fc, world ? world->get<uint8_t>(0x4643fc) : p.visuals.side);
   c.put(0x462b70, tick);
   bool const compatibility{world && world->get<uint8_t>(0x462b9c)};
   c.put(0x462b90, compatibility || sub_tick ? tick - 1 : tick);
@@ -366,7 +371,7 @@ void flight_view::draw(framebuffer &target, simulation::mission_runtime &mission
     light_initialised = false;
     return;
   }
-  if(camera_mode == flight_camera::launch_clock || !mission.player_present()) {
+  if(camera_mode == flight_camera::launch_clock || (!mission.player_present() && !mission.world().get<uint32_t>(0x51ae7c))) {
     target.clear(0);
     colours = detail::map_palette(data);
     overlay.resize(640, 480);

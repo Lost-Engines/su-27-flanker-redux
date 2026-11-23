@@ -60,6 +60,37 @@ int main(int argc, char **argv) {
         throw format_error{message};
       }
     }};
+    {
+      auto const general{decode_mission(read_file(std::filesystem::path{argv[1]} / "mission/general1.mis"))};
+      flanker::simulation::mission_runtime observer{data, general};
+      flight_view outside{data};
+      auto const &camera{flight_view_probe::state(outside)};
+      auto subject{[&]{
+        return camera.get<uint32_t>(observer.world().get<uint32_t>(0x465970) + 8);
+      }};
+      auto press{[&](uint32_t code){
+        observer.key(code);
+        observer.key(code | 128U);
+        for(auto const &event : observer.take_events()) {
+          outside.event(event);
+        }
+        outside.draw(frame, observer);
+      }};
+      outside.draw(frame, observer);
+      check(!observer.player_present() && outside.selected() == flight_camera::outside, "observer mission did not open in Outside");
+      check(subject() && data.registry.at(camera.get<uint16_t>(subject() + 0x7f)) == "katersm4", "GENERAL1 did not open on the Tarantul-2");
+      check(camera.get<uint8_t>(0x4643fc) == general.header[10], "observer camera lost the mission side");
+      press(0x3e);
+      check(outside.selected() == flight_camera::ground && subject() && (camera.get<uint32_t>(subject() + 0x87) & 0x800), "observer F4 did not show a ground unit");
+      press(0x42);
+      check(outside.selected() == flight_camera::ships && subject() && (camera.get<uint32_t>(subject() + 0x87) & 0x200), "observer F8 did not show a ship");
+      press(0x3c);
+      auto const first{subject()};
+      press(0x3c);
+      check(outside.selected() == flight_camera::outside && first && subject() && first != subject(), "observer F2 did not cycle subjects");
+      press(0x3b);
+      check(outside.selected() == flight_camera::outside && !observer.player_present(), "observer F1 entered a cockpit");
+    }
     auto const events{[&]{
       for(auto const &event : run.take_events()) {
         view.event(event);

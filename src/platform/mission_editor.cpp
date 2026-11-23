@@ -43,6 +43,7 @@ mission_editor::mission_editor(game_data const &data, mission source, bool const
     scenario.header = editor::default_header();
     scenario.records.push_back(editor::default_weather(data.trigonometry));
   }
+  side_hidden.fill(hidden);
   terrain.editor_map = true;
   original = scenario;
   menus.enabled = [this](int id){return enabled(id);};
@@ -54,7 +55,7 @@ mission_editor::mission_editor(game_data const &data, mission source, bool const
 auto mission_editor::palette() const->std::array<rgb, 256> {
   auto colours{detail::map_palette(data)};
   // The DOS planner loads these into six-bit VGA DAC registers.
-  auto dac{[](uint8_t const v){return static_cast<uint8_t>(((v >> 2) * 255 + 31) / 63);}};
+  auto dac{[](uint8_t const v){return static_cast<uint8_t>((v & 0xfc) | (v >> 6));}};
   for(auto &c : colours) {
     c = {dac(c.red), dac(c.green), dac(c.blue)};
   }
