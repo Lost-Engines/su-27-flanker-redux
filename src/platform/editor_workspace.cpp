@@ -1179,7 +1179,7 @@ void mission_editor::draw_preview(framebuffer &target) {
   model_renderer renderer{data, view};
   renderer.globals[0] = 1;
   renderer.flags = 1;
-  renderer.draw(name, transform, {}, 0, true);
+  renderer.draw_preview(name, transform, static_cast<uint32_t>(preview_time * 16));
   preview.draw(renderer.commands);
   auto const rgba{preview.rgba(palette())};
   preview.colour_pixels = rgba;

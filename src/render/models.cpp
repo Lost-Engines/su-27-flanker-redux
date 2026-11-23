@@ -5,6 +5,7 @@
 #include <utility>
 #include "math/attitude.h"
 #include "render/clip.h"
+#include "simulation/detail/presentation.h"
 
 namespace flanker {
 namespace {
@@ -66,6 +67,17 @@ model_renderer::model_renderer(game_data const &data, view_context view)
   : view{std::move(view)},
     data{data},
     colours{data.image} {
+}
+
+void model_renderer::draw_preview(std::string const &name, model_transform const &transform, uint32_t const tick) {
+  simulation::detail::animate_parameters(globals, tick);
+  std::vector<int16_t> parameters;
+  if(name == "tu95" || name == "tu95c" || name == "tu142") {
+    // Use the moving propeller rows in the inspector. Flight supplies its own aircraft state.
+    parameters = data.models.at(name).nodes.at(0).parameters;
+    parameters.at(0) |= 16;
+  }
+  draw(name, transform, parameters, 0, true);
 }
 
 void model_renderer::reset() {
