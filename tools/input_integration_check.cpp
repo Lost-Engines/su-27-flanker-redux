@@ -65,6 +65,15 @@ int main(int argc, char **argv) {
     for(int i{0}; i < 128; ++i) {
       run.step();
     }
+    // The comma key sets the same look-left bit as the joystick hat.
+    key(run, GLFW_KEY_COMMA);
+    for(int i{0}; i < 8; ++i) {
+      run.step();
+    }
+    key(run, GLFW_KEY_COMMA, true);
+    check(run.world().get<int16_t>(0x4631a0) == -320, "hat input did not turn the cockpit view left");
+    key(run, GLFW_KEY_KP_5);
+    key(run, GLFW_KEY_KP_5, true);
     flight_view view{data};
     framebuffer frame;
     check(flanker::instruments::control_position(run.world()).empty(), "control display enabled by default");

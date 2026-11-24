@@ -443,7 +443,10 @@ void camera_state::outside_frame(uint32_t const c) {
     command(0);
   } else if(!p || !(u(p + 0x87) & 0x8000)) {
     if(p && !get(0x4643e0)) {
-      int const duration{actor_class(p) == 0x3007 && (get<uint8_t>(u(p + 0xc6) + 0x44) & 16) ? 48 : 288};
+      // The September DOS camera (0x2a554) holds every retired subject for 288 ticks.
+      bool const brief_hold{!data.uses_dos_demo_assets() && actor_class(p) == 0x3007
+        && (get<uint8_t>(u(p + 0xc6) + 0x44) & 16)};
+      int const duration{brief_hold ? 48 : 288};
       put(0x4643e0, int64_t{get(0x462b70)} + duration);
       command(0);
     } else if(!p || narrow16(int64_t{get(0x4643e0)} - get(0x462b70)) <= 0) {

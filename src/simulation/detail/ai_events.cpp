@@ -371,6 +371,15 @@ void ai_aircraft::handle_event(actor_event const &event) {
   case 9:
     {
     auto const flags{get<uint16_t>(0x17b)};
+    if(e.dos_demo) {
+      // DOS 0x38988 accepts a rejoin as soon as the wingman is detached.
+      if(!(flags & 2)) {
+        reset_task();
+        put(0x242, 4);
+        put<uint16_t>(0x17b, flags | 2U);
+      }
+      return;
+    }
     if(flags & 2) {
       message((flags & 24) ? 8 : 7);
       return;

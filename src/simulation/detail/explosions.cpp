@@ -54,7 +54,12 @@ void explosion_system::explode(uint32_t const source, vector3i &position, uint32
         e.set_vector(position_address, position);
       }
     }
-    stationary(e.get<uint32_t>(source) == 0x45e4b0 ? 0x106 : 0x10c, position, 216, power < 1500 ? divide(power * 16384, 1500) : 0);
+    if(e.dos_demo) {
+      // DOS 0x14fa5 uses EXPL_06 for the flash and sizes it from the effect radius.
+      stationary(0x10c, position, 224, radius < 75 ? divide(radius * 16384, 75) : 0);
+    } else {
+      stationary(e.get<uint32_t>(source) == 0x45e4b0 ? 0x106 : 0x10c, position, 216, power < 1500 ? divide(power * 16384, 1500) : 0);
+    }
     break;
   case 6:
     sample = 14;
@@ -77,7 +82,7 @@ void explosion_system::explode(uint32_t const source, vector3i &position, uint32
     {
     sample = 14;
     auto const extent{e.get<int16_t>(0x480330 + e.get<uint32_t>(source + 0x7f) * 2)};
-    auto const scale{extent < 1921 ? extent * 4 : 0};
+    auto const scale{e.dos_demo ? extent * 8 : (extent < 1921 ? extent * 4 : 0)};
     stationary(0x10a, e.vector<int32_t>(source + 0x25), 304);
     if(e.get(source + 0x83) < 1) {
       moving(0x112, source, e.vector(source + 0x95), 24, -1, scale);

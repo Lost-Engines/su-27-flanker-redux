@@ -62,11 +62,37 @@ with the DOS video frame. Its `Clm` column reads −21 degrees, the angle of
 the missile's path.
 The fourth launch is at 7:23.
 
-The recorded camera commands, daylight, cockpit instruments, takeover and
-independent flight-model selection have their own checks. Some background
-aircraft still follow different paths. One Su-25 releases its store about
-5.6 seconds late, and the camera cycles through different objects during parts
-of the flybys around 5:40 and 10:25. Redux uses the retail cockpit and models.
+The 1:43 cockpit shot follows the recorded head movement to the left and down,
+then back to centre. Redux draws the retail cockpit with the selected palette.
+At native resolution the DOS palette gives the daytime HUD bright green ink
+and the instrument faces their original grey.
+
+At 5:30 the outside camera picks up the player's wingman after his rejoin
+order. His speed and position match the DOS trace on that cut. The next
+sequence includes a 9M330. Its last position stays on screen until the
+recording cycles back to the player, then to an X35 and an F-15. The demo
+returns to that F-15 at 10:19 and cycles past the other three in the formation.
+On the landing roll the tower keeps its zoom when it changes position. The
+test checks the new tower coordinates and both zoom settings.
+
+Several differences are visible in the two fights. The first F-16 sheds its
+four pieces four seconds later in Redux. The demo's impact flash and initial
+fragment spread are reproduced, but the time of breakup depends on the damage
+the aircraft has taken. In the second fight the MiG survives its second hit
+in DOS and takes fatal damage on that hit in Redux. By 7:12 the DOS camera
+can still see a burst from an aircraft Redux has already removed.
+
+At 7:33 the other MiG drops chaff and two flares in Redux. Both games draw a
+delay from the same range when the first launch message arrives. DOS draws
+172 ticks and the next launch resets the timer before it expires. Redux
+draws 116 ticks and releases the decoys one tick before that next message.
+The cockpit display then switches its track to the chaff.
+
+The 9M330 expires about four seconds earlier in Redux. At 5:56 both local
+radar scans are empty. Seven reported contacts agree on screen, and Redux
+has two additional reports for friendly Su-25s. One Su-25 releases its store
+about 5.6 seconds late. Another survives long enough to appear after the
+four F-15s in the later camera cycle.
 
 ## Actual window presentation
 

@@ -41,7 +41,12 @@ void ejection_actor::initialise(uint32_t const parent, vector3i const &offset, i
   for(uint32_t j{0}; j < 3; ++j) {
     e.put(a + 0xad + j * 4, velocity[j] * 16384);
   }
-  if(follows_player(e, parent)) {
+  if(e.dos_demo) {
+    // DOS 0x32222 hides other aircraft's seats and pilots from the camera cycle.
+    if(parent != e.get<uint32_t>(0x51ae7c)) {
+      e.put<uint32_t>(a + 0x87, e.get<uint32_t>(a + 0x87) & ~0x30U);
+    }
+  } else if(follows_player(e, parent)) {
     e.put<uint32_t>(a + 0x87, e.get<uint32_t>(a + 0x87) | 0x30);
   }
   e.set_basis(a + 0x31, basis);

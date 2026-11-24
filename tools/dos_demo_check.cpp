@@ -6,6 +6,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include "render/flight_view.h"
 #include "resources/recording.h"
 #include "simulation/mission_runtime.h"
@@ -85,6 +86,17 @@ uint32_t check_x35_launch(flanker::simulation::mission_runtime const &run, flank
     }
   }
   throw std::runtime_error{std::format("friendly Su-27 missed its X35 launch at tick {}", run.ticks())};
+}
+uint32_t active_model(flanker::simulation::mission_runtime const &run, flanker::game_data const &data,
+                      std::string_view const name) {
+  auto const &w{run.world()};
+  for(auto actor{w.get<uint32_t>(0x482450)}; actor; actor = w.get<uint32_t>(actor + 8)) {
+    auto const model{data.registry.find(w.get<uint16_t>(actor + 0x7f) & 511)};
+    if(model != data.registry.end() && model->second == name) {
+      return actor;
+    }
+  }
+  throw std::runtime_error{std::format("no active {} at tick {}", name, run.ticks())};
 }
 void sample_player(flanker::simulation::mission_runtime const &run, uint64_t &trajectory) {
   auto const &w{run.world()};
@@ -168,7 +180,18 @@ int main(int const argc, char const *const *const argv) {
   view.draw(frame, run);
   auto const sky{view.palette()[frame.pixels[320]]};
   check(sky.blue > 80 && sky.green > 80, "elapsed-time demo rendered as midnight");
-  uint32_t su25{0}, x35{0};
+  // Native daytime dial face, printed scale and HUD ink at 640x480.
+  check(frame.pixels[403 * 640 + 158] == 22 && frame.pixels[403 * 640 + 152] == 15,
+    "DOS palette coloured the gauge face or scale with the hillside ramp");
+  size_t hud_green{0};
+  for(int y{48}; y < 290; ++y) {
+    auto const row{std::span{frame.pixels}.subspan(y * 640 + 191, 252)};
+    hud_green += static_cast<size_t>(std::count(row.begin(), row.end(), uint8_t{10}));
+  }
+  check(hud_green > 400, "missing bright green DOS HUD");
+  uint32_t su25{0}, x35{0}, sam{0}, first_f15{0};
+  std::array<uint32_t, 4> f15_views{};
+  constexpr std::array f15_cuts{10013, 10021, 10025, 10030};
   auto next_launch{x35_launches.begin()};
   flanker::bitmap_font const hdd_font{data.cockpit_resources.at("font8x8.fnt")};
   size_t camera_events{0};
@@ -191,12 +214,20 @@ int main(int const argc, char const *const *const argv) {
       }
       int32_t const now{run.ticks()};
       bool const missile_chase{now >= 6336 && now <= 6448};
-      if(cut || missile_chase || (now <= 6160 && now % 8 == 0 && view.selected() == flight_camera::cockpit)) {
+      bool const outside_flyby{now >= 5332 && now <= 5548};
+      bool const tower_landing{now >= 11208 && now <= 11296};
+      if(cut || missile_chase || outside_flyby || tower_landing
+        || (now <= 6160 && now % 8 == 0 && view.selected() == flight_camera::cockpit)) {
         view.draw(frame, run);
       }
       if(next_launch != x35_launches.end() && now == next_launch->tick) {
         x35 = check_x35_launch(run, data, *next_launch);
         ++next_launch;
+      }
+      if(now == 1662 || now == 1737) {
+        check(run.world().get<int16_t>(0x4631a0) == (now == 1662 ? -640 : 0)
+          && run.world().get<int16_t>(0x4631a4) == (now == 1662 ? -240 : 0),
+          "recorded cockpit hat did not look left and down, then return to centre");
       }
       if(now == 735) {
         su25 = flanker::flight_view_probe::subject(view);
@@ -220,6 +251,41 @@ int main(int const argc, char const *const *const argv) {
         check(ink > 300 && ink < 600, "DOS sun missing from the four-minute cockpit view");
       } else if(now == 5120 || now == 6160) {
         check_display_range(frame, hdd_font, now == 5120 ? "64" : "128");
+      } else if(now == 5336) {
+        auto const &w{run.world()};
+        auto const wingman{w.find(2)};
+        check(view.selected() == flight_camera::outside && wingman && flanker::flight_view_probe::subject(view) == wingman
+          && w.vector<int32_t>(wingman + 0x25) == flanker::vector3i{-1280442, 85128, -1582822}
+          && w.get(wingman + 0x91) == 667, "wingman missed the DOS rejoin before the 5:30 cut");
+        sam = active_model(run, data, "r9m330");
+      } else if(now == 5439 || now == 5500) {
+        check(view.selected() == flight_camera::outside && flanker::flight_view_probe::subject(view) == sam,
+          "outside camera missed the 9M330 or cycled away before the recorded key");
+      } else if(now == 5514 || now == 5519) {
+        auto const subject{flanker::flight_view_probe::subject(view)};
+        auto const &w{run.world()};
+        check(view.selected() == flight_camera::outside && subject && (now == 5514 ? subject == w.find(1)
+          : data.registry.at(w.get<uint16_t>(subject + 0x7f) & 511) == "x35"), "wrong subject after the 9M330 shot");
+      } else if(now == 5533) {
+        first_f15 = flanker::flight_view_probe::subject(view);
+        check(view.selected() == flight_camera::outside && first_f15
+          && data.registry.at(run.world().get<uint16_t>(first_f15 + 0x7f) & 511) == "f15", "5:41 cycle missed the F-15");
+      } else if(now == 6647) {
+        auto const flash{active_model(run, data, "expl_06")};
+        check(run.world().get(flash + 0xaa) == 224, "DOS impact flash has the wrong duration");
+      } else if(auto const cut_at{std::find(f15_cuts.begin(), f15_cuts.end(), now)}; cut_at != f15_cuts.end()) {
+        auto const subject{flanker::flight_view_probe::subject(view)};
+        auto const slot{f15_views.begin() + (cut_at - f15_cuts.begin())};
+        check(view.selected() == flight_camera::outside && subject
+          && data.registry.at(run.world().get<uint16_t>(subject + 0x7f) & 511) == "f15"
+          && (slot != f15_views.begin() || subject == first_f15)
+          && std::find(f15_views.begin(), slot, subject) == slot, "10:19 flyby missed a member of the F-15 formation");
+        *slot = subject;
+      } else if(now == 11216 || now == 11232 || now == 11296) {
+        auto const &camera{flanker::flight_view_probe::camera(view)};
+        check(view.selected() == flight_camera::tower
+          && camera.vector<int32_t>(0x484dd8 + 8) == flanker::vector3i{-1503664, 2144, -1325696}
+          && camera.get<int16_t>(0x484dd8 + 20) == (now == 11216 ? 2 : 3), "wrong landing tower position or zoom");
       } else if(now == 6400) {
         // The original chase camera's state four seconds into following the third X35.
         auto const &camera{flanker::flight_view_probe::camera(view)};
@@ -267,7 +333,11 @@ int main(int const argc, char const *const *const argv) {
   {
     simulation::mission_runtime manual_view{data, demo, true};
     manual_view.key(0x48);
-    check(manual_view.world().get<int16_t>(0x4631a4) == 160, "manual demo camera keys were translated");
+    while(manual_view.ticks() < 1662) {
+      tick(manual_view);
+    }
+    check(manual_view.world().get<int16_t>(0x4631a0) == 0 && manual_view.world().get<int16_t>(0x4631a4) == 160,
+      "the recorded hat overrode the manual cockpit view");
   }
 
   simulation::mission_runtime takeover{data, demo, true};

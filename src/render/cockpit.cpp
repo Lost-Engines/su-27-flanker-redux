@@ -33,19 +33,27 @@ point2s short_point(point const p) {
   return {narrow16(p[0]), narrow16(p[1])};
 }
 
-indexed_image panel(bytes const &raw, game_data const &data, int32_t brightness, size_t protected_count) {
+// SCE reserves these seven colours for instruments and backlit panel artwork.
+// DAY.PAL uses the same slots for hillside shading.
+uint8_t cockpit_ink(uint8_t index, bool dos_palette) {
+  constexpr std::array<uint8_t, 7> dos_inks{10, 10, 15, 14, 28, 22, 7};
+  return dos_palette && index >= 213 && index <= 219 ? dos_inks[index - 213] : index;
+}
+
+indexed_image panel(bytes const &raw, game_data const &data, int32_t brightness, size_t protected_count, bool dos_palette) {
   auto const raw_markers{data.image.read(0x4632a0, 112)};
   binary_view const table{raw_markers};
   std::array<palette_marker, 7> markers;
   for(size_t i{0}; i < markers.size(); ++i) {
-    markers[i] = {{table.read<uint8_t>(i * 16), table.read<uint8_t>(i * 16 + 4), table.read<uint8_t>(i * 16 + 8)}, table.read<uint8_t>(i * 16 + 12)};
+    markers[i] = {{table.read<uint8_t>(i * 16), table.read<uint8_t>(i * 16 + 4), table.read<uint8_t>(i * 16 + 8)}, cockpit_ink(table.read<uint8_t>(i * 16 + 12), dos_palette)};
   }
   return remap_image(raw, data.palette, std::span{markers}.first(protected_count), brightness);
 }
 } // anonymous namespace
 
-cockpit_renderer::cockpit_renderer(game_data const &data)
+cockpit_renderer::cockpit_renderer(game_data const &data, bool const dos_palette)
   : data{data},
+    dos_palette{dos_palette},
     values{data.image},
     scenery{data},
     small_font{data.cockpit_resources.at("font8x8.fnt")},
@@ -87,7 +95,7 @@ void cockpit_renderer::brightness(int32_t value) {
     return;
   }
   for(auto const &[name, raw] : original_images) {
-    images.insert_or_assign(name, panel(raw, data, value, name == "htan.img" ? 1 : 7));
+    images.insert_or_assign(name, panel(raw, data, value, name == "htan.img" ? 1 : 7, dos_palette));
   }
   panel_brightness = value;
 }
@@ -127,36 +135,37 @@ void cockpit_renderer::commands(framebuffer &target, std::span<command const> co
       }
       auto &scratch{cropped ? *cropped : target};
       for(auto const &c : list.subspan(begin, end - begin)) {
+        auto const ink{cockpit_ink(c.colour, dos_palette)};
         switch(c.kind) {
         case command_kind::line:
           {
           auto a{c.points.at(0)};
           auto b{c.points.at(1)};
-          scratch.line(short_point(a), short_point(b), c.colour);
+          scratch.line(short_point(a), short_point(b), ink);
           if(c.style > 1) {
             point const step{std::abs(b[1] - a[1]) < std::abs(b[0] - a[0]) ? point{0, 1} : point{1, 0}};
-            scratch.line(short_point({a[0] + step[0], a[1] + step[1]}), short_point({b[0] + step[0], b[1] + step[1]}), c.colour);
+            scratch.line(short_point({a[0] + step[0], a[1] + step[1]}), short_point({b[0] + step[0], b[1] + step[1]}), ink);
             if(c.style > 2) {
-              scratch.line(short_point({a[0] - step[0], a[1] - step[1]}), short_point({b[0] - step[0], b[1] - step[1]}), c.colour);
+              scratch.line(short_point({a[0] - step[0], a[1] - step[1]}), short_point({b[0] - step[0], b[1] - step[1]}), ink);
             }
           }
           break;
         }
         case command_kind::bitmap:
           if(c.asset.empty()) {
-            scratch.bitmap(data.image.read(c.offset, 1024), short_point(c.points.at(0)), c.colour);
+            scratch.bitmap(data.image.read(c.offset, 1024), short_point(c.points.at(0)), ink);
           } else {
-            scratch.bitmap(std::span{data.cockpit_resources.at(c.asset)}.subspan(c.offset), short_point(c.points.at(0)), c.colour);
+            scratch.bitmap(std::span{data.cockpit_resources.at(c.asset)}.subspan(c.offset), short_point(c.points.at(0)), ink);
           }
           break;
         case command_kind::text:
-          (c.font == 2 ? large_font : small_font).draw(scratch, c.points.at(0)[0] + scratch.origin[0], c.points.at(0)[1] + scratch.origin[1], c.text, c.colour);
+          (c.font == 2 ? large_font : small_font).draw(scratch, c.points.at(0)[0] + scratch.origin[0], c.points.at(0)[1] + scratch.origin[1], c.text, ink);
           break;
         case command_kind::polygon:
           {
           draw_command polygon;
-          polygon.colour = c.colour;
-          polygon.background = c.background;
+          polygon.colour = ink;
+          polygon.background = cockpit_ink(c.background, dos_palette);
           polygon.mode = c.mode;
           for(auto const &p : c.points) {
             polygon.points.push_back(short_point(p));
@@ -166,10 +175,10 @@ void cockpit_renderer::commands(framebuffer &target, std::span<command const> co
         }
         case command_kind::polyline:
           for(size_t i{1}; i < c.points.size(); ++i) {
-            scratch.line(short_point(c.points[i - 1]), short_point(c.points[i]), c.colour);
+            scratch.line(short_point(c.points[i - 1]), short_point(c.points[i]), ink);
           }
           if(c.closed && !c.points.empty()) {
-            scratch.line(short_point(c.points.back()), short_point(c.points.front()), c.colour);
+            scratch.line(short_point(c.points.back()), short_point(c.points.front()), ink);
           }
           break;
         case command_kind::world:

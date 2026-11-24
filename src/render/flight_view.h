@@ -66,9 +66,9 @@ private:
   void status_strip(framebuffer &target, int32_t tick, simulation::detail::world_state const *state) const;
   editor_catalog catalogue;
   bitmap_font status_font;
+  time_lighting time_of_day;
   cockpit_renderer cockpit;
   framebuffer overlay;
-  time_lighting time_of_day;
   lighting_state lighting;
   palette_effects effects;
   std::array<rgb, 256> colours;

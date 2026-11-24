@@ -77,7 +77,7 @@ void mission_runtime::implementation::connect() {
   this->sensors.notify = [this](auto const &v){e.enqueue(v);};
   this->sensors.scan_complete = [this]{record(runtime_event::kind::contact, {});};
   this->sensors.sound = [this](int32_t a, int32_t b){record(runtime_event::kind::sound, {a, b});};
-  this->sensors.camera_key = [this](uint32_t a, uint32_t b){record(runtime_event::kind::camera_input, {2, narrow32(a), narrow32(b), e.get(0x462da0)});};
+  this->sensors.camera_key = [this](uint32_t camera, uint32_t code){aircraft_camera_key(camera, static_cast<uint8_t>(code));};
   surface_sensors.line_of_sight = [this](uint32_t a, uint32_t b){return visible(a, b);};
   surface_sensors.random = [this](uint16_t n){return random(n);};
   surface_sensors.notify = this->sensors.notify;
@@ -291,7 +291,7 @@ int32_t mission_runtime::implementation::player_call(player_request const kind, 
   case wingman_payload:
     return ai(static_cast<uint32_t>(argument(0))).select_payload(static_cast<uint32_t>(argument(1)));
   case camera_key:
-    record(runtime_event::kind::camera_input, {2, e.get(0x465970), argument(0), e.get(0x462da0)});
+    aircraft_camera_key(e.get<uint32_t>(0x465970), static_cast<uint8_t>(argument(0)));
     break;
   case crash_feedback:
     // 0x44be17 changes the active controller as well as the displayed view.
