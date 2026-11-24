@@ -19,6 +19,7 @@ struct scenery_placement {
 struct terrain_face {
   vector3s normal{};
   std::vector<uint16_t> indices;
+  std::vector<uint16_t> triangle_indices;
 };
 
 struct terrain_node {

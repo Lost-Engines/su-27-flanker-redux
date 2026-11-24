@@ -532,6 +532,11 @@ void world_renderer::mesh(terrain_node const &node, prepared_model context, view
     level = 1;
     style_index = static_cast<size_t>((delta < 14000 ? divide(delta, 1750) : 7) + 1);
   }
+  // OpenGL clips the authored triangles in camera space. The indexed pass
+  // still needs their outlines for ground-mark samples and shadow receivers.
+  if(view.smooth && context.fast) {
+    clipped_projection(context);
+  }
   auto const projected{project_vertices(context, std::span{node.vertices}.first(node.vertex_counts[level]))};
   if(!context.fast) {
     int16_t common{255};
@@ -542,7 +547,19 @@ void world_renderer::mesh(terrain_node const &node, prepared_model context, view
       return;
     }
   }
-  std::vector<std::pair<size_t, size_t>> visible;
+  int low_colour{255};
+  int high_colour{0};
+  if(view.smooth && level == 2) {
+    // The eight fine-face materials repeat. Use the whole mesh's relief and
+    // paint range so that losing a face at the viewport edge cannot relight it.
+    for(size_t i{first}; i < std::min(first + 8, size_t{node.face_counts[level]}); ++i) {
+      int const colour{mesh_styles[9 + (i & 7)][0]};
+      if(colour != 255) {
+        low_colour = std::min(low_colour, colour);
+        high_colour = std::max(high_colour, colour);
+      }
+    }
+  }
   for(size_t index{first}; index < node.face_counts[level]; ++index) {
     auto const &face{node.faces[index]};
     auto const &vertex{node.vertices.at(face.indices.at(0))};
@@ -558,8 +575,14 @@ void world_renderer::mesh(terrain_node const &node, prepared_model context, view
       style_index = 9 + (index & 7);
     }
     std::vector<clip_point> points;
-    for(auto const j : face.indices) {
+    points.reserve(face.indices.size());
+    int common{31};
+    for(auto j : face.indices) {
       points.push_back(projected.at(j));
+      common &= points.back()[3];
+    }
+    if(view.smooth && common != 0) {
+      continue;
     }
     std::vector<point2s> xy;
     if(context.fast) {
@@ -569,49 +592,36 @@ void world_renderer::mesh(terrain_node const &node, prepared_model context, view
     } else {
       xy = clip_project(points, view.centre, true);
     }
-    if(!xy.empty()) {
-      auto const &style{mesh_styles.at(style_index)};
-      polygon(std::move(xy), depth, 1, style[0], style[1], 255, static_cast<uint16_t>(style[2] | style[3] << 8));
-      if(view.smooth) {
-        visible.emplace_back(index, queue.size() - 1);
-      }
-    }
-  }
-  if(visible.empty()) {
-    return;
-  }
-  int low_colour{255};
-  int high_colour{0};
-  int low_height{-1};
-  int high_height{-1};
-  for(auto const &[face_index, queued] : visible) {
-    auto const colour{queue[queued].commands.front().colour};
-    low_colour = std::min(low_colour, int{colour});
-    high_colour = std::max(high_colour, int{colour});
-    for(auto i : node.faces[face_index].indices) {
-      auto const h{node.vertices[i][2]};
-      if(low_height < 0 || h < low_height) {
-        low_height = h;
-      }
-      if(high_height < 0 || h > high_height) {
-        high_height = h;
-      }
-    }
-  }
-  float const slope{static_cast<float>(high_colour - low_colour) / static_cast<float>(high_height - low_height)};
-  for(auto const &[face_index, queued] : visible) {
-    auto &command{queue[queued].commands.front()};
-    command.mode = high_colour == low_colour ? 0 : 6;
-    if(command.mode != 6) {
+    if(xy.empty() && !view.smooth) {
       continue;
     }
-    for(auto i : node.faces[face_index].indices) {
-      auto const h{node.vertices[i][2]};
-      double const value{static_cast<double>(slope) * (h - low_height)};
-      auto const delta{std::isfinite(value) ? static_cast<int64_t>(value) : int64_t{0}};
-      command.shades.push_back(h == 0 ? command.colour : static_cast<uint8_t>(low_colour + delta));
+    auto const &style{mesh_styles.at(style_index)};
+    polygon(std::move(xy), depth, view.smooth ? 0 : 1, style[0], style[1], 255, static_cast<uint16_t>(style[2] | style[3] << 8));
+    if(!view.smooth || style[0] == 255) {
+      continue;
     }
-    command.shades.resize(command.points.size(), command.shades.back());
+    auto &command{queue.back().commands.front()};
+    command.terrain_triangles.reserve(face.triangle_indices.empty() ? face.indices.size() : face.triangle_indices.size());
+    int const relief{node.bounds[5] - node.bounds[2]};
+    auto const append_vertex{[&](uint16_t i){
+      int const height{node.vertices[i][2]};
+      uint8_t const colour{level == 2 && height != 0 && relief > 0
+        ? static_cast<uint8_t>(low_colour + (height - node.bounds[2]) * (high_colour - low_colour) / relief)
+        : command.colour};
+      auto const &p{projected[i]};
+      command.terrain_triangles.push_back({p[0] * view.centre[0], p[1] * view.centre[1], p[2], colour});
+    }};
+    if(face.triangle_indices.empty()) {
+      for(size_t i{2}; i < face.indices.size(); ++i) {
+        append_vertex(face.indices.front());
+        append_vertex(face.indices[i - 1]);
+        append_vertex(face.indices[i]);
+      }
+    } else {
+      for(auto i : face.triangle_indices) {
+        append_vertex(i);
+      }
+    }
   }
 }
 

@@ -217,4 +217,21 @@ std::vector<std::vector<uint16_t>> partition_flat_terrain(std::span<point2s cons
   }
   return parts;
 }
+
+std::vector<uint16_t> triangulate_terrain_face(std::span<vector3s const> vertices, std::span<uint16_t const> indices) {
+  std::vector<point> footprint;
+  footprint.reserve(indices.size());
+  for(auto i : indices) {
+    auto const &p{vertices[i]};
+    footprint.push_back({static_cast<double>(p[0]), static_cast<double>(p[1])});
+  }
+  std::vector<uint16_t> triangles;
+  partitioner const split{std::move(footprint)};
+  for(auto const &part : split.parts) {
+    for(size_t i{2}; i < part.size(); ++i) {
+      triangles.insert(triangles.end(), {indices[part.front()], indices[part[i - 1]], indices[part[i]]});
+    }
+  }
+  return triangles;
+}
 } // namespace flanker

@@ -169,6 +169,12 @@ void fast_projection(prepared_model &model, view_context const &view) {
   }
 }
 
+void clipped_projection(prepared_model &model) {
+  model.fast = false;
+  model.projected = model.scaled;
+  model.projected_position = model.position;
+}
+
 int16_t outcode(int16_t const x, int16_t const y, int16_t const z) {
   return static_cast<int16_t>((z < 2 ? 16 : 0) | (x >= z ? 2 : 0) | (y >= z ? 8 : 0) | (x <= narrow16(-z) ? 1 : 0) | (y <= narrow16(-z) ? 4 : 0));
 }
@@ -176,13 +182,11 @@ int16_t outcode(int16_t const x, int16_t const y, int16_t const z) {
 std::vector<clip_point> project_vertices(prepared_model &model, std::span<vector3s const> const points) {
   std::vector<clip_point> result;
   result.reserve(points.size());
-  auto const clipped_projection{[&]{
+  auto const retry_clipped{[&]{
     // The distance-based fast-path choice cannot guarantee that every vertex is
     // in front of the camera, especially when passing close to scenery. Restart
     // the whole batch so no polygon mixes screen and homogeneous coordinates.
-    model.fast = false;
-    model.projected = model.scaled;
-    model.projected_position = model.position;
+    clipped_projection(model);
     return project_vertices(model, points);
   }};
   for(auto const &point : points) {
@@ -198,12 +202,12 @@ std::vector<clip_point> project_vertices(prepared_model &model, std::span<vector
     if(model.fast) {
       auto const z{narrow16((dot[2] >> 14) + model.projected_position[2])};
       if(z < 2) {
-        return clipped_projection();
+        return retry_clipped();
       }
       for(size_t i{0}; i < 2; ++i) {
         int32_t const value{divide(narrow32(int64_t{dot[i]} + model.projected_position[i]), z)};
         if(value < -32767 || value > 32767) {
-          return clipped_projection();
+          return retry_clipped();
         }
         output[i] = static_cast<int16_t>(value);
       }

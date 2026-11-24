@@ -96,26 +96,64 @@ void check_tarantul_railings(flanker::game_data const &data, flanker::opengl_sce
   }
 }
 
-void check_demo_runway(flanker::game_data &data, std::filesystem::path const &directory, flanker::opengl_scene &renderer) {
+void check_demo_terrain(flanker::game_data &data, std::filesystem::path const &directory, flanker::opengl_scene &renderer) {
   data.select_terrain(true, true, true);
   flanker::simulation::mission_runtime demo{data, flanker::load_dos_demo(directory), true};
   flanker::flight_view view{data};
-  // At 11 seconds the recorded outside camera sees both grass verges.
-  for(int substep{0}; substep < 187 * 8; ++substep) {
-    demo.step();
-  }
-  for(auto const &event : demo.take_events()) {
-    view.event(event);
-  }
-  check(view.selected() == flanker::flight_camera::outside, "DOS demo takeoff camera missing");
   flanker::framebuffer frame{960, 527};
   frame.backend = &renderer;
-  view.draw(frame, demo);
-  auto const pixels{frame.rgba(view.palette())};
+  std::vector<uint32_t> pixels;
+  auto const draw_tick{[&](int tick){
+    while(demo.ticks() < tick) {
+      for(int sub{0}; sub < 8; ++sub) {
+        demo.step();
+      }
+      for(auto const &event : demo.take_events()) {
+        view.event(event);
+      }
+    }
+    view.draw(frame, demo);
+    frame.rgba(view.palette(), pixels);
+  }};
+  auto const pixel{[&](int x, int y){
+    return std::bit_cast<std::array<uint8_t, 4>>(pixels.at(static_cast<size_t>(y * frame.width + x)));
+  }};
+
+  draw_tick(187);
+  check(view.selected() == flanker::flight_camera::outside, "DOS demo takeoff camera missing");
   for(auto const &[x, y] : {flanker::point2s{80, 260}, flanker::point2s{880, 326}}) {
-    auto const colour{std::bit_cast<std::array<uint8_t, 4>>(pixels[static_cast<size_t>(y * frame.width + x)])};
+    auto const colour{pixel(x, y)};
     check(colour[1] > colour[0] && colour[1] > colour[2], "smooth DOS demo takeoff lost the grass beside the runway");
   }
+
+  // In the first bank, a hillside face crosses the near and side planes.
+  // The lower-right sky stays clear on both sides of the old one-frame jump.
+  for(int tick : {522, 523}) {
+    draw_tick(tick);
+    check(view.selected() == flanker::flight_camera::stores_chase, "DOS demo bank camera missing");
+    for(int y{462}; y <= 490; y += 7) {
+      for(int x{640}; x <= 720; x += 10) {
+        auto const colour{pixel(x, y)};
+        check(colour[2] > 170 && colour[2] > colour[1], "clipped hillside triangle crossed the sky");
+      }
+    }
+  }
+  // Sample the same patch while a vertex leaves the viewport, then while
+  // the highest visible face drops out. Both used to change the whole slope.
+  auto const check_slope{[&](int start, int end, int x, int y){
+    draw_tick(start);
+    auto const first{pixel(x, y)};
+    check(first[1] > first[2] && first[2] > first[0], "hillside sample missed the terrain");
+    for(int tick{start + 1}; tick <= end; ++tick) {
+      draw_tick(tick);
+      auto const next{pixel(x, y)};
+      for(size_t channel{0}; channel < 3; ++channel) {
+        check(std::abs(int{next[channel]} - first[channel]) <= 2, "hillside changed shade across adjacent frames");
+      }
+    }
+  }};
+  check_slope(531, 533, 140, 400);
+  check_slope(625, 626, 26, 60);
 }
 }
 int main(int argc, char const *const *argv) {
@@ -322,7 +360,7 @@ int main(int argc, char const *const *argv) {
       auto const directory{std::filesystem::path{argv[1]}};
       game_data data{directory};
       check_tarantul_railings(data, renderer);
-      check_demo_runway(data, directory, renderer);
+      check_demo_terrain(data, directory, renderer);
       data.select_terrain(false, true);
       std::filesystem::path missions;
       for(auto const &entry : std::filesystem::directory_iterator{directory}) {

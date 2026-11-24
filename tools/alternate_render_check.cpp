@@ -86,7 +86,7 @@ model_transform model(binary_view const &b) {
   }
   return m;
 }
-size_t check(world_renderer_probe::result const &got, binary_reader &r) {
+size_t check(world_renderer_probe::result const &got, binary_reader &r, bool original_shading) {
   auto const n{r.read<uint32_t>()};
   if(n != got.size()) {
     throw format_error{"command count differs: " + std::to_string(got.size()) + "/" + std::to_string(n)};
@@ -102,7 +102,10 @@ size_t check(world_renderer_probe::result const &got, binary_reader &r) {
     auto const points{r.read<uint16_t>()};
     auto const pattern{r.read<uint16_t>()};
     auto const shades{r.read<uint16_t>()};
-    bool ok{kind == static_cast<uint8_t>(c.kind) && mode == c.mode && colour == c.colour && d == depth && bool{closed != 0} == c.closed && points == c.points.size() && shades == c.shades.size()};
+    bool ok{kind == static_cast<uint8_t>(c.kind) && colour == c.colour && d == depth && bool{closed != 0} == c.closed && points == c.points.size()};
+    if(original_shading) {
+      ok &= mode == c.mode && shades == c.shades.size();
+    }
     if(mode == 1 || mode == 3 || mode == 4) {
       ok &= back == c.background;
     }
@@ -114,7 +117,7 @@ size_t check(world_renderer_probe::result const &got, binary_reader &r) {
     ok &= pattern <= c.pattern.size() && std::equal(bits.begin(), bits.end(), c.pattern.begin());
     for(size_t p{0}; p < shades; ++p) {
       auto const shade{r.read<int16_t>()};
-      if(shade >= 0) {
+      if(original_shading && shade >= 0) {
         ok &= p < c.shades.size() && shade == c.shades[p];
       }
     }
@@ -142,6 +145,7 @@ int main(int argc, char const *const *argv) {
       throw format_error{"not an ARC1 fixture"};
     }
     size_t commands{0};
+    size_t smooth_terrain_cases{0};
     while(r.remaining()) {
       kind = r.read<uint32_t>();
       auto const size{r.read<uint32_t>()};
@@ -149,6 +153,7 @@ int main(int argc, char const *const *argv) {
       binary_reader input{binary_view{r.take(size)}};
       binary_reader expected{binary_view{r.take(expected_size)}};
       world_renderer_probe::result output;
+      bool original_shading{true};
       if(kind == 0) {
         auto const name{input.counted_string()};
         auto const m{model(binary_view{input.take(128)})};
@@ -176,7 +181,12 @@ int main(int argc, char const *const *argv) {
         auto const length{input.read<uint32_t>()};
         auto const tile{decode_terrain(input.take(length), "000000.map")};
         auto const styles{input.take(68)};
-        v.smooth = input.read<uint8_t>() != 0;
+        if(input.read<uint8_t>() != 0) {
+          // Compare the original projected outlines and painter keys. Redux
+          // smooth terrain clips and shades the source triangles on the GPU.
+          ++smooth_terrain_cases;
+          original_shading = false;
+        }
         auto p{prepare(m, v, 3)};
         if(raw.read<uint32_t>(0x1e)) {
           fast_projection(p, v);
@@ -190,10 +200,13 @@ int main(int argc, char const *const *argv) {
         throw format_error{"unknown render fixture kind"};
       }
       input.done();
-      commands += check(output, expected);
+      commands += check(output, expected, original_shading);
       ++number;
     }
     std::cout << number << " native render cases, " << commands << " commands matched\n";
+    if(smooth_terrain_cases) {
+      std::cout << smooth_terrain_cases << " smooth terrain cases checked for original outlines, face colours and draw order\n";
+    }
   } catch(std::exception const &e) {
     std::cerr << "case " << number << ", kind " << kind << ": " << e.what() << '\n';
     return EXIT_FAILURE;

@@ -17,6 +17,7 @@
 #include "render/geometry.h"
 #include "render/raster.h"
 #include "resources/data_tables.h"
+#include "resources/detail/terrain_partition.h"
 #include "resources/font.h"
 #include "resources/image.h"
 #include "resources/mission.h"
@@ -283,6 +284,20 @@ void terrain_font_tests() {
   check(flanker::cell_filename(-1, -1, 0) == "ffffff.map", "wrapped coarse coordinates");
   check(flanker::cell_filename(-1, -1, 2) == "fffffff.map", "wrapped detailed coordinates");
   check(flanker::cell_origin(-16, -16) == std::array<int32_t, 2>{-1835008, -1835008}, "signed map origin");
+  // A fan from vertex 2 would fill the notch in this L-shaped hillside.
+  std::array<flanker::vector3s, 6> const hill{{{0, 0, 3}, {4, 0, 1}, {4, 1, 2}, {1, 1, 5}, {1, 4, 3}, {0, 4, 2}}};
+  std::array<uint16_t, 6> const outline{2, 3, 4, 5, 0, 1};
+  auto const triangles{flanker::triangulate_terrain_face(hill, outline)};
+  check(triangles.size() == 12, "concave hillside triangle count");
+  int twice_area{0};
+  for(size_t i{0}; i < triangles.size(); i += 3) {
+    auto const &a{hill.at(triangles[i])};
+    auto const &b{hill.at(triangles[i + 1])};
+    auto const &c{hill.at(triangles[i + 2])};
+    twice_area += std::abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+  }
+  check(twice_area == 14, "hillside triangles cover the authored footprint");
+
   flanker::bytes font_data(2054, 0);
   put(font_data, 0, 1);
   put(font_data, 2, 6);

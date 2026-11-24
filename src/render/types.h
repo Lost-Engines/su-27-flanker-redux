@@ -70,6 +70,15 @@ enum class shadow_layer {
   shadow
 };
 
+// Centred screen coordinates before the perspective divide. Retaining w lets
+// OpenGL clip the original triangle and interpolate its palette colours.
+struct terrain_vertex {
+  int32_t x;
+  int32_t y;
+  int16_t w;
+  uint8_t colour;
+};
+
 struct draw_command {
   shadow_layer shadow{shadow_layer::none};
   drawing_kind kind{drawing_kind::fill};
@@ -83,6 +92,7 @@ struct draw_command {
   std::vector<vector3s> ground_marks;
   std::array<std::array<uint8_t, 16>, 8> ground_bitmaps{};
   std::vector<uint8_t> shades;                                                 // Alternate backend: one palette colour per vertex.
+  std::vector<terrain_vertex> terrain_triangles;
   bool mesh{false};                                                            // Outlined SSH panels with a transparent pixel pattern.
   bool radial{false};                                                          // Blast plume: opaque centre fading to transparent edges in GL.
 };

@@ -1815,13 +1815,19 @@ a lossy real network, or IPX support.
 
 ## Alternate renderer command checks
 
-The C++ vertex-colour path matches original x86 captures for **1,456 model
-draws / 71,250 commands**, another **1,456 draws / 75,723 commands** including
-projected shadows, **8,740 terrain views / 12,499 commands**, and **3,000 sky
-views / 43,002 commands**. `flanker_alternate_render_check` reads the local ARC1
-fixtures. Geometry, order, material choice and every defined vertex colour are
-compared. The 36 unwritten model shade slots in each shape corpus use the final
-authored colour in C++; only those original undefined values are excluded.
+`flanker_alternate_render_check` compares the model and sky commands against
+original x86 captures. These cover **1,456 model draws / 71,250 commands**,
+another **1,456 draws / 75,723 commands** with projected shadows, and
+**3,000 sky views / 43,002 commands**. The checks include every defined vertex
+colour. The 36 unwritten model shade slots in each shape corpus use the final
+authored colour in C++.
+
+For **8,740 terrain views / 12,499 commands**, the same ARC1 fixtures check the
+original projected outlines, face colours and draw order through the indexed
+path. Redux clips smooth hillsides as triangles and derives their vertex colours
+from each whole mesh. The OpenGL scene check replays the September DOS demo to
+verify sky coverage at 32.7 seconds and hillside colours across consecutive
+frames at 33.2 and 39.1 seconds.
 
 `flanker_opengl_submission_check` adds **6,000 original OpenGL submissions**,
 covering coarse rejection, redundant initial vertices, origin offsets, colour

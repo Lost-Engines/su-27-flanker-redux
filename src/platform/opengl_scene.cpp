@@ -276,6 +276,17 @@ void opengl_scene::draw(framebuffer &target, std::span<draw_command const> comma
         });
         glEnd();
       }
+    } else if(!c.terrain_triangles.empty()) {
+      pipeline(true, false, false, true);
+      int const dx{target.origin[0] - target.width / 2};
+      int const dy{target.origin[1] - target.height / 2};
+      glBegin(GL_TRIANGLES);
+      for(auto const &v : c.terrain_triangles) {
+        ink(v.colour);
+        // With the native orthographic matrix, z = 1 puts the near plane at w = 1.
+        glVertex4i(v.x + dx * v.w, v.y + dy * v.w, 1, v.w);
+      }
+      glEnd();
     } else if(c.kind == drawing_kind::fill) {
       if(auto p=prepare_opengl_polygon(c, target.width, target.height, target.origin)) {
         pipeline(true, p->blend, p->stipple, p->smooth);

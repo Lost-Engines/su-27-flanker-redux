@@ -143,6 +143,9 @@ std::optional<terrain_node> read_node(binary_reader &reader, size_t const origin
         data.require(index < node.vertices.size(), "mesh vertex index outside table");
         face.indices.push_back(index);
       }
+      if(alternate && face.indices.size() > 3) {
+        face.triangle_indices = triangulate_terrain_face(node.vertices, face.indices);
+      }
       node.faces.push_back(std::move(face));
     }
     for(size_t i{0}; i < covered.size(); ++i) {
