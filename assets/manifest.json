@@ -2064,11 +2064,14 @@
     },
     {
       "path": "demo_dos/world.bin",
-      "bytes": 453,
-      "sha256": "8de7ac1755391d8fb739d38b360ba7da36d0bb5c9482c11d43aaef4e6297d6af",
-      "source": "demo_dos/SU27.EXE",
-      "operation": "convert missile dynamics tables",
-      "source_sha256": "91f8f3686cd1fe5f757042b350f756dc06dbc21f4a2be8567b234ea1b8eb4a13"
+      "bytes": 2953,
+      "sha256": "a18bc13b9e40fc42e65a586953e8f5706053bb426ca156f22981d69096f071ce",
+      "source": "demo_dos/SU27.EXE + demo_dos/SHPLIB.LBB",
+      "operation": "convert dynamics tables, model dimensions, flags, hit points and display names",
+      "source_hashes": {
+        "SU27.EXE": "91f8f3686cd1fe5f757042b350f756dc06dbc21f4a2be8567b234ea1b8eb4a13",
+        "SHPLIB.LBB": "f9cc3528fec7b34e0f780ed3553c8c8206bcadd014fb477c6ed9b547737ee3a3"
+      }
     },
     {
       "path": "demo_win/colours/c0000.bin",

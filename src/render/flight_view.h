@@ -63,7 +63,7 @@ private:
   void draw_scene(framebuffer &target, flight::player_telemetry const &player, int32_t tick, unsigned sub_tick, simulation::mission_runtime *mission);
   void camera_world(simulation::detail::world_state const &world);
   uint32_t followed_actor{subject_address};
-  void status_strip(framebuffer &target, int32_t tick) const;
+  void status_strip(framebuffer &target, int32_t tick, simulation::detail::world_state const *state) const;
   editor_catalog catalogue;
   bitmap_font status_font;
   cockpit_renderer cockpit;

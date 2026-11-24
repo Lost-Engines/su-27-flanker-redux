@@ -7,12 +7,13 @@ SOURCE_HASHES = {
     'DEMO.MIS': '4bbc585d25a6cd072dd0cdf4e7f2774ab14be32cf030bbd44b67ef86a71abbb5',
     'DEMO.TRK': '98185e737f853860960ad8a8b925c856db690e71d941c59f2d6b23c2ae307d94',
     'FS.LBB': '3e8e362bba53d1cda5951352fe47116a2104c2a3d612480b3806cb8f596ff66b',
+    'SHPLIB.LBB': 'f9cc3528fec7b34e0f780ed3553c8c8206bcadd014fb477c6ed9b547737ee3a3',
     'MAP.LBB': '160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a',
     'SU27.EXE': '91f8f3686cd1fe5f757042b350f756dc06dbc21f4a2be8567b234ea1b8eb4a13',
 }
 
 
-def collect(source: Path, windows_demo: Path, add, members, retail):
+def collect(source: Path, windows_demo: Path, add, members, retail_models, retail):
     files = {}
     for name, expected in SOURCE_HASHES.items():
         raw = (source / name).read_bytes()
@@ -54,15 +55,17 @@ def collect(source: Path, windows_demo: Path, add, members, retail):
     add('demo_dos/flight.bin', bytes(table), 'demo_dos/SU27.EXE',
         'extract thrust, aerodynamic and control-surface force tables',
         source_sha256=SOURCE_HASHES['SU27.EXE'])
-    add('demo_dos/world.bin', world_tables(image, retail), 'demo_dos/SU27.EXE',
-        'convert missile dynamics tables', source_sha256=SOURCE_HASHES['SU27.EXE'])
+    demo_models = dict(members(files['SHPLIB.LBB']))['shplib.bin']
+    add('demo_dos/world.bin', world_tables(image, retail, demo_models, retail_models),
+        'demo_dos/SU27.EXE + demo_dos/SHPLIB.LBB', 'convert dynamics tables, model dimensions, flags, hit points and display names',
+        source_hashes={name: SOURCE_HASHES[name] for name in ('SU27.EXE', 'SHPLIB.LBB')})
     for name, content in members(files['MAP.LBB']):
         add('demo_dos/terrain/' + name, content, 'demo_dos/MAP.LBB',
             'extract member', member=name, source_sha256=SOURCE_HASHES['MAP.LBB'])
 
 
-def world_tables(image, retail):
-    """Translate demo missile values into the retail runtime's data layout."""
+def world_tables(image, retail, demo_models, retail_models):
+    """Translate DOS game data into the retail runtime's table layout."""
     patches = {}
     def demo(address, size):
         offset = 0x48c00 + address - 0x50000
@@ -78,6 +81,11 @@ def world_tables(image, retail):
     # code references; their source has already passed the exact hash check.
     def pointer(address):
         return 0x50000 + u32(demo(address, 4))
+    # Aircraft and surface actors return these DOS-encoded labels to the camera.
+    for index in range(14):
+        patch(0x4663e0 + index * 99 + 8, demo(0x52d78 + index * 99 + 8, 9))
+    for index in range(29):
+        patch(0x468b90 + index * 36 + 2, demo(0x54b7c + index * 36 + 2, 16))
     originals = list(range(0x53418, 0x53a64, 52))
     profiles = sorted({pointer(a + 45) for a in originals}) + [0x53418]
     for index in range(1, 69):
@@ -94,6 +102,7 @@ def world_tables(image, retail):
             original = matches[0]
         if original not in originals:
             continue
+        patch(address + 5, demo(original + 2, 10))
         # Range, seeker limits, maximum speed, arming delay and lifetime.
         patch(address + 45, demo(original + 28, 13))
         patch(address + 58, struct.pack('<I', struct.unpack('<H', demo(original + 41, 2))[0]))
@@ -104,6 +113,21 @@ def world_tables(image, retail):
         motor = b''.join(struct.pack('<ih', age, thrust)
                          for age, thrust in struct.iter_unpack('<hh', demo(profile, end - profile)))
         patch(u32(record, 64), motor)
+    # Both SHPLIB registries use 29-byte records. Several model IDs were
+    # reassigned, so match names before translating the physical fields.
+    def models(data):
+        for name, fields in struct.iter_unpack('<9s20s', data):
+            yield name.partition(b'\0')[0].lower(), fields
+    by_name = dict(models(demo_models))
+    for model, (name, fields) in enumerate(models(retail_models), 1):
+        old = by_name.get(name)
+        if old is None:
+            continue
+        for offset, address in ((0, 0x480330 + model * 2), (2, 0x4808e0 + model * 2),
+                                (4, 0x480608 + model * 2), (6, 0x47e9ac + model * 18),
+                                (12, 0x47e9b2 + model * 18), (14, 0x47e9b4 + model * 18)):
+            if old[offset:offset + 2] != fields[offset:offset + 2]:
+                patches[address] = old[offset:offset + 2]
     output = bytearray(b'D95WRL01' + struct.pack('<I', len(patches)))
     for address, raw in sorted(patches.items()):
         output += struct.pack('<II', address, len(raw)) + raw

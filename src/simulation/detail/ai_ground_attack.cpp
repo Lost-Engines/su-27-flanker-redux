@@ -95,8 +95,12 @@ void ai_aircraft::fire_ground_missile() {
   if(!(e.get<uint16_t>(weapon + 68) & 0x208)) {
     extent = narrow16(extent + narrow16(narrow32(int64_t{get(0x29)} * extent) >> 19));
   }
-  if(get(0x1ac) < extent && e.get<int16_t>(weapon + 51) < get(0x1b4) && get(0x1ac) > 250) {
-    put(0x216, get(0x216) | 4);
+  bool const ready{get(0x1ac) < extent && e.get<int16_t>(weapon + 51) < get(0x1b4) && get(0x1ac) > 250};
+  // The DOS routine (0x38289) leaves the formation order flags to the caller.
+  if(!e.dos_demo) {
+    put<uint32_t>(0x216, ready ? get<uint32_t>(0x216) | 4U : get<uint32_t>(0x216) & ~4U);
+  }
+  if(ready) {
     put(0x22a, int64_t{get(0x22a)} + 1);
     auto const release_delay{int64_t{get(0x18c)} * (e.dos_demo ? 2 : 1) + e.get<uint8_t>(weapon + 29)};
     if(!get(0x22e) && release_delay < get(0x22a) && narrow16(std::abs(int{get<int16_t>(0xf3)})) < 102 && get<int16_t>(0x1b) > 10531) {
@@ -119,9 +123,8 @@ void ai_aircraft::fire_ground_missile() {
     }
   } else {
     put(0x22a, 0);
-    put<uint32_t>(0x216, get<uint32_t>(0x216) & ~4U);
   }
-  if(e.get<uint32_t>(weapon + 1) == 0x489) {
+  if(!e.dos_demo && e.get<uint32_t>(weapon + 1) == 0x489) {
     put(0x216, get(0x216) | 4);
     if(!get(0x21a)) {
       put(0x21a, int64_t{get(0x18c)} + 32);

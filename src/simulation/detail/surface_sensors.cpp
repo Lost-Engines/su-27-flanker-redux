@@ -22,7 +22,7 @@ void surface_sensors::visibility_cache(uint32_t const p) {
   e.put<int16_t>(p + 6, e.get(0x462b70));
 }
 int32_t surface_sensors::radar(uint32_t const target, vector3s const &direction, int32_t const range, bool const ignore_ecm) const {
-  return radar_range(e.vector(target + 0x13), direction, e.get<int16_t>(0x480330 + (e.get<uint32_t>(target + 0x7f) & 511) * 2), range, e.get<uint8_t>(target + 0x8c), ignore_ecm);
+  return radar_range(e, target, direction, range, ignore_ecm);
 }
 bool surface_sensors::detect(uint32_t const d, uint32_t const owner, uint32_t const target, vector3s &direction,
   int32_t &distance, bool const acquisition, bool const height_gate, bool const ignore_ecm) const {

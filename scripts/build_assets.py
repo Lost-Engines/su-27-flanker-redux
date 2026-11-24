@@ -273,7 +273,8 @@ def collect(source: Path, dos_demo: Path, windows_demo: Path) -> dict[str, bytes
         raise ValueError(f'expected 208 distributed missions, found {missions}')
     if tracks != 118:
         raise ValueError(f'expected 118 distributed recordings, found {tracks}')
-    demo_assets(dos_demo, windows_demo, add, members, lambda address, size: read_address(sources['FSIM.LBB'], address, size))
+    demo_assets(dos_demo, windows_demo, add, members, files['models/shplib.bin'],
+                lambda address, size: read_address(sources['FSIM.LBB'], address, size))
     manifest = dict(format=1, edition="Su-27 Flanker Squadron Commander's Edition 1.5",
                     sources=SOURCE_HASHES, files=sorted(records, key=lambda r: r['path']))
     files['manifest.json'] = (json.dumps(manifest, indent=2) + '\n').encode()

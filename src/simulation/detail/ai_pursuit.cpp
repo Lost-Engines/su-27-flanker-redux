@@ -285,7 +285,13 @@ void ai_aircraft::select_tactic(uint32_t const target, flight::terrain_queries c
     put(0x1c8, int64_t{e.get(definition + 0x4b)} + narrow16(height >> 12));
     put<uint32_t>(0x216, get<uint32_t>(0x216) & ~512U);
     auto const weapon{get<uint32_t>(0x11f)};
-    if(weapon && (e.get<uint32_t>(weapon + 1) & 0x300) && height < ground() + 8000) {
+    if(e.dos_demo) {
+      // At 0x36d08 the demo checks the height of the current terrain cell.
+      if(height < ground() + 9600) {
+        put(0x1e0, 12);
+        return;
+      }
+    } else if(weapon && (e.get<uint32_t>(weapon + 1) & 0x300) && height < ground() + 8000) {
       if(get(0x1b4) < 11586 || height < 4801 || !line_of_sight(target, a)) {
         put(0x1e0, 12);
         return;
@@ -299,7 +305,7 @@ void ai_aircraft::select_tactic(uint32_t const target, flight::terrain_queries c
       return;
     }
     put(0x1e0, 6);
-    if(ground() && line_of_sight(target, a)) {
+    if(!e.dos_demo && ground() && line_of_sight(target, a)) {
       put(0x216, get(0x216) | 512);
     }
     return;

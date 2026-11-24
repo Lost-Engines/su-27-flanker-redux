@@ -33,7 +33,7 @@ void player_sensors::emit(uint32_t const actor, int16_t const code, int16_t cons
   notify({e.get<int16_t>(0x481d60), e.get<int16_t>(actor + 0x10), code, value});
 }
 int32_t player_sensors::radar(uint32_t const actor, int32_t const range, bool const ignore_ecm) const {
-  return radar_range(e.vector(actor + 0x13), e.vector(s + 0x62), e.get<int16_t>(0x480330 + (e.get<uint32_t>(actor + 0x7f) & 511) * 2), range, e.get<uint8_t>(actor + 0x8c), ignore_ecm);
+  return radar_range(e, actor, e.vector(s + 0x62), range, ignore_ecm);
 }
 int32_t player_sensors::infrared(uint32_t const actor) const {
   return infrared_range(e.vector(actor + 0x13), e.vector(s + 0x62));
@@ -331,18 +331,24 @@ void player_sensors::track() {
       if(!candidate) {
         put<uint16_t>(0, get<uint16_t>(0) & ~4);
       } else {
-        bool accept{!(get<uint16_t>(0) & 32)};
+        bool accept{e.dos_demo || !(get<uint16_t>(0) & 32)};
         if(!accept) {
           random_sequence rng{e.get<uint32_t>(0x465768)};
           accept = !rng.next(3);
           e.put<uint32_t>(0x465768, rng.state());
+        }
+        if(e.dos_demo) {
+          // The demo notifies the current contact before replacing the reference (0x3cc86).
+          emit(target, 1, e.get<uint16_t>(0x4638f8) & 15);
         }
         if(accept) {
           e.reference(s + 0x56, candidate);
           put<uint16_t>(0, get<uint16_t>(0) | 4);
         }
         target = get<uint32_t>(0x56);
-        emit(target, 1, e.get<uint16_t>(0x4638f8) & 15);
+        if(!e.dos_demo) {
+          emit(target, 1, e.get<uint16_t>(0x4638f8) & 15);
+        }
       }
     }
   }

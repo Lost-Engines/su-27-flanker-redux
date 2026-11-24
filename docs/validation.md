@@ -38,23 +38,31 @@ This validates resource decoding, not a complete flight session.
 
 ## September 1995 DOS showcase
 
-`flanker_dos_demo_check` runs the bundled 11-minute 54-second showcase through
-its final landing. It compares player position, speed and mass at 22 checkpoints
-with captures from the original DOS executable. It also checks recorded camera
-inputs, daylight, takeover, and the independent flight-model option in a retail
-mission. Normal retail recordings continue through the existing replay checks.
+`flanker_dos_demo_check` runs the showcase from the runway to the final landing.
+A trace from the September 1995 DOS executable supplies all 11,425 player
+samples, including the initial state. The test compares position and speed over
+the entire trace, damage on each tick, and aircraft mass at 22 checkpoints.
+The two hits reduce the player's health from 640 to 627 and then to 607.
 
-At 6:43 the camera follows the third X35 from a friendly Su-27. The test checks
-the aircraft's DOS position at all three launches (ticks 3373, 5168 and 6335),
-the camera's choice on tick 6336, and the missile's position at 6:43.
+At 3:54 a surface unit sweeps past a formation of four Su-25s. The retail
+contact calculation used to alert the lead Su-25 on that sweep. With the
+demo's model sizes and contact calculation, its first alert comes at 4:14.
+The demo also keeps the formation in its runway order after takeoff. An order
+at 4:09 passes to the fourth aircraft, and the ship survives the flight at
+its original 200 health.
 
-At 3:54 (tick 3744) a surface unit sends an extra contact event to the leader
-of another formation in Redux. Its wingman goes on to destroy the ship at 6:36.
-In DOS the ship survives and the first Su-27 launches a fourth X35 at 7:23.
+The friendly Su-27 launches four X35s on ticks 3373, 5168, 6335 and 7089.
+The test checks both the aircraft and the missile positions at each launch.
+The camera picks up the third X35 on tick 6336 and follows it through 6:43.
+The 6:43 check also compares the entire status strip with the DOS video
+frame. Its `Clm` column reads −21 degrees, the angle of the missile's path.
+The fourth launch is at 7:23.
 
-The player trajectory matches these checkpoints exactly. Damage totals still
-differ slightly: the DOS player finishes at health 607, Redux at 617, from a
-starting 640. Redux retains its retail models and cockpit artwork.
+The recorded camera commands, daylight, cockpit instruments, takeover and
+independent flight-model selection have their own checks. Some background
+aircraft still follow different paths. One Su-25 releases its store about
+5.6 seconds late, and the camera cycles through different objects during parts
+of the flybys around 5:40 and 10:25. Redux uses the retail cockpit and models.
 
 ## Actual window presentation
 

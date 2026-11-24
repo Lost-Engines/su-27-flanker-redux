@@ -60,6 +60,21 @@ mission_runtime::implementation::implementation(game_data const &data, mission c
   // Load original constants and zero-initialised globals as data, never machine code.
   e.blocks.clear();
   e.blocks.emplace(0x462000, data.image.read(0x462000, 0xb9024));
+  for(auto const &[model, name] : data.registry) {
+    auto const &m{data.metadata.at(model)};
+    auto const p{0x47e9a8 + model * 18U};
+    e.put<int16_t>(p + 4, m.radius);
+    e.put<int16_t>(p + 6, m.field_02);
+    e.put<int16_t>(p + 8, m.maximum_distance);
+    e.put<uint16_t>(p + 10, m.flags);
+    for(uint32_t j{0}; j < 6; ++j) {
+      e.put<uint8_t>(p + 12 + j, m.remaining[j]);
+    }
+    e.put<uint8_t>(p + 15, data.model_resources.at(name + ".ssh").at(7));
+    for(uint32_t j{0}; j < 3; ++j) {
+      e.put<int16_t>(std::array<uint32_t, 3>{0x480330, 0x4808e0, 0x480608}[j] + model * 2U, m.extents[j]);
+    }
+  }
   if(scenario.dos_demo) {
     binary_view const tables{data.demo_world_tables};
     tables.require(tables.string(0, 8) == "D95WRL01", "invalid DOS demo world tables");
@@ -153,21 +168,6 @@ void mission_runtime::implementation::initialise() {
   e.put<uint16_t>(0x462ba8, 1);                                                // Original timer startup, 0x416c30.
   e.put<uint32_t>(0x465de4, e.allocate(12));
   guard = e.allocate(4);
-  for(auto const &[model, name] : data.registry) {
-    auto const &m{data.metadata.at(model)};
-    auto const p{0x47e9a8 + model * 18U};
-    e.put<int16_t>(p + 4, m.radius);
-    e.put<int16_t>(p + 6, m.field_02);
-    e.put<int16_t>(p + 8, m.maximum_distance);
-    e.put<uint16_t>(p + 10, m.flags);
-    for(uint32_t j{0}; j < 6; ++j) {
-      e.put<uint8_t>(p + 12 + j, m.remaining[j]);
-    }
-    e.put<uint8_t>(p + 15, data.model_resources.at(name + ".ssh").at(7));
-    for(uint32_t j{0}; j < 3; ++j) {
-      e.put<int16_t>(std::array<uint32_t, 3>{0x480330, 0x4808e0, 0x480608}[j] + model * 2U, m.extents[j]);
-    }
-  }
   // 0x419810 calls 0x41c8c0 before loading a mission. Damage to a runway
   // uses its approach record even when no aircraft has requested an approach.
   for(auto const &airport : airports.entries) {

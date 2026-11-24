@@ -61,11 +61,12 @@ struct launch_checkpoint {
   int32_t tick;
   flanker::vector3i aircraft, missile;
 };
-// DOS object positions on the first tick of each launch leading into the 6:43 shot.
-constexpr std::array<launch_checkpoint, 3> x35_launches{{
+// DOS object positions on the first tick of all four launches.
+constexpr std::array<launch_checkpoint, 4> x35_launches{{
     {3373, {102756, 68643, -3084709}, {102843, 68541, -3084577}},
     {5168, {190266, 102768, -2444987}, {190216, 102660, -2444840}},
     {6335, {248616, 102707, -2023700}, {248427, 102663, -2023538}},
+    {7089, {285963, 87779, -1753251}, {286185, 87727, -1753149}},
 }};
 uint32_t check_x35_launch(flanker::simulation::mission_runtime const &run, flanker::game_data const &data,
                           launch_checkpoint const &launch) {
@@ -81,6 +82,19 @@ uint32_t check_x35_launch(flanker::simulation::mission_runtime const &run, flank
     }
   }
   throw std::runtime_error{std::format("friendly Su-27 missed its X35 launch at tick {}", run.ticks())};
+}
+void sample_player(flanker::simulation::mission_runtime const &run, uint64_t &trajectory) {
+  auto const &w{run.world()};
+  // FNV-1a over the native little-endian x, y, z and speed at each mission tick.
+  for(uint32_t address : {0x481d75U, 0x481d79U, 0x481d7dU, 0x481de1U}) {
+    auto value{w.get<uint32_t>(address)};
+    for(int byte{0}; byte < 4; ++byte) {
+      trajectory = (trajectory ^ (value & 255U)) * 1099511628211ULL;
+      value >>= 8;
+    }
+  }
+  int const health{run.ticks() < 3845 ? 640 : run.ticks() < 3928 ? 627 : 607};
+  check(w.get(0x481dd3) == health, std::format("DOS player damage differs at tick {}", run.ticks()));
 }
 void check_palettes(flanker::game_data const &data, bool const demo) {
   using flanker::lighting_state;
@@ -155,9 +169,12 @@ int main(int const argc, char const *const *const argv) {
   auto next_launch{x35_launches.begin()};
   flanker::bitmap_font const hdd_font{data.cockpit_resources.at("font8x8.fnt")};
   size_t camera_events{0};
+  uint64_t trajectory{14695981039346656037ULL};
+  sample_player(run, trajectory);
   for(auto const &expected : original) {
     while(run.ticks() < expected.tick) {
       tick(run);
+      sample_player(run, trajectory);
       if(run.ticks() == 7104) {
         check(run.world().get<int16_t>(0x4631a4) == 320, "demo cockpit look keys inverted");
       }
@@ -184,6 +201,15 @@ int main(int const argc, char const *const *const argv) {
       } else if(now == 808) {
         check(view.selected() == flight_camera::outside && flanker::flight_view_probe::subject(view) == su25,
           "cockpit cut lost the previous outside subject");
+      } else if(now == 3745 || now == 4065) {
+        auto const &w{run.world()};
+        auto const leader{w.find(12)};
+        check(leader && w.get<uint32_t>(leader + 0x24a) == (now == 3745 ? 0U : w.find(6)),
+          "Su-25 leader received its surface contact on the wrong tick");
+      } else if(now == 3999) {
+        auto const &w{run.world()};
+        check(w.get(w.find(14) + 0x1e4) == 3 && w.get(w.find(15) + 0x1e4) == 4,
+          "Su-25 formation sent its order to the wrong wingman");
       } else if(now == 3840) {
         // The native four-minute cockpit view has the yellow sun in the upper half.
         auto const ink{std::count(frame.pixels.begin(), frame.pixels.begin() + frame.width * 240, 14)};
@@ -196,6 +222,13 @@ int main(int const argc, char const *const *const argv) {
         if(now == 6448) {
           check(run.world().vector<int32_t>(x35 + 0x25) == flanker::vector3i{253715, 91976, -1976472},
             "X35 differs from its DOS position at 6:43");
+          view.draw(frame, run);
+          // All 640 x 18 indexed pixels of the original recording's 6:43 status strip.
+          uint64_t strip{14695981039346656037ULL};
+          for(auto const pixel : std::span{frame.pixels}.last(640 * 18)) {
+            strip = (strip ^ pixel) * 1099511628211ULL;
+          }
+          check(strip == 0x2e8f2772df07d469ULL, std::format("6:43 status strip differs from DOS ({:016x})", strip));
         }
       }
     }
@@ -205,11 +238,18 @@ int main(int const argc, char const *const *const argv) {
       std::format("DOS demo flight differs at tick {}", expected.tick));
     check(!run.player_crashed(), "demo player crashed");
   }
-  while(!run.replay_finished()) {
+  while(run.ticks() < 11424 && !run.replay_finished()) {
     tick(run);
+    sample_player(run, trajectory);
     run.take_events();
   }
-  check(run.ticks() == 11424 && run.telemetry().speed == 0 && !run.player_crashed(), "demo did not finish parked");
+  tick(run); // Consume the end marker after the final mission tick.
+  check(run.replay_finished() && run.ticks() == 11424 && run.telemetry().speed == 0 && !run.player_crashed(),
+    "demo did not finish parked");
+  check(trajectory == 0x67a600da4f510162ULL, "player trajectory differs from the DOS recording");
+  check(next_launch == x35_launches.end(), "DOS showcase finished before the fourth X35 launch");
+  auto const ship{run.world().find(4)};
+  check(ship && run.world().get(ship + 0x83) == 200, "ship lost health during the DOS showcase");
   check(camera_events > 20, "recorded view changes missing");
   check(!run.can_save_recording(), "demo-specific state would be lost in retail recording export");
   {

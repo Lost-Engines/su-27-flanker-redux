@@ -103,6 +103,14 @@ int32_t ai_aircraft::takeoff() {
     actuate(false, 32);
     put<uint32_t>(0x216, get<uint32_t>(0x216) & ~8U);
     actuate(false, 32);
+    if(e.dos_demo) {
+      // 0x32eac. The DOS spawner already linked every member on the runway.
+      if(!get<uint32_t>(0x171)) {
+        return -1;
+      }
+      enter_waypoint(9);
+      return 0;
+    }
     auto const other{get<int16_t>(0x175) ? e.find(get<int16_t>(0x175)) : 0};
     if(!other || e.get(other + 0x29) == e.get(e.get<uint32_t>(other + 0xfb) + 0x3b)) {
       return -1;

@@ -406,8 +406,9 @@ view_context flight_view::projection(point2s const size) const {
   return view;
 }
 
-void flight_view::status_strip(framebuffer &target, int32_t const tick) const {
+void flight_view::status_strip(framebuffer &target, int32_t const tick, simulation::detail::world_state const *state) const {
   // FSIM 0x44b744: one 8x16 line below the external view, in palette 7/0.
+  bool const demo{state && state->dos_demo};
   auto const mode{camera_mode};
   if(mode == flight_camera::cockpit || mode == flight_camera::tactical_map || mode == flight_camera::launch_clock) {
     return;
@@ -451,8 +452,24 @@ void flight_view::status_strip(framebuffer &target, int32_t const tick) const {
     if(model < catalogue.objects.size()) {
       name = catalogue.objects[model].name;
     }
+    if(demo) {
+      // The DOS camera asks the actor for its display name (0x16066).
+      auto const type{c.actor_class(subject)};
+      uint32_t label_address{0};
+      if(type == 0x3005 || type == 0x3006) {
+        label_address = c.get<uint32_t>(subject + 0xfb) + 8;
+      } else if(type == 0x3007) {
+        label_address = c.get<uint32_t>(subject + 0xc6) + 5;
+      } else if((type >= 0x3009 && type <= 0x300b) || (type >= 0x3011 && type <= 0x3015)) {
+        label_address = c.get<uint32_t>(subject + 0xbf) + 2;
+      }
+      if(label_address) {
+        auto const bytes{state->read_bytes(label_address, 8)};
+        name.assign(bytes.begin(), std::find(bytes.begin(), bytes.end(), 0));
+      }
+    }
     if(subject == subject_address) {
-      side = "Me";
+      side = demo ? "YOU" : "Me";
     } else if(c.get<uint8_t>(subject + 18) == c.get<uint8_t>(0x4643fc)) {
       side = "Friend";
     } else {
@@ -467,25 +484,35 @@ void flight_view::status_strip(framebuffer &target, int32_t const tick) const {
     heading = ((-angle_atan2(-vector[2], vector[0], atans) & 16383) * 45) / 2048;
     speed = static_cast<int>((static_cast<uint32_t>(motion * 9) & 65535) / 50) * 10;
     altitude = c.get(subject + 0x29) / 320 * 10;
-    climb = c.get<int16_t>(subject + 0x97) >> 1;
+    auto const velocity{c.vector(subject + 0x95)};
+    if(demo) {
+      // The "Clm" column in the demo shows the flight-path angle in degrees (0x15fe1).
+      auto const horizontal{integer_sqrt(static_cast<uint32_t>(velocity[0] * velocity[0]) +
+                                         static_cast<uint32_t>(velocity[2] * velocity[2]))};
+      climb = angle_atan2(velocity[1], horizontal, atans) * 45 / 2048;
+    } else {
+      climb = velocity[1] >> 1;
+    }
   }
   int const seconds{(tick >> 4) % 60};
   int const minutes{(tick >> 4) / 60 % 60};
   int const hours{(tick >> 4) / 3600 % 24};
-  auto const text{std::format("{:<8.8} {:<10.10} {:<6.6}  Spd: {:<5} Hdg: {:<4} Alt: {:<5} Clm: {:<4} {:02}:{:02}:{:02}", label, name, side, speed, heading, altitude, climb, hours, minutes, seconds)};
-  framebuffer strip{640, 17};
+  auto const caption{demo ? std::format("{:<8.8}  {:<8.8}", label, name) : std::format("{:<8.8} {:<10.10}", label, name)};
+  auto const text{std::format("{} {:<6.6}  Spd: {:<5} Hdg: {:<4} Alt: {:<5} Clm: {:<{}} {:02}:{:02}:{:02}",
+    caption, side, speed, heading, altitude, climb, demo ? 5 : 4, hours, minutes, seconds)};
+  framebuffer strip{640, demo ? 18 : 17};
   strip.clear(7);
   strip.fill(0, 640, 0);
   status_font.draw(strip, 10, 1, text, 0);
   double const scale{std::min(target.width / 640., target.height / 480.)};
-  int const height{std::max(1, static_cast<int>(std::round(17 * scale)))};
+  int const height{std::max(1, static_cast<int>(std::round(strip.height * scale)))};
   int const width{std::min(target.width, static_cast<int>(std::round(640 * scale)))};
   int const left{(target.width - width) / 2};
   int const top{target.height - height};
   target.fill(static_cast<size_t>(top * target.width), static_cast<size_t>(height * target.width), 7);
   for(int y{0}; y < height; ++y) {
     for(int x{0}; x < width; ++x) {
-      target.write(static_cast<size_t>((top + y) * target.width + left + x), strip.pixels[static_cast<size_t>(std::min(16, y * 17 / height) * 640 + std::min(639, x * 640 / width))]);
+      target.write(static_cast<size_t>((top + y) * target.width + left + x), strip.pixels[static_cast<size_t>(y * strip.height / height * 640 + std::min(639, x * 640 / width))]);
     }
   }
 }
@@ -625,7 +652,7 @@ void flight_view::draw_scene(framebuffer &target, flight::player_telemetry const
   if(effects.previous_g) {
     target.tint_colours(std::abs(int{effects.previous_g}), effects.previous_g > 0 ? std::array<int32_t, 3>{0, 0, 0} : std::array<int32_t, 3>{255, 0, 0});
   }
-  status_strip(target, p.mission_time);
+  status_strip(target, p.mission_time, mission ? &mission->world() : nullptr);
 }
 
 } // namespace flanker

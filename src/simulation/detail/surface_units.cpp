@@ -157,7 +157,8 @@ void surface_unit::scan_and_assign() {
   for(int j{0}; j < e.get(count); ++j) {
     auto const entry{output + static_cast<uint32_t>(j) * 12};
     auto const target{e.get<uint32_t>(entry)};
-    if(!target || (sensors.random(static_cast<uint16_t>(e.get<uint32_t>(a + 0xc3) + 1)) & 65535)) {
+    // DOS 0x1f92b walks the list directly. Even random(1) advances the retail generator.
+    if(!target || (!e.dos_demo && (sensors.random(static_cast<uint16_t>(e.get<uint32_t>(a + 0xc3) + 1)) & 65535))) {
       continue;
     }
     auto const distance_class{e.get(entry + 4) >> 7};

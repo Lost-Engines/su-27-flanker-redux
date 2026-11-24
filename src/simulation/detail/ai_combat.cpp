@@ -138,7 +138,9 @@ uint32_t ai_aircraft::acquire_air_target(uint32_t const requested, int32_t const
     return 0;
   }
   if(chosen) {
-    put<uint32_t>(0x232, !radar ? 0x47bb50 : limit <= 320000 ? (flags & 512) ? 0x47bb30 : 0x47bb40 : version == 0x30314d46 ? 0x47bb20 : radar_profile(radar));
+    // The two short-range profile records changed places between editions.
+    bool const first_profile{bool(flags & 512) != e.dos_demo};
+    put<uint32_t>(0x232, !radar ? 0x47bb50 : limit <= 320000 ? first_profile ? 0x47bb30 : 0x47bb40 : version == 0x30314d46 ? 0x47bb20 : radar_profile(radar));
   }
   return chosen;
 }
@@ -290,7 +292,7 @@ void ai_aircraft::fire_missile() {
       }
       return;
     }
-    if(radar) {
+    if(!e.dos_demo && radar) {
       put<uint32_t>(0x232, length < 1251 ? (e.get(definition + 4) & 512) ? 0x47bb30 : 0x47bb40 : e.get<uint32_t>(0x4643f8) < 0x31314d47 ? 0x47bb20 : radar_profile(radar));
     }
     return;

@@ -208,8 +208,7 @@ int32_t ai_aircraft::awacs() {
       }
       auto const [direction, length]{ai_unit(ai_difference(e.vector<int32_t>(b + 0x25), e.vector<int32_t>(a + 0x25)))};
       set_vector(0x1bc, direction);
-      int16_t const extent{e.get<int16_t>(0x480330 + e.get<uint32_t>(b + 0x7f) * 2)};
-      int32_t const maximum{radar_range(e.vector(b + 0x13), direction, extent, 12800000, e.get<uint8_t>(b + 0x8c))};
+      int32_t const maximum{radar_range(e, b, direction, 12800000)};
       if(length > maximum || length <= 319999 || e.get(b + 0x91) <= 29 || e.get(b + 0x91) >= 2001) {
         continue;
       }
