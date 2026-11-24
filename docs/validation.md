@@ -46,8 +46,11 @@ mission. Normal retail recordings continue through the existing replay checks.
 
 At 6:43 the camera follows the third X35 from a friendly Su-27. The test checks
 the aircraft's DOS position at all three launches (ticks 3373, 5168 and 6335),
-the camera's choice on tick 6336, and the missile's position at 6:43. The
-recording supplies the camera keys. The AI supplies the missile.
+the camera's choice on tick 6336, and the missile's position at 6:43.
+
+At 3:54 (tick 3744) a surface unit sends an extra contact event to the leader
+of another formation in Redux. Its wingman goes on to destroy the ship at 6:36.
+In DOS the ship survives and the first Su-27 launches a fourth X35 at 7:23.
 
 The player trajectory matches these checkpoints exactly. Damage totals still
 differ slightly: the DOS player finishes at health 607, Redux at 617, from a
