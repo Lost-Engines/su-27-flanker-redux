@@ -2064,8 +2064,8 @@
     },
     {
       "path": "demo_dos/world.bin",
-      "bytes": 2953,
-      "sha256": "a18bc13b9e40fc42e65a586953e8f5706053bb426ca156f22981d69096f071ce",
+      "bytes": 2967,
+      "sha256": "cf6adb4d40b7df3e8855c98280d87f6d30afcf8409ef98f360e33911e7a2403f",
       "source": "demo_dos/SU27.EXE + demo_dos/SHPLIB.LBB",
       "operation": "convert dynamics tables, model dimensions, flags, hit points and display names",
       "source_hashes": {

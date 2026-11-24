@@ -14,7 +14,9 @@ std::optional<actor_projection> project_actor(actor_view const &actor,
   double const physical_distance{static_cast<double>(approximate_distance(difference)) / static_cast<double>(uint64_t{1} << (view.detail_shift & 31))};
   int32_t const depth{static_cast<int32_t>(std::min(32767.0, physical_distance / view.detail_distance))};
   int32_t const maximum{metadata.maximum_distance};
-  if(depth > maximum) {
+  // The September actor drawer (0x2cc07 and 0x2cc56) tests the same half-depth
+  // twice. Every actor inside that limit reaches the model drawing path.
+  if((view.dos_demo ? depth >> 1 : depth) > maximum) {
     return {};
   }
   auto p{transform_position(camera, actor.pose.position)};
@@ -29,7 +31,7 @@ std::optional<actor_projection> project_actor(actor_view const &actor,
   }
   actor_projection result;
   result.depth = narrow16(depth);
-  if(maximum < 20000 && (maximum >> 1) < depth) {
+  if(!view.dos_demo && maximum < 20000 && (maximum >> 1) < depth) {
     if(!(actor.flags & 0x10000) && actor.type != 0x3007) {
       return {};
     }

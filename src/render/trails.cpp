@@ -7,22 +7,9 @@
 #include "render/world.h"
 
 namespace flanker {
+namespace {
 
-trail_drawing render_trail(smoke_trail &a, view_context const &view, model_transform const &camera,
-  materials const &colours, std::array<uint16_t, 4> const &indices) {
-  trail_drawing result;
-  if(!a.active || a.first == a.last) {
-    return result;
-  }
-  if(a.first < 0 || a.first >= 40 || a.last < 0 || a.last >= 40) {
-    throw format_error{"invalid smoke history index"};
-  }
-  model_transform model{camera.basis, transform_position(camera, a.position), 31};
-  auto context{prepare(model, view, 3)};
-  if(context.scaled_shift >= 5) {
-    return result;
-  }
-  uint16_t material{a.material};
+uint8_t retail_trail_colour(uint16_t material, materials const &colours, int16_t const ambient) {
   switch(material) {
   case 15:
   case 7:
@@ -40,7 +27,28 @@ trail_drawing render_trail(smoke_trail &a, view_context const &view, model_trans
   default:
     break;
   }
-  uint8_t const colour{static_cast<uint8_t>(colours.flat(material, view.ambient) - colours.base)};
+  return static_cast<uint8_t>(colours.flat(material, ambient) - colours.base);
+}
+
+} // anonymous namespace
+
+trail_drawing render_trail(smoke_trail &a, view_context const &view, model_transform const &camera,
+  materials const &colours, std::array<uint16_t, 4> const &indices) {
+  trail_drawing result;
+  if(!a.active || a.first == a.last) {
+    return result;
+  }
+  if(a.first < 0 || a.first >= 40 || a.last < 0 || a.last >= 40) {
+    throw format_error{"invalid smoke history index"};
+  }
+  model_transform model{camera.basis, transform_position(camera, a.position), 31};
+  auto context{prepare(model, view, 3)};
+  if(context.scaled_shift >= 5) {
+    return result;
+  }
+  // September's trail drawer copies the stored palette index straight into
+  // the polygon (0x27009). Retail introduced ambient shading on these strips.
+  uint8_t const colour{view.dos_demo ? a.material : retail_trail_colour(a.material, colours, view.ambient)};
   vector3s half;
   vector3i toward;
   uint32_t maximum{0};

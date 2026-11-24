@@ -946,6 +946,7 @@ void world_renderer::draw(view_context view, model_transform const &camera, fram
   queue.clear();
   live_scene = scene;
   view.smooth = view.smooth || target.backend != nullptr;
+  view.dos_demo = data.uses_dos_demo_assets();
   model_renderer renderer{data, std::move(view)};
   renderer.globals = parameters;
   renderer.material_mapping(mapping, shade_gains);
@@ -958,7 +959,7 @@ void world_renderer::draw(view_context view, model_transform const &camera, fram
   }
   glare = 0;
   if(sun_enabled) {
-    auto const sun{project_sun(renderer.view, clouds.active(), clouds.height(), sun_strength, data.uses_dos_demo_assets())};
+    auto const sun{project_sun(renderer.view, clouds.active(), clouds.height(), sun_strength, renderer.view.dos_demo)};
     glare = sun.glare;
     if(sun.point) {
       queued_item item;

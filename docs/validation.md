@@ -69,30 +69,49 @@ and the instrument faces their original grey.
 
 At 5:30 the outside camera picks up the player's wingman after his rejoin
 order. His speed and position match the DOS trace on that cut. The next
-sequence includes a 9M330. Its last position stays on screen until the
-recording cycles back to the player, then to an X35 and an F-15. The demo
+sequence follows a 9M330. A message to that object arrived while its expiry
+flag was set. Retail keeps that flag, while September replaces the whole state
+word. With the September transition its position and speed agree for all 210
+ticks. The recording then cycles back to the player, an X35 and an F-15. The demo
 returns to that F-15 at 10:19 and cycles past the other three in the formation.
 On the landing roll the tower keeps its zoom when it changes position. The
 test checks the new tower coordinates and both zoom settings.
 
-Several differences are visible in the two fights. The first F-16 sheds its
-four pieces four seconds later in Redux. The demo's impact flash and initial
-fragment spread are reproduced, but the time of breakup depends on the damage
-the aircraft has taken. In the second fight the MiG survives its second hit
-in DOS and takes fatal damage on that hit in Redux. By 7:12 the DOS camera
-can still see a burst from an aircraft Redux has already removed.
+The test follows all ten player-fired missiles from launch through removal.
+It compares the tick, all three position coordinates and speed against 1,663
+samples from the DOS active-object list. The three shots in the second fight
+used to depart from the trace four ticks after launch. The retail update reads
+an equipment field on the target that the September executable never consults.
+The September contact search also clears an expired contact on an empty scan.
+This matters in the first fight, where the old target box used to linger on the
+HUD and the radar after the F-16 broke up.
 
-At 7:33 the other MiG drops chaff and two flares in Redux. Both games draw a
-delay from the same range when the first launch message arrives. DOS draws
-172 ticks and the next launch resets the timer before it expires. Redux
-draws 116 ticks and releases the decoys one tick before that next message.
-The cockpit display then switches its track to the chaff.
+The demo's R-77 impact record gives the first F-16 52 points of damage.
+It sheds four pieces on tick 3485, four seconds earlier than it did with the
+retail impact record. At 3:36.95 several puffs are far enough away for the
+retail renderer to discard them. September draws their models out to twice
+the distance in the model table and uses the trail's stored palette index.
+The test checks the debris, smoke and trail colours in that cockpit shot.
 
-The 9M330 expires about four seconds earlier in Redux. At 5:56 both local
-radar scans are empty. Seven reported contacts agree on screen, and Redux
-has two additional reports for friendly Su-25s. One Su-25 releases its store
-about 5.6 seconds late. Another survives long enough to appear after the
-four F-15s in the later camera cycle.
+Some of the bright specks are chaff. At the same tick, swapping just
+`chaff.ssh` for the September model produces 32 white pixels in the breakup
+area. The DOS capture has 35. By DOS 1.1 the chaff lines use a shaded material,
+and the smoke puff in `expl_05.ssh` has fewer layers and a shaded centre.
+Windows 1.5 ships the same two models. Redux uses that later artwork.
+
+In the second fight the first MiG has 19 health after the first hit and
+4 after the second. The third hit is fatal. Its breakup is visible to the left
+of the HUD at 7:12. At 7:33 the cockpit still has the other MiG selected,
+just as it does in the DOS recording.
+
+At 5:56 both local radar scans are empty. Seven shared contacts have the same
+positions and symbols, and Redux has two additional friendly Su-25 reports.
+Their formation has already diverged by this point. Aircraft 14 sends an order
+to 15 seven ticks early, and 15 then sends 13 an order absent from the DOS
+trace. By the time of the cockpit shot, aircraft 14 has broken up in DOS and
+is still flying in Redux. Aircraft 13 is alive in both games. It releases
+its next store 89 ticks later in Redux and survives to appear after the four
+F-15s in the later camera cycle.
 
 ## Actual window presentation
 

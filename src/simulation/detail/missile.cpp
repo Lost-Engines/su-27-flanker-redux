@@ -7,6 +7,11 @@ namespace flanker::simulation::detail {
 
 uint32_t select_seeker_candidate(world_state const &e, uint32_t const mask, int32_t const threshold, int32_t const range, uint32_t const observer, uint32_t current, vector3s const &direction) {
   auto const position{e.vector<int32_t>(observer + 0x25)};
+  // DOS 0x44fbc starts each scan with no match. Retail keeps the previous
+  // contact when the search comes up empty. This also feeds the cockpit display.
+  if(e.dos_demo) {
+    current = 0;
+  }
   int32_t nearest{narrow32(int64_t{range} + 22400)};
   auto actor{e.get<uint32_t>(0x482450)};
   size_t count{0};
@@ -126,6 +131,12 @@ void missile_actor::request_explosion(uint32_t const position_actor, uint32_t co
   e.set_vector(position_actor + 0x25, position);
 }
 
+void missile_actor::set_mode(uint16_t mode) {
+  // September writes a new mode (0x4613d, 0x4681b, 0x468bb, 0x46926).
+  // Retail sets bits in the existing mode and can retain its expiry flag.
+  put<uint16_t>(0xae, e.dos_demo ? mode : (get<uint16_t>(0xae) | mode));
+}
+
 void missile_actor::mark_changed() {
   put<uint8_t>(0xa1, get<uint8_t>(0xa1) | 16);
   e.put<uint8_t>(0x482860, e.get<uint8_t>(0x482860) | 64);
@@ -137,11 +148,13 @@ void missile_actor::event(int16_t const code) {
   if(code != 2 || (weapon != 0x413 && weapon != 0x428)) {
     return;
   }
-  put<uint16_t>(0xae, get<uint16_t>(0xae) | 6);
-  mark_changed();
-  auto const motor{get<uint32_t>(0xca)};
-  if(get(0xa6) < 32 && e.get<int16_t>(motor + 4) <= 0) {
-    put<uint32_t>(0xca, motor + 6);
+  set_mode(6);
+  if(!e.dos_demo) {
+    mark_changed();
+    auto const motor{get<uint32_t>(0xca)};
+    if(get(0xa6) < 32 && e.get<int16_t>(motor + 4) <= 0) {
+      put<uint32_t>(0xca, motor + 6);
+    }
   }
   put(0xa6, int64_t{e.get(definition + 58)} - 48);
   e.reference(a + 0xb0, 0);
@@ -154,7 +167,7 @@ int32_t missile_actor::expire() {
   residual_effect();
   put(0x7f, 73);
   put(0xa6, 0);
-  put<uint16_t>(0xae, get<uint16_t>(0xae) | 8);
+  set_mode(8);
   auto motor{get<uint32_t>(0xca)};
   size_t count{0};
   while(e.get<int16_t>(motor + 4) > 0) {
@@ -289,7 +302,7 @@ int32_t missile_actor::tick() {
     }};
     if(weapon == 0x411 || weapon == 0x412) {
       if(e.get<int16_t>(0x51afbb) && dot14(direction, e.vector(0x51afc5)) > 0x3dd1) {
-        put<uint16_t>(0xae, get<uint16_t>(0xae) | 1);
+        set_mode(1);
         e.reference(a + 0xb0, 0);
         propel(direction);
         return 0;
@@ -314,7 +327,7 @@ int32_t missile_actor::tick() {
       mark_changed();
     }
     if(lost || !target || (!(e.get<uint32_t>(target + 0x87) & 0x8000) && (e.get<uint16_t>(definition + 68) & 16)) || alignment < e.get<int16_t>(definition + 51) || (closing < 20 && get(0xa6) > 128)) {
-      put<uint16_t>(0xae, get<uint16_t>(0xae) | 6);
+      set_mode(6);
       mark_changed();
       put(0xa6, int64_t{e.get(definition + 58)} - 48);
       return 0;
@@ -353,9 +366,10 @@ int32_t missile_actor::tick() {
       }
     } else if(flags & 16) {
       auto lead{divide(distance, std::max(closing, 200)) >> 2};
-      auto const shift{e.get<uint8_t>(target + 0x8c) & 63};
-      if(shift && !(flags & 128)) {
-        lead >>= shift & 31;
+      // The September update at 0x46403 uses the result directly. The target
+      // equipment byte read by the retail update was added later.
+      if(!e.dos_demo && !(flags & 128)) {
+        lead >>= e.get<uint8_t>(target + 0x8c) & 31;
       }
       auto const velocity{e.vector(target + 0x95)};
       for(size_t i : {size_t{0}, size_t{2}}) {

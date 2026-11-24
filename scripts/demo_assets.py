@@ -103,6 +103,8 @@ def world_tables(image, retail, demo_models, retail_models):
         if original not in originals:
             continue
         patch(address + 5, demo(original + 2, 10))
+        # The three impact fields select the effect and drive the hit-point update.
+        patch(address + 39, demo(original + 22, 6))
         # Range, seeker limits, maximum speed, arming delay and lifetime.
         patch(address + 45, demo(original + 28, 13))
         patch(address + 58, struct.pack('<I', struct.unpack('<H', demo(original + 41, 2))[0]))

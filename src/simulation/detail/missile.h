@@ -31,6 +31,7 @@ private:
   template<typename type = int32_t> void put(uint32_t offset, int64_t value) {
     e.put<type>(a + offset, value);
   }
+  void set_mode(uint16_t mode);
   void mark_changed();
   void request_explosion(uint32_t position_actor, uint32_t victim);
   int32_t expire();

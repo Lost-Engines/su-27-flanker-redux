@@ -98,18 +98,51 @@ uint32_t active_model(flanker::simulation::mission_runtime const &run, flanker::
   }
   throw std::runtime_error{std::format("no active {} at tick {}", name, run.ticks())};
 }
+void hash_word(uint64_t &hash, uint32_t word) {
+  for(int byte{0}; byte < 4; ++byte) {
+    hash = (hash ^ (word & 255U)) * 1099511628211ULL;
+    word >>= 8;
+  }
+}
 void sample_player(flanker::simulation::mission_runtime const &run, uint64_t &trajectory) {
   auto const &w{run.world()};
   // FNV-1a over the native little-endian x, y, z and speed at each mission tick.
   for(uint32_t address : {0x481d75U, 0x481d79U, 0x481d7dU, 0x481de1U}) {
-    auto value{w.get<uint32_t>(address)};
-    for(int byte{0}; byte < 4; ++byte) {
-      trajectory = (trajectory ^ (value & 255U)) * 1099511628211ULL;
-      value >>= 8;
-    }
+    hash_word(trajectory, w.get<uint32_t>(address));
   }
   int const health{run.ticks() < 3845 ? 640 : run.ticks() < 3928 ? 627 : 607};
   check(w.get(0x481dd3) == health, std::format("DOS player damage differs at tick {}", run.ticks()));
+}
+// Native active-list order, including the last 16 ticks of each object's life.
+struct shot_group {
+  int first, end, samples;
+  uint64_t hash;
+};
+constexpr std::array<shot_group, 4> player_shots{{
+    {3090, 3523, 675, 0x1dd1db75486e1018ULL},
+    {4178, 4267, 88, 0xafe0c4bafc54eed7ULL},
+    {6180, 6932, 773, 0x00ce4bfd6a06274cULL},
+    {7189, 7357, 127, 0xa28233c5206c6976ULL},
+}};
+void sample_shots(flanker::simulation::mission_runtime const &run, int &samples, uint64_t &hash) {
+  auto const &w{run.world()};
+  for(auto actor{w.get<uint32_t>(0x482450)}; actor; actor = w.get<uint32_t>(actor + 8)) {
+    if(w.get<uint32_t>(actor) == 0x45e4b0 && w.get<uint32_t>(actor + 0xb4) == 0x481d50) {
+      hash_word(hash, static_cast<uint32_t>(run.ticks()));
+      for(auto offset : {0x25U, 0x29U, 0x2dU, 0x91U}) {
+        hash_word(hash, w.get<uint32_t>(actor + offset));
+      }
+      ++samples;
+    }
+  }
+}
+int count_ink(flanker::framebuffer const &frame, int left, int top, int right, int bottom, uint8_t colour) {
+  int count{0};
+  for(int y{top}; y < bottom; ++y) {
+    auto const first{frame.pixels.begin() + y * frame.width};
+    count += static_cast<int>(std::count(first + left, first + right, colour));
+  }
+  return count;
 }
 void check_palettes(flanker::game_data const &data, bool const demo) {
   using flanker::lighting_state;
@@ -193,6 +226,9 @@ int main(int const argc, char const *const *const argv) {
   std::array<uint32_t, 4> f15_views{};
   constexpr std::array f15_cuts{10013, 10021, 10025, 10030};
   auto next_launch{x35_launches.begin()};
+  auto shots{player_shots.begin()};
+  int shot_samples{0};
+  uint64_t shot_hash{14695981039346656037ULL};
   flanker::bitmap_font const hdd_font{data.cockpit_resources.at("font8x8.fnt")};
   size_t camera_events{0};
   uint64_t trajectory{14695981039346656037ULL};
@@ -213,10 +249,20 @@ int main(int const argc, char const *const *const argv) {
         view.event(event);
       }
       int32_t const now{run.ticks()};
+      if(shots != player_shots.end() && now >= shots->first) {
+        sample_shots(run, shot_samples, shot_hash);
+        if(now == shots->end) {
+          check(shot_samples == shots->samples && shot_hash == shots->hash,
+            std::format("player missile path or lifetime differs from DOS in ticks {} to {}", shots->first, now));
+          ++shots;
+          shot_samples = 0;
+          shot_hash = 14695981039346656037ULL;
+        }
+      }
       bool const missile_chase{now >= 6336 && now <= 6448};
       bool const outside_flyby{now >= 5332 && now <= 5548};
       bool const tower_landing{now >= 11208 && now <= 11296};
-      if(cut || missile_chase || outside_flyby || tower_landing
+      if(cut || missile_chase || outside_flyby || tower_landing || now == 3507 || now == 7000
         || (now <= 6160 && now % 8 == 0 && view.selected() == flight_camera::cockpit)) {
         view.draw(frame, run);
       }
@@ -236,6 +282,29 @@ int main(int const argc, char const *const *const argv) {
       } else if(now == 808) {
         check(view.selected() == flight_camera::outside && flanker::flight_view_probe::subject(view) == su25,
           "cockpit cut lost the previous outside subject");
+      } else if(now == 3484) {
+        check(run.world().find(11), "F-16 broke up early");
+      } else if(now == 3485) {
+        check(!run.world().find(11), "F-16 stayed active after its DOS breakup tick");
+        for(auto name : {"fd_1", "fd_2", "fd_3", "fd_4"}) {
+          active_model(run, data, name);
+        }
+      } else if(now == 3507) {
+        // The F-16 smoke and trails are in clear sky inside this part of the HUD.
+        check(count_ink(frame, 287, 90, 375, 195, 0) >= 15 && count_ink(frame, 287, 90, 375, 195, 7) >= 30
+          && count_ink(frame, 287, 90, 375, 195, 8) >= 25, "distant breakup lost smoke or the DOS trail inks");
+        check(!run.world().get<uint32_t>(0x481bd6), "cockpit retained the expired contact after the first breakup");
+      } else if(now == 6613 || now == 6773 || now == 6915) {
+        auto const &w{run.world()};
+        auto const mig{w.find(16)};
+        int const expected_health{now == 6613 ? 19 : now == 6773 ? 4 : -19};
+        check(mig && w.get(mig + 0x83) == expected_health, "MiG damage differs after a recorded hit");
+      } else if(now == 7000) {
+        check(count_ink(frame, 30, 95, 95, 165, 0) > 400, "missing 7:12 burst to the left of the HUD");
+      } else if(now == 7331) {
+        auto const &w{run.world()};
+        auto const mig{w.find(17)};
+        check(mig && w.get<uint32_t>(0x481bd6) == mig, "7:33 cockpit track left the second MiG");
       } else if(now == 3745 || now == 4065) {
         auto const &w{run.world()};
         auto const leader{w.find(12)};
@@ -259,8 +328,12 @@ int main(int const argc, char const *const *const argv) {
           && w.get(wingman + 0x91) == 667, "wingman missed the DOS rejoin before the 5:30 cut");
         sam = active_model(run, data, "r9m330");
       } else if(now == 5439 || now == 5500) {
-        check(view.selected() == flight_camera::outside && flanker::flight_view_probe::subject(view) == sam,
-          "outside camera missed the 9M330 or cycled away before the recorded key");
+        auto const position{now == 5439 ? flanker::vector3i{512791, 32701, -1047939}
+          : flanker::vector3i{542930, 65262, -966284}};
+        check(view.selected() == flight_camera::outside && flanker::flight_view_probe::subject(view) == sam
+          && run.world().find(run.world().get<uint16_t>(sam + 16)) == sam
+          && run.world().vector<int32_t>(sam + 0x25) == position,
+          "outside camera lost the moving 9M330 before the recorded cut");
       } else if(now == 5514 || now == 5519) {
         auto const subject{flanker::flight_view_probe::subject(view)};
         auto const &w{run.world()};
@@ -325,6 +398,7 @@ int main(int const argc, char const *const *const argv) {
   check(run.replay_finished() && run.ticks() == 11424 && run.telemetry().speed == 0 && !run.player_crashed(),
     "demo did not finish parked");
   check(trajectory == 0x67a600da4f510162ULL, "player trajectory differs from the DOS recording");
+  check(shots == player_shots.end(), "showcase ended before all ten player missile paths were checked");
   check(next_launch == x35_launches.end(), "DOS showcase finished before the fourth X35 launch");
   auto const ship{run.world().find(4)};
   check(ship && run.world().get(ship + 0x83) == 200, "ship lost health during the DOS showcase");
