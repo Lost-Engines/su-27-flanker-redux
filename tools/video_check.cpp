@@ -135,7 +135,7 @@ void check_tile_ranges(flanker::game_data const &data) {
   check(native == original_clouds, "changing cloud range moved the weather");
 
   // Look east from eighteen coarse tiles off the western edge of the map.
-  // At 100 km altitude, the 6x view reaches the coast over the old 16-tile cap.
+  // At 100 km altitude, the extended view reaches the coast over the old 16-tile cap.
   auto const coast{camera_transform(view, {-8 * 2 * tile, 3200000, -28 * 2 * tile}, identity_basis(), {0, 16384, 0})};
   framebuffer frame;
   world_renderer terrain{data};
@@ -197,7 +197,7 @@ int main(int argc, char **argv) {
     rejects([&]{parse_fov(text);});
   }
   check(parse_fov("90.5") == 90.5, "fractional FOV");
-  check(default_detail_distance == 6.0 && parse_detail_distance("6.25") == 6.25, "detail distance default and fractional option");
+  check(default_detail_distance == 12.0 && parse_detail_distance("6.25") == 6.25, "detail distance default and fractional option");
   for(auto text : {"", "nan", "inf", "0", "-1", "0.24", "16.01", "6x", "6junk"}) {
     rejects([&]{parse_detail_distance(text);});
   }

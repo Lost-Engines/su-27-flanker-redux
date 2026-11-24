@@ -12,7 +12,7 @@ struct video_options {
   std::optional<double> detail_distance;
 };
 std::optional<point2s> parse_resolution(std::string_view text);
-inline double constexpr default_detail_distance{6.0};
+inline double constexpr default_detail_distance{12.0};
 inline double constexpr minimum_detail_distance{0.25}, maximum_detail_distance{16.0};
 double parse_fov(std::string_view text);
 double parse_detail_distance(std::string_view text);

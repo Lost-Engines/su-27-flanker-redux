@@ -10,7 +10,7 @@ namespace flanker {
 struct game_settings {
   bool joystick{false};
   bool mirrors{true};
-  bool smooth{false};
+  bool smooth{true};
   int sound{0};
   int detail{3};
   int device_index{-1};

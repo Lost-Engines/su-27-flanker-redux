@@ -68,10 +68,10 @@ Use `--fullscreen` to start fullscreen at the desktop resolution. Press
 **Alt+Enter** to switch between fullscreen and windowed mode in the editor,
 during flight or in the inspector. A fixed `--resolution` applies in both modes.
 
-Detail distance defaults to **6×** the original visibility range. Model detail
+Detail distance defaults to **12×** the original visibility range. Model detail
 also follows resolution and field of view, so distant objects use simpler models
 when their extra detail would be too small to see. Change it under
-**File → Program Setup → Preferences → Graphics**, or use `--detail-distance 6`. Values from `0.25` to `16` are supported;
+**File → Program Setup → Preferences → Graphics**, or use `--detail-distance 12`. Values from `0.25` to `16` are supported;
 `1` restores the original distances. The menu saves your choice and applies it
 when you return to flight. During flight, press **Ctrl+Q**, then **O** to open
 Preferences. The setting also extends smoke trails, blast plumes and cloud coverage.
@@ -87,10 +87,9 @@ layout, centred and scaled to fit. Both Flat and Smooth render the outside world
 at the selected resolution.
 
 **File → Program Setup → Preferences** controls sound, mirrors, ground detail,
-rendering mode and the editor's units and colours. Flat software rendering is the
-default. Smooth interpolates model, terrain and sky colours through OpenGL; it
-can be substantially slower at high resolutions. Rear-view mirrors are enabled
-by default.
+rendering mode and the editor's units and colours. The default Smooth renderer
+interpolates model, terrain and sky colours through OpenGL. Flat software
+rendering can be faster at high resolutions. Rear-view mirrors are enabled by default.
 `--renderer flat` or `--renderer smooth` overrides the saved choice for a launch.
 Rendering changes apply to the next flight.
 

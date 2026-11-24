@@ -90,19 +90,24 @@ The demo's R-77 impact record gives the first F-16 52 points of damage.
 It sheds four pieces on tick 3485, four seconds earlier than it did with the
 retail impact record. The earlier side-by-side movie used 1× detail on the
 Redux side. At 3:36.95 two smoke puffs are 5.52 and 6.90 km from the camera.
-The retail rule drops this model past 5 km at 1×. The same rule at the 6×
-gameplay default admits both puffs, with a cutoff of 30 km. September draws
+The retail rule drops this model past 5 km at 1×. At the 12× gameplay
+default the cutoff is 60 km and both puffs are visible. September draws
 their models out to twice the table distance and uses the trail's stored
 palette index. The native-distance test checks the debris, smoke and trail
-colours in that cockpit shot. Showcase video captures now inherit the flight
-view's gameplay default and record the selected distance in the movie metadata.
+colours in that cockpit shot.
 
-`flanker_render_dos_demo ASSETS FRAME_STEPS.txt` writes 640×480 RGBA frames
-to stdout. The timing file supplies one absolute DOS substep per video frame.
-Repeated entries hold the previous frame. For a full movie the encoder passes
-`--complete` to check the clock through landing, and reads the effective
-multiplier with `--print-detail-distance`. The capture checks the player's
-health each tick and verifies the trajectory when it reaches the end.
+`flanker_render_dos_demo ASSETS FRAME_STEPS.txt` writes RGBA frames to stdout
+with the game's fresh-install graphics settings. The default frame size is
+640×480. Use `--resolution 1920x1440` to render the scene at that size.
+`--print-settings` reports the renderer, visibility multiplier, mirrors and
+scenery detail for the movie metadata.
+
+The timing file supplies one absolute DOS substep per VGA refresh
+(9801/140 Hz). Repeated entries hold the previous picture. With
+`--audio-u8 FILE`, each refresh also advances the Redux mission mixer and
+writes its native 11,025 Hz unsigned mono samples to the given file.
+`--complete` checks the clock through landing. The capture checks the
+player's health each tick and verifies the trajectory at the end.
 
 Some of the bright specks are chaff. At the same tick, swapping just
 `chaff.ssh` for the September model produces 32 white pixels in the breakup
@@ -2123,7 +2128,7 @@ wide fields of view and the Smooth renderer.
 
 ## Redux detail distance
 
-The default distance multiplier is 6.0, configurable with `--detail-distance`
+The default distance multiplier is 12.0, configurable with `--detail-distance`
 and Preferences → Graphics. It scales actor visibility, bitmap/point transitions,
 model detail keys, terrain traversal and terrain mesh detail. Geometry and camera
 positions do not change. Distance sort keys for models, terrain, smoke and plumes
@@ -2362,9 +2367,9 @@ the orbit section from 4.5 to 0.2 seconds. The test keeps its 30-second timeout.
 
 ## 4K Flat rendering and screen-size model detail
 
-Flat software rendering is the Redux default again. Saved renderer preferences
-and `--renderer` overrides still apply. A fresh-settings application capture at
-3840×2160 matches an explicit Flat launch exactly.
+The flat-renderer timing runs below used `--renderer flat`. New installations
+start with Smooth shading, 12× detail distance and rear-view mirrors enabled.
+Saved graphics preferences take precedence.
 
 The software rasteriser retains its inclusive edges, stable edge ordering and
 four/eight-pixel stipple phase, including odd framebuffer strides. Active edges
