@@ -65,11 +65,17 @@ intact.
 resource. `assets/files.sha256` is the build and packaging inventory. Binary
 Git attributes preserve the mission and resource bytes on every platform.
 
+The DOS demo supplies `DAY.PAL` in `FS.LBB`. It holds 256 RGB entries after
+an 18-byte header. The executable also holds the 53 × 36 monochrome sun
+bitmap at `0x55bfc`. The Windows demo supplies a separate set of 16
+time-of-day colour records in its own `FS.LBB`. DOS 1.1 and Windows SCE
+1.5 share the same 16 retail records.
+
 The standalone converter needs Python 3, with no extra packages:
 
 ```sh
-python3 scripts/build_assets.py /path/to/clean-sce-1.5 /tmp/flanker-assets --dos-demo-installation /path/to/dos-demo
-python3 scripts/build_assets.py /path/to/clean-sce-1.5 assets --dos-demo-installation /path/to/dos-demo --check
+python3 scripts/build_assets.py /path/to/clean-sce-1.5 /tmp/flanker-assets --dos-demo-installation /path/to/dos-demo --windows-demo-installation /path/to/windows-demo
+python3 scripts/build_assets.py /path/to/clean-sce-1.5 assets --dos-demo-installation /path/to/dos-demo --windows-demo-installation /path/to/windows-demo --check
 ```
 
 It checks the source library and executable hashes, validates member CRCs, and

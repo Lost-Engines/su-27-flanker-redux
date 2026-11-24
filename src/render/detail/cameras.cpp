@@ -138,12 +138,14 @@ void camera_state::next(uint32_t const c, std::function<void(int)> const &comman
 int camera_state::initialise(uint32_t const c, std::function<void(int)> const &command) {
   put(0x4643e0, 0);
   reference(0x482344, 0);
-  auto p{lookup(get<uint8_t>(0x4cfe4b) & 4 ? h(0x4cfe5c) : 0)};
-  uint32_t const required{get<uint16_t>(c + 4) & 0xfeffU};
-  if(p && (u(p + 0x87) & 0x8000) && (u(p + 0x87) & required) == required && !(u(p + 0x87) & static_cast<uint32_t>(h(c + 6)))) {
-    reference(c + 8, p);
+  if(!data.uses_dos_demo_assets()) {
+    auto const target{lookup(get<uint8_t>(0x4cfe4b) & 4 ? h(0x4cfe5c) : 0)};
+    uint32_t const required{get<uint16_t>(c + 4) & 0xfeffU};
+    if(target && (u(target + 0x87) & 0x8000) && (u(target + 0x87) & required) == required && !(u(target + 0x87) & static_cast<uint32_t>(h(c + 6)))) {
+      reference(c + 8, target);
+    }
   }
-  p = u(c + 8);
+  auto const p{u(c + 8)};
   if(!p || !(u(p + 0x87) & 0x8000)) {
     next(c, command);
   } else {

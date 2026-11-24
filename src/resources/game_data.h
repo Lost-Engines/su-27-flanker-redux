@@ -20,6 +20,9 @@ public:
   bool uses_legacy_terrain() const {
     return legacy_terrain;
   }
+  bool uses_dos_demo_assets() const {
+    return demo_terrain;
+  }
   struct model_metadata {
     vector3s extents{};
     int16_t radius{0};
@@ -30,6 +33,9 @@ public:
   };
   bytes demo_flight_model;
   bytes demo_world_tables;
+  resource_bank demo_cockpit_resources;
+  resource_bank windows_demo_colours;
+  std::array<uint8_t, 256 * 3> dos_day_palette{};
   data_tables image;
   data_tables editor_image;
   gui::resources editor_ui;

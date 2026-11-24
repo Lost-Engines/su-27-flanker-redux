@@ -196,6 +196,20 @@ Launch a specific demo directly by its bundled filename:
 ./build/flanker --demo-dos            # September 1995 demo: takeoff, combat and landing
 ```
 
+`--palette auto` uses the September demo's fixed VGA daylight colours for
+`--demo-dos` and the retail time-of-day colours for other flights. To compare the
+same flight with another edition's colours, use `--palette dos-demo`,
+`--palette windows-demo` or `--palette retail`. For example:
+
+```sh
+./build/flanker --demo-dos --palette retail
+./build/flanker --mission t_freef.mis --palette dos-demo
+```
+
+The switch changes the colours independently of the mission's sun position
+and shadows. The scenery and model inspectors show an explicitly selected
+palette at noon.
+
 `--demo-dos` includes the demo's terrain, startup settings, AI and weapon tuning,
 and its earlier flight model. Escape lets you take over this flight too.
 

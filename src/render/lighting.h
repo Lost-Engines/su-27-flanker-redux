@@ -8,7 +8,9 @@
 
 namespace flanker {
 
-using game_palette = std::array<uint8_t, 708>;
+enum class palette_source { automatic, retail, dos_demo, windows_demo };
+inline constexpr size_t retail_palette_bytes{236 * 3};
+using game_palette = std::array<uint8_t, 256 * 3>;
 int32_t constexpr day_ticks{24 * 60 * 60 * 16};
 
 struct colour_keyframe {
@@ -17,6 +19,8 @@ struct colour_keyframe {
 };
 
 struct lighting_state {
+  lighting_state() = default;
+  explicit lighting_state(game_data const &data);
   int32_t refresh_countdown{0};
   int32_t palette_countdown{0};
   colour_keyframe first;
@@ -34,12 +38,13 @@ struct lighting_state {
 
 class time_lighting {
 public:
-  explicit time_lighting(game_data const &data);
+  explicit time_lighting(game_data const &data, palette_source palette = palette_source::automatic);
   int update(lighting_state &state, int32_t time, std::function<void()> refresh_cockpit = {}) const;
   int32_t panel_brightness(uint32_t time) const;
 
 private:
   game_data const &data;
+  palette_source palette;
   struct endpoint {
     int32_t tick;
     std::string name;

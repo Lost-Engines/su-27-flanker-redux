@@ -1,16 +1,18 @@
-"""Extract the September 1995 showcase, terrain and numerical tuning tables."""
+"""Extract the September 1995 showcase assets and the Windows demo colours."""
 import hashlib
+import struct
 from pathlib import Path
 
 SOURCE_HASHES = {
     'DEMO.MIS': '4bbc585d25a6cd072dd0cdf4e7f2774ab14be32cf030bbd44b67ef86a71abbb5',
     'DEMO.TRK': '98185e737f853860960ad8a8b925c856db690e71d941c59f2d6b23c2ae307d94',
+    'FS.LBB': '3e8e362bba53d1cda5951352fe47116a2104c2a3d612480b3806cb8f596ff66b',
     'MAP.LBB': '160c5597bf2b245783420294842de66c4903d2770ec778ff8e2aae5097ab869a',
     'SU27.EXE': '91f8f3686cd1fe5f757042b350f756dc06dbc21f4a2be8567b234ea1b8eb4a13',
 }
 
 
-def collect(source: Path, add, members, retail):
+def collect(source: Path, windows_demo: Path, add, members, retail):
     files = {}
     for name, expected in SOURCE_HASHES.items():
         raw = (source / name).read_bytes()
@@ -20,9 +22,29 @@ def collect(source: Path, add, members, retail):
     for original, output in [('DEMO.MIS', 'mission.mis'), ('DEMO.TRK', 'inputs.bin')]:
         add('demo_dos/' + output, files[original], 'demo_dos/' + original, 'copy',
             source_sha256=SOURCE_HASHES[original])
+    for name, content in members(files['FS.LBB']):
+        if name == 'day.pal':
+            add('demo_dos/cockpit/' + name, content, 'demo_dos/FS.LBB',
+                'extract member', member=name, source_sha256=SOURCE_HASHES['FS.LBB'])
+    windows_hash = '2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089'
+    library = (windows_demo / 'FS.LBB').read_bytes()
+    if hashlib.sha256(library).hexdigest() != windows_hash:
+        raise ValueError('expected the Windows demo FS.LBB')
+    for name, content in members(library):
+        if len(name) == 9 and name[0] == 'c' and name[1:5].isdigit() and name.endswith('.bin'):
+            add('demo_win/colours/' + name, content, 'demo_win/FS.LBB',
+                'extract member', member=name, source_sha256=windows_hash)
     # LE object 2 begins at file 0x48c00, preferred virtual address 0x50000.
     # These ranges contain integers only; no executable code is retained.
     image = files['SU27.EXE']
+    # 0x20b14 queues a one-colour bitmap in ink 14. Keep the original hotspot,
+    # dimensions and packed rows for the normal bitmap blitter.
+    offset = 0x48c00 + 0x55bfc - 0x50000
+    width, height, x, y, stride = struct.unpack_from('<5H', image, offset)
+    if (width, height, x, y, stride) != (53, 36, 27, 19, 7):
+        raise ValueError('unexpected DOS sun bitmap')
+    add('demo_dos/cockpit/sun.bin', image[offset:offset + 10 + height * stride],
+        'demo_dos/SU27.EXE', 'extract monochrome sun bitmap', source_sha256=SOURCE_HASHES['SU27.EXE'])
     table = bytearray(b'D95FLM01')
     for address, size in [(0x52014, 160), (0x51ea8, 364), (0x51df4, 48)]:
         offset = 0x48c00 + address - 0x50000
@@ -41,7 +63,6 @@ def collect(source: Path, add, members, retail):
 
 def world_tables(image, retail):
     """Translate demo missile values into the retail runtime's data layout."""
-    import struct
     patches = {}
     def demo(address, size):
         offset = 0x48c00 + address - 0x50000

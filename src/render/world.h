@@ -53,6 +53,8 @@ private:
   game_data const &data;
   std::vector<queued_item> queue;
   indexed_image sun_image;
+  indexed_image scaled_sun;
+  indexed_image const &sun_sprite(view_context const &view);
   std::array<std::array<uint8_t, 7>, 10> flat_styles;
   std::array<std::array<uint8_t, 4>, 17> mesh_styles;
   std::array<uint16_t, 7> radii;

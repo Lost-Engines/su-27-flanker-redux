@@ -44,14 +44,14 @@ bytes serialise(state const &e) {
   return out;
 }
 game_palette palette(state const &e) {
-  game_palette out;
-  for(uint32_t i{0}; i < out.size(); ++i) {
+  game_palette out{};
+  for(uint32_t i{0}; i < flanker::retail_palette_bytes; ++i) {
     out[i] = e.get<uint8_t>(0x47e380 + i);
   }
   return out;
 }
 void store_palette(state &e, game_palette const &p) {
-  for(uint32_t i{0}; i < p.size(); ++i) {
+  for(uint32_t i{0}; i < flanker::retail_palette_bytes; ++i) {
     e.put<uint8_t>(0x47e380 + i, p[i]);
   }
 }
@@ -92,8 +92,8 @@ int main(int argc, char const *const *argv) try {
     auto const expected{r.take(expected_size)};
     bytes out;
     if(kind == 2) {
-      game_palette p;
-      auto const raw{input.take(p.size())};
+      game_palette p{};
+      auto const raw{input.take(flanker::retail_palette_bytes)};
       std::copy(raw.begin(), raw.end(), p.begin());
       int32_t const strength{input.read<int32_t>()};
       std::array<int32_t, 3> target;
@@ -101,7 +101,7 @@ int main(int argc, char const *const *argv) try {
         v = input.read<int32_t>();
       }
       auto const result{tint_palette(p, strength, target)};
-      out.assign(result.begin(), result.end());
+      out.assign(result.begin(), result.begin() + flanker::retail_palette_bytes);
     } else {
       state e{data.image};
       read_blocks(input, e);
@@ -184,7 +184,7 @@ int main(int argc, char const *const *argv) try {
           [&](game_palette const &p){
             ++count;
             append(calls, 0);
-            calls.insert(calls.end(), p.begin(), p.end());
+            calls.insert(calls.end(), p.begin(), p.begin() + flanker::retail_palette_bytes);
           }, [&]{
             ++count;
             append(calls, 1);

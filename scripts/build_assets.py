@@ -210,7 +210,7 @@ def loading_image(data: bytes) -> bytes:
             + b''.join(bytes([i])+palette[i*3:i*3+3] for i in range(256)) + pixels)
 
 
-def collect(source: Path, dos_demo: Path) -> dict[str, bytes]:
+def collect(source: Path, dos_demo: Path, windows_demo: Path) -> dict[str, bytes]:
     files, records = {}, []
 
     def add(path, content, original, operation, **details):
@@ -273,7 +273,7 @@ def collect(source: Path, dos_demo: Path) -> dict[str, bytes]:
         raise ValueError(f'expected 208 distributed missions, found {missions}')
     if tracks != 118:
         raise ValueError(f'expected 118 distributed recordings, found {tracks}')
-    demo_assets(dos_demo, add, members, lambda address, size: read_address(sources['FSIM.LBB'], address, size))
+    demo_assets(dos_demo, windows_demo, add, members, lambda address, size: read_address(sources['FSIM.LBB'], address, size))
     manifest = dict(format=1, edition="Su-27 Flanker Squadron Commander's Edition 1.5",
                     sources=SOURCE_HASHES, files=sorted(records, key=lambda r: r['path']))
     files['manifest.json'] = (json.dumps(manifest, indent=2) + '\n').encode()
@@ -286,9 +286,11 @@ def main():
     parser.add_argument('installation', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--dos-demo-installation', type=Path, required=True)
+    parser.add_argument('--windows-demo-installation', type=Path, help='defaults to demo_win beside the DOS demo')
     parser.add_argument('--check', action='store_true', help='compare against an existing bundle without writing')
     args = parser.parse_args()
-    files = collect(args.installation, args.dos_demo_installation)
+    files = collect(args.installation, args.dos_demo_installation,
+                    args.windows_demo_installation or args.dos_demo_installation.with_name('demo_win'))
     if args.output.exists():
         actual = {p.relative_to(args.output).as_posix() for p in args.output.rglob('*') if p.is_file()}
         if actual != set(files) or any(p.is_symlink() for p in args.output.rglob('*')) or args.output.is_symlink():
@@ -296,7 +298,7 @@ def main():
         for name, content in files.items():
             if (args.output / name).read_bytes() != content:
                 raise ValueError(f'output differs: {name}; use a fresh directory')
-        print(f'Verified {len(files)} bundled files against SCE 1.5 and the September 1995 DOS demo.')
+        print(f'Verified {len(files)} bundled files against SCE 1.5 and the DOS and Windows demos.')
         return
     if args.check:
         raise ValueError('bundle does not exist')

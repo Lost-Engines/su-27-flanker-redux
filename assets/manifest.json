@@ -492,6 +492,23 @@
       "member": "tv.dat"
     },
     {
+      "path": "demo_dos/cockpit/day.pal",
+      "bytes": 786,
+      "sha256": "62b5a68214c7f3c2911f98bc5f7f55f700a9713788b5629c9c8e1a38beb9b0fb",
+      "source": "demo_dos/FS.LBB",
+      "operation": "extract member",
+      "member": "day.pal",
+      "source_sha256": "3e8e362bba53d1cda5951352fe47116a2104c2a3d612480b3806cb8f596ff66b"
+    },
+    {
+      "path": "demo_dos/cockpit/sun.bin",
+      "bytes": 262,
+      "sha256": "18f4c0f6e6a889a6cdca4df8a0f9ce8c79861816a6f5fbb3713ab91f51e5a859",
+      "source": "demo_dos/SU27.EXE",
+      "operation": "extract monochrome sun bitmap",
+      "source_sha256": "91f8f3686cd1fe5f757042b350f756dc06dbc21f4a2be8567b234ea1b8eb4a13"
+    },
+    {
       "path": "demo_dos/flight.bin",
       "bytes": 580,
       "sha256": "120ade7b423889e185fb86cc0df9630009fecf52e2f4a02b5d92fb0de3f5615e",
@@ -2052,6 +2069,150 @@
       "source": "demo_dos/SU27.EXE",
       "operation": "convert missile dynamics tables",
       "source_sha256": "91f8f3686cd1fe5f757042b350f756dc06dbc21f4a2be8567b234ea1b8eb4a13"
+    },
+    {
+      "path": "demo_win/colours/c0000.bin",
+      "bytes": 238,
+      "sha256": "1aec6aaba18d2ad707c03577b89fee45304179ff08331ecc5e61bbe647190677",
+      "source": "demo_win/FS.LBB",
+      "operation": "extract member",
+      "member": "c0000.bin",
+      "source_sha256": "2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089"
+    },
+    {
+      "path": "demo_win/colours/c0300.bin",
+      "bytes": 238,
+      "sha256": "d10cfa3d217c2e4d8546dc6266dd88a2b7ec03f28c7cc1ab8e3bc2c56868b894",
+      "source": "demo_win/FS.LBB",
+      "operation": "extract member",
+      "member": "c0300.bin",
+      "source_sha256": "2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089"
+    },
+    {
+      "path": "demo_win/colours/c0400.bin",
+      "bytes": 238,
+      "sha256": "0db7731dc38016a62f230de9b3b65285e0ed098c91d154897e4551723dad350d",
+      "source": "demo_win/FS.LBB",
+      "operation": "extract member",
+      "member": "c0400.bin",
+      "source_sha256": "2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089"
+    },
+    {
+      "path": "demo_win/colours/c0445.bin",
+      "bytes": 238,
+      "sha256": "a68a95ed86f6063c83ff8ee737505b78dda7c48b9538bf9c57b0584bb1c08c17",
+      "source": "demo_win/FS.LBB",
+      "operation": "extract member",
+      "member": "c0445.bin",
+      "source_sha256": "2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089"
+    },
+    {
+      "path": "demo_win/colours/c0450.bin",
+      "bytes": 238,
+      "sha256": "10ff2cad3a7740b242ac3f8abe0c1e1a0bc5643c2ca288cc3b4f849ae924e357",
+      "source": "demo_win/FS.LBB",
+      "operation": "extract member",
+      "member": "c0450.bin",
+      "source_sha256": "2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089"
+    },
+    {
+      "path": "demo_win/colours/c0455.bin",
+      "bytes": 238,
+      "sha256": "b1ec7bc71a5d647b8d946f5b4305c70dd821a56760de43e73199eea371ef6f51",
+      "source": "demo_win/FS.LBB",
+      "operation": "extract member",
+      "member": "c0455.bin",
+      "source_sha256": "2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089"
+    },
+    {
+      "path": "demo_win/colours/c0500.bin",
+      "bytes": 238,
+      "sha256": "25153b32cd969de360d95892638c77db141155020775a4df7651f0f9acdf7912",
+      "source": "demo_win/FS.LBB",
+      "operation": "extract member",
+      "member": "c0500.bin",
+      "source_sha256": "2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089"
+    },
+    {
+      "path": "demo_win/colours/c0900.bin",
+      "bytes": 238,
+      "sha256": "d6f03fdf6b239d687822369f2d63431f0ba5c8401a411120e76d4d478818a0e3",
+      "source": "demo_win/FS.LBB",
+      "operation": "extract member",
+      "member": "c0900.bin",
+      "source_sha256": "2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089"
+    },
+    {
+      "path": "demo_win/colours/c1300.bin",
+      "bytes": 238,
+      "sha256": "b3e8f16875691e85aebd315ab6aaa36f947ff94179768dab163c574724b830a5",
+      "source": "demo_win/FS.LBB",
+      "operation": "extract member",
+      "member": "c1300.bin",
+      "source_sha256": "2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089"
+    },
+    {
+      "path": "demo_win/colours/c1700.bin",
+      "bytes": 238,
+      "sha256": "714f6c6daf298869fd48abeb8a7d8a63d47d608d363f8ea77fad653b14a6d3be",
+      "source": "demo_win/FS.LBB",
+      "operation": "extract member",
+      "member": "c1700.bin",
+      "source_sha256": "2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089"
+    },
+    {
+      "path": "demo_win/colours/c2100.bin",
+      "bytes": 238,
+      "sha256": "5fe0ae97c0ee765912ce2745a924d39ea6731350f73278d25cad2ed8b1f699e4",
+      "source": "demo_win/FS.LBB",
+      "operation": "extract member",
+      "member": "c2100.bin",
+      "source_sha256": "2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089"
+    },
+    {
+      "path": "demo_win/colours/c2105.bin",
+      "bytes": 238,
+      "sha256": "68cfc5f4356829c1c5499e82f2a7b48a3724d25018355229f99ecfad02cd19ad",
+      "source": "demo_win/FS.LBB",
+      "operation": "extract member",
+      "member": "c2105.bin",
+      "source_sha256": "2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089"
+    },
+    {
+      "path": "demo_win/colours/c2110.bin",
+      "bytes": 238,
+      "sha256": "7628a35f1dd55811b9bff7cf91706b031c29d20f6c12c20ec8336435c78ccaf7",
+      "source": "demo_win/FS.LBB",
+      "operation": "extract member",
+      "member": "c2110.bin",
+      "source_sha256": "2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089"
+    },
+    {
+      "path": "demo_win/colours/c2115.bin",
+      "bytes": 238,
+      "sha256": "c0c477d20d1a774db2dc187e4464efc06d93e2718a2d11e94d4f05db418a2091",
+      "source": "demo_win/FS.LBB",
+      "operation": "extract member",
+      "member": "c2115.bin",
+      "source_sha256": "2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089"
+    },
+    {
+      "path": "demo_win/colours/c2200.bin",
+      "bytes": 238,
+      "sha256": "0db7731dc38016a62f230de9b3b65285e0ed098c91d154897e4551723dad350d",
+      "source": "demo_win/FS.LBB",
+      "operation": "extract member",
+      "member": "c2200.bin",
+      "source_sha256": "2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089"
+    },
+    {
+      "path": "demo_win/colours/c2300.bin",
+      "bytes": 238,
+      "sha256": "d10cfa3d217c2e4d8546dc6266dd88a2b7ec03f28c7cc1ab8e3bc2c56868b894",
+      "source": "demo_win/FS.LBB",
+      "operation": "extract member",
+      "member": "c2300.bin",
+      "source_sha256": "2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089"
     },
     {
       "path": "editor/tech.dat",

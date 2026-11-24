@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <filesystem>
@@ -8,6 +9,14 @@
 #include "render/flight_view.h"
 #include "resources/recording.h"
 #include "simulation/mission_runtime.h"
+
+namespace flanker {
+struct flight_view_probe {
+  static uint32_t outside_subject(flight_view const &view) {
+    return view.cameras.get<uint32_t>(0x484dc0 + 8);
+  }
+};
+} // namespace flanker
 
 namespace {
 void check(bool const condition, std::string const &message) {
@@ -47,6 +56,44 @@ std::array<checkpoint, 22> constexpr original{{
     {10880, {-1534653, 171, -1281210}, 166, 22018313},
     {11360, {-1515601, 162, -1314433}, 0, 22018255},
 }};
+void check_palettes(flanker::game_data const &data, bool const demo) {
+  using flanker::lighting_state;
+  using flanker::palette_source;
+  using flanker::time_lighting;
+  lighting_state automatic{data}, dos{data}, retail{data}, windows{data};
+  time_lighting const dos_colours{data, palette_source::dos_demo};
+  time_lighting const windows_colours{data, palette_source::windows_demo};
+  int32_t constexpr afternoon{13 * 60 * 60 * 16};
+  time_lighting{data}.update(automatic, afternoon);
+  dos_colours.update(dos, afternoon);
+  time_lighting{data, palette_source::retail}.update(retail, afternoon);
+  windows_colours.update(windows, afternoon);
+  check(automatic.palette == (demo ? dos.palette : retail.palette), "automatic palette chose the wrong edition");
+  auto const colour{[](lighting_state const &s, size_t i) {
+    return std::array<int, 3>{s.palette[i * 3], s.palette[i * 3 + 1], s.palette[i * 3 + 2]};
+  }};
+  check(colour(dos, 162) == std::array{36, 146, 199} && colour(dos, 211) == std::array{48, 117, 60}
+    && colour(dos, 254) == std::array{255, 255, 85}, "DOS sky, hill or VGA tail colour changed");
+  check(colour(windows, 193) == std::array{66, 119, 79}
+    && colour(retail, 193) == std::array{24, 116, 85}, "wrong Windows demo or retail colour record");
+  check(windows.direction == retail.direction && dos.direction == retail.direction
+    && windows.ambient == retail.ambient && windows.diffuse == retail.diffuse, "palette override changed scene lighting");
+  auto const day{dos.palette};
+  dos_colours.update(dos, 0);
+  windows_colours.update(windows, 0);
+  check(dos.palette == day && colour(windows, 196) == std::array{3, 9, 8}, "incorrect night palette");
+}
+void check_display_range(flanker::framebuffer const &frame, flanker::bitmap_font const &font, std::string const &label) {
+  int const width{static_cast<int>(label.size()) * font.width};
+  flanker::framebuffer digits{width, font.height};
+  digits.clear(68);
+  font.draw(digits, 0, 0, label, 10);
+  for(int y{0}; y < digits.height; ++y) {
+    auto const expected{digits.pixels.begin() + y * width};
+    auto const actual{frame.pixels.begin() + (455 + y) * frame.width + 598 - width / 2};
+    check(std::equal(expected, expected + width, actual), std::format("HDD did not draw {} km", label));
+  }
+}
 void tick(flanker::simulation::mission_runtime &run) {
   for(int i{0}; i < 8; ++i) {
     run.step();
@@ -72,11 +119,14 @@ int main(int const argc, char const *const *const argv) {
   check(decode_recording(demo.recording).end_tick == 11424, "demo duration changed");
   simulation::mission_runtime run{data, demo, true};
   flight_view view{data};
-  view.select(flight_camera::outside);
+  view.detail_distance = 1;
+  check_palettes(data, true);
   framebuffer frame;
   view.draw(frame, run);
   auto const sky{view.palette()[frame.pixels[320]]};
   check(sky.blue > 80 && sky.green > 80, "elapsed-time demo rendered as midnight");
+  uint32_t su25{0};
+  flanker::bitmap_font const hdd_font{data.cockpit_resources.at("font8x8.fnt")};
   size_t camera_events{0};
   for(auto const &expected : original) {
     while(run.ticks() < expected.tick) {
@@ -84,8 +134,31 @@ int main(int const argc, char const *const *const argv) {
       if(run.ticks() == 7104) {
         check(run.world().get<int16_t>(0x4631a4) == 320, "demo cockpit look keys inverted");
       }
+      bool cut{false};
       for(auto const &event : run.take_events()) {
-        camera_events += event.type == simulation::runtime_event::kind::camera_input;
+        if(event.type == simulation::runtime_event::kind::camera_input) {
+          ++camera_events;
+          cut = true;
+        }
+        view.event(event);
+      }
+      int32_t const now{run.ticks()};
+      if(cut || (now <= 6160 && now % 8 == 0 && view.selected() == flight_camera::cockpit)) {
+        view.draw(frame, run);
+      }
+      if(now == 735) {
+        su25 = flanker::flight_view_probe::outside_subject(view);
+        check(view.selected() == flight_camera::outside && su25
+          && data.registry.at(run.world().get<uint16_t>(su25 + 0x7f) & 511) == "su25", "takeoff cut missed the Su-25");
+      } else if(now == 808) {
+        check(view.selected() == flight_camera::outside && flanker::flight_view_probe::outside_subject(view) == su25,
+          "cockpit cut lost the previous outside subject");
+      } else if(now == 3840) {
+        // The native four-minute cockpit view has the yellow sun in the upper half.
+        auto const ink{std::count(frame.pixels.begin(), frame.pixels.begin() + frame.width * 240, 14)};
+        check(ink > 300 && ink < 600, "DOS sun missing from the four-minute cockpit view");
+      } else if(now == 5120 || now == 6160) {
+        check_display_range(frame, hdd_font, now == 5120 ? "64" : "128");
       }
     }
     auto const &world{run.world()};
@@ -124,6 +197,7 @@ int main(int const argc, char const *const *const argv) {
   // The independent choice changes the player in an ordinary FM15 mission,
   // while its AI and weapons continue using retail behavior.
   data.select_terrain(false);
+  check_palettes(data, false);
   auto mission{decode_mission(read_file(assets / "mission/t_freef.mis"))};
   check(mission.flight_model == flight::model::retail && !mission.dos_demo, "retail default changed");
   simulation::mission_runtime retail{data, mission};

@@ -146,6 +146,7 @@ void mission_runtime::implementation::register_side(uint8_t const side) {
 void mission_runtime::implementation::initialise() {
   e.put(0x4645e0, 1);
   e.put(0x4659c8, ground_detail);
+  e.put(0x483108, 4);                                                          // Initial 16 km HDD scale.
   e.put(0x482860, 0);
   e.put(0x462b7c, 0);
   e.put(0x462bac, 5);

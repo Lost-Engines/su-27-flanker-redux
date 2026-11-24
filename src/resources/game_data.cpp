@@ -5,6 +5,8 @@ namespace flanker {
 game_data::game_data(std::filesystem::path const &directory, bool const legacy_terrain, bool const alternate_terrain)
   : demo_flight_model{read_file(directory / "demo_dos/flight.bin")},
     demo_world_tables{read_file(directory / "demo_dos/world.bin")},
+    demo_cockpit_resources{directory / "demo_dos/cockpit"},
+    windows_demo_colours{directory / "demo_win/colours"},
     image{directory / "tables/flight.tbl"},
     editor_image{directory / "tables/editor.tbl"},
     editor_ui{read_file(directory / "editor/ui.bin")},
@@ -74,6 +76,16 @@ game_data::game_data(std::filesystem::path const &directory, bool const legacy_t
   auto const colours{image.read(0x47e380, 236 * 3)};
   for(size_t i{0}; i < 236; ++i) {
     palette[i] = {colours[i * 3], colours[i * 3 + 1], colours[i * 3 + 2]};
+  }
+  // The DOS loader skips the 18-byte DAY.PAL header and sends all 256
+  // entries to the six-bit VGA DAC. Expand those six bits for RGB output.
+  auto const &day{demo_cockpit_resources.at("day.pal")};
+  if(day.size() != 18 + dos_day_palette.size()) {
+    throw format_error{"incorrect DOS daylight palette size"};
+  }
+  for(size_t i{0}; i < dos_day_palette.size(); ++i) {
+    uint8_t const v{day[18 + i]};
+    dos_day_palette[i] = static_cast<uint8_t>((v & 252) | (v >> 6));
   }
   map_colours = palette;
   auto const map_rgb{read_file(directory / "tables/map_palette.rgb")};

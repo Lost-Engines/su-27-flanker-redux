@@ -60,6 +60,6 @@ struct sun_projection {
   std::optional<point2s> point;
 };
 
-sun_projection project_sun(view_context const &view, bool clouds, int32_t cloud_height, int32_t strength);
+sun_projection project_sun(view_context const &view, bool clouds, int32_t cloud_height, int32_t strength, bool dos_demo = false);
 
 } // namespace flanker

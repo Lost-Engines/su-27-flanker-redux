@@ -315,6 +315,7 @@ void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const 
     }
     values.copy_from(*mission, 0x462000, 0x4000);
     values.copy_from(*mission, 0x481b60, 0x7d0);
+    values.put(0x483108, mission->get(0x483108));
     shared_before = {values.read_bytes(0x462000, 0x4000), values.read_bytes(0x481b60, 0x7d0)};
     // Country contact tables are global pointers, not part of the cockpit buffer.
     values.blocks.insert_or_assign(0x468fd0, mission->read_bytes(0x468fd0, 32));
@@ -415,6 +416,9 @@ void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const 
       values.put<int16_t>(v + 16, screen[0] + 65);
       values.put<int16_t>(v + 18, screen[1] + 63);
       commands(target, hdd(data.cockpit_resources.at("tv.dat"), values, data.trigonometry, atans, 1), screen);
+      if(mission) {
+        mission->put(0x483108, values.get(0x483108));
+      }
     }
   }
   commands(target, helmet_cue(values), origin);

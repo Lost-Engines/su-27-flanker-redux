@@ -12,7 +12,7 @@
 
 namespace flanker {
 
-flight_view::flight_view(game_data const &data)
+flight_view::flight_view(game_data const &data, palette_source const source)
   : data{data},
     world{data},
     map{data},
@@ -22,7 +22,8 @@ flight_view::flight_view(game_data const &data)
     catalogue{data.editor_image},
     status_font{data.cockpit_resources.at("font8x16.fnt")},
     cockpit{data},
-    time_of_day{data},
+    time_of_day{data, source},
+    lighting{data},
     colours{data.palette} {
   world.sun_enabled = true;
   cameras.inspect_crash = true;
@@ -46,7 +47,7 @@ flight_view::flight_view(game_data const &data)
     bool const chase{row[1] == 0x45eb60};
     c.put<uint32_t>(address, row[1]);
     c.put<uint16_t>(address + 4, row[2]);
-    c.put<uint16_t>(address + 6, row[3]);
+    c.put<uint16_t>(address + 6, data.uses_dos_demo_assets() && row[3] == 0x100 ? 0 : row[3]);
     c.put<int16_t>(address + 12, 64);
     c.put<int16_t>(address + 14, chase ? 0 : -1365);
     c.put<int16_t>(address + 16, chase ? 0 : 455);
@@ -55,8 +56,6 @@ flight_view::flight_view(game_data const &data)
   c.put<int16_t>(0x484dd8 + 20, -1);
   c.actor_class = [](uint32_t){return 0x3006U;};
   c.lookup = [](int16_t){return subject_address;};
-  auto const palette{data.image.read(0x47e380, 708)};
-  std::copy(palette.begin(), palette.end(), lighting.palette.begin());
   auto const parameters{data.image.read(0x462c88, 256)};
   for(size_t i{0}; i < world.parameters.size(); ++i) {
     world.parameters[i] = binary_view{parameters}.read<int16_t>(i * 2);
@@ -91,7 +90,12 @@ void flight_view::select(flight_camera const camera) {
   if(camera_mode == camera) {
     cycle_subject = true;
   } else {
-    if(outside_camera()) {
+    if(data.uses_dos_demo_assets()) {
+      // DOS 0x2a2a7 drops the two temporary tracking references. Each
+      // external view retains its own subject while the cockpit is active.
+      cameras.reference(0x51afd8, 0);
+      cameras.reference(0x51afdc, 0);
+    } else if(outside_camera()) {
       cameras.outside_key(controller(), 1);
     } else if(chase_camera()) {
       cameras.chase_key(controller(), 1);
@@ -491,9 +495,18 @@ void flight_view::draw_scene(framebuffer &target, flight::player_telemetry const
   update_camera(p, tick, sub_tick, mission ? &mission->world() : nullptr);
   auto scene{mission ? mission->scene() : world_scene{}};
   // The DOS showcase uses elapsed time from zero and fixed daylight.
-  int32_t const lighting_time{mission && mission->world().dos_demo ? day_ticks / 2 : p.mission_time};
+  bool const demo{mission ? mission->world().dos_demo : data.uses_dos_demo_assets()};
+  int32_t const lighting_time{demo ? day_ticks / 2 : p.mission_time};
   auto const update_light{[&]{
-    return time_of_day.update(lighting, lighting_time, [&]{cockpit.brightness(time_of_day.panel_brightness(static_cast<uint32_t>(lighting_time)));}) != 0;
+    bool const changed{time_of_day.update(lighting, lighting_time, [&]{cockpit.brightness(time_of_day.panel_brightness(static_cast<uint32_t>(lighting_time)));}) != 0};
+    if(demo) {
+      // DOS 0x12305 installs the fixed daylight vector and material gains.
+      lighting.direction = {0, 11585, -11585};
+      lighting.diffuse = 13107;
+      lighting.ambient = 10649;
+      lighting.sun_strength = 0;
+    }
+    return changed;
   }};
   if(!light_initialised) {
     update_light();
@@ -605,7 +618,9 @@ void flight_view::draw_scene(framebuffer &target, flight::player_telemetry const
       target.fit(overlay);
     }
   }
-  effects.frame(lighting, camera_mode == flight_camera::cockpit ? (p.g_load ? p.g_load : 1) : 2, world.glare, update_light, [&](game_palette const &palette){colours = display_palette(palette);}, []{});
+  // DOS 0x15972 calculates the tint in a scratch palette without uploading it.
+  int16_t const g_load{camera_mode == flight_camera::cockpit ? (p.g_load ? p.g_load : int16_t{1}) : int16_t{2}};
+  effects.frame(lighting, demo ? 0 : g_load, world.glare, update_light, [&](game_palette const &palette){colours = display_palette(palette);}, []{});
   target.tint_colours(std::max(0, int{effects.previous_glare}), {255, 255, 0});
   if(effects.previous_g) {
     target.tint_colours(std::abs(int{effects.previous_g}), effects.previous_g > 0 ? std::array<int32_t, 3>{0, 0, 0} : std::array<int32_t, 3>{255, 0, 0});

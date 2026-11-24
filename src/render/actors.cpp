@@ -112,10 +112,20 @@ std::span<actor_view const> cloud_layer::actors() const {
   return present ? std::span<actor_view const>{objects} : std::span<actor_view const>{};
 }
 
-sun_projection project_sun(view_context const &view, bool const clouds, int32_t const cloud_height, int32_t const strength) {
+sun_projection project_sun(view_context const &view, bool const clouds, int32_t const cloud_height, int32_t const strength, bool const dos_demo) {
   sun_projection result;
   int32_t z{view.light[2]};
-  if(!(view.flags & 2) || (clouds && int64_t{cloud_height} + 12800 > view.camera_position[1]) || z <= 13419) {
+  if(!(view.flags & 2) || (clouds && int64_t{cloud_height} + 12800 > view.camera_position[1])) {
+    return result;
+  }
+  if(dos_demo) {
+    // The DOS routine at 0x20a2c tests the horizontal and vertical angles independently.
+    int const half_depth{z >> 1};
+    if(half_depth <= 0 || std::abs(view.light[0]) > half_depth || std::abs(view.light[1]) > half_depth) {
+      return result;
+    }
+    z = 2 * half_depth;
+  } else if(z <= 13419) {
     return result;
   }
   if(z > 15395) {

@@ -5,7 +5,15 @@
 
 namespace flanker {
 
-time_lighting::time_lighting(game_data const &data) : data{data} {
+lighting_state::lighting_state(game_data const &data) {
+  auto const base{data.image.read(0x47e380, retail_palette_bytes)};
+  std::copy(base.begin(), base.end(), palette.begin());
+}
+
+time_lighting::time_lighting(game_data const &data, palette_source const source) : data{data}, palette{source} {
+  if(palette == palette_source::automatic) {
+    palette = data.uses_dos_demo_assets() ? palette_source::dos_demo : palette_source::retail;
+  }
   auto const raw{data.image.read(0x463d30, times.size() * 16)};
   binary_view const table{raw};
   for(size_t i{0}; i < times.size(); ++i) {
@@ -47,6 +55,15 @@ int time_lighting::update(lighting_state &s, int32_t time, std::function<void()>
         throw format_error{"invalid time-of-day colour record"};
       }
       std::copy(raw.begin(), raw.end(), destination->record.begin());
+      if(palette == palette_source::windows_demo) {
+        auto const &demo{data.windows_demo_colours.at(entry->name)};
+        if(demo.size() != raw.size()) {
+          throw format_error{"invalid Windows demo colour record"};
+        }
+        // The first ten bytes set light direction and intensity. A palette
+        // override changes the RGB ramp while the mission keeps its own light.
+        std::copy(demo.begin() + 10, demo.end(), destination->record.begin() + 10);
+      }
       destination->tick = entry->tick;
     }
   }
@@ -88,6 +105,11 @@ int time_lighting::update(lighting_state &s, int32_t time, std::function<void()>
     s.second_glow = flags & 128 ? 31 : 0;
   }
   s.night_colour = 0x46500 < time && time < 0x127500 ? 0 : 7;
+  if(palette == palette_source::dos_demo) {
+    bool const changed{s.palette != data.dos_day_palette};
+    s.palette = data.dos_day_palette;
+    return changed;
+  }
   int changed{0};
   for(size_t i{0}; i < 228; ++i) {
     uint8_t const value{static_cast<uint8_t>(interpolate.operator()<uint8_t>(10 + i))};
@@ -175,7 +197,7 @@ void palette_effects::frame(lighting_state &lighting, int16_t g_load, int32_t gl
 
 std::array<rgb, 256> display_palette(game_palette const &palette) {
   std::array<rgb, 256> out{};
-  for(size_t i{0}; i < 236; ++i) {
+  for(size_t i{0}; i < out.size(); ++i) {
     out[i] = {palette[i * 3], palette[i * 3 + 1], palette[i * 3 + 2]};
   }
   return out;

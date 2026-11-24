@@ -392,18 +392,64 @@ private:
   bool editor_map;
 };
 
+indexed_image load_sun(game_data const &data) {
+  if(!data.uses_dos_demo_assets()) {
+    return remap_image(data.cockpit_resources.at("sun.img"), data.palette);
+  }
+  auto const &record{data.demo_cockpit_resources.at("sun.bin")};
+  binary_view const bitmap{record, "DOS sun"};
+  indexed_image result;
+  result.width = bitmap.read<uint16_t>(0);
+  result.height = bitmap.read<uint16_t>(2);
+  result.origin_x = bitmap.read<int16_t>(4);
+  result.origin_y = bitmap.read<int16_t>(6);
+  framebuffer disc{result.width, result.height};
+  disc.origin = {result.origin_x, result.origin_y};
+  disc.coverage.resize(disc.pixels.size());
+  disc.bitmap(record, {0, 0}, 14);
+  result.pixels = std::move(disc.pixels);
+  result.coverage = std::move(disc.coverage);
+  return result;
+}
 } // anonymous namespace
 
 world_renderer::world_renderer(game_data const &data)
   : clouds{data},
     data{data},
-    sun_image{remap_image(data.cockpit_resources.at("sun.img"), data.palette)} {
+    sun_image{load_sun(data)} {
   material_selector(0x47bac8);
   auto const bytes{data.image.read(0x465750, 14)};
   binary_view const table{bytes};
   for(size_t i{0}; i < radii.size(); ++i) {
     radii[i] = table.read<uint16_t>(i * 2);
   }
+}
+
+indexed_image const &world_renderer::sun_sprite(view_context const &view) {
+  // Keep the angular size of the native 640x480 sprite as resolution or FOV changes.
+  double constexpr native_focal{321. * 12288. / 7094.};
+  double const scale{double(view.centre[0]) * view.scales[0] / view.scales[2] / native_focal};
+  auto const width{static_cast<uint16_t>(std::max(1L, std::lround(sun_image.width * scale)))};
+  auto const height{static_cast<uint16_t>(std::max(1L, std::lround(sun_image.height * scale)))};
+  if(width == sun_image.width && height == sun_image.height) {
+    return sun_image;
+  }
+  if(width != scaled_sun.width || height != scaled_sun.height) {
+    scaled_sun.width = width;
+    scaled_sun.height = height;
+    scaled_sun.origin_x = narrow16(std::lround(double(sun_image.origin_x) * width / sun_image.width));
+    scaled_sun.origin_y = narrow16(std::lround(double(sun_image.origin_y) * height / sun_image.height));
+    scaled_sun.pixels.resize(size_t{width} * height);
+    scaled_sun.coverage.resize(scaled_sun.pixels.size());
+    for(unsigned y{0}; y < height; ++y) {
+      for(unsigned x{0}; x < width; ++x) {
+        auto const from{(y * sun_image.height / height) * sun_image.width + x * sun_image.width / width};
+        scaled_sun.pixels[y * width + x] = sun_image.pixels[from];
+        scaled_sun.coverage[y * width + x] = sun_image.coverage[from];
+      }
+    }
+  }
+  return scaled_sun;
 }
 
 void world_renderer::material_selector(uint32_t const address) {
@@ -912,14 +958,14 @@ void world_renderer::draw(view_context view, model_transform const &camera, fram
   }
   glare = 0;
   if(sun_enabled) {
-    auto const sun{project_sun(renderer.view, clouds.active(), clouds.height(), sun_strength)};
+    auto const sun{project_sun(renderer.view, clouds.active(), clouds.height(), sun_strength, data.uses_dos_demo_assets())};
     glare = sun.glare;
     if(sun.point) {
       queued_item item;
       item.depth = 0x7f9b;
       draw_command command;
       command.kind = drawing_kind::image;
-      command.image = &sun_image;
+      command.image = &sun_sprite(renderer.view);
       command.points.push_back(*sun.point);
       item.commands.push_back(std::move(command));
       queue.push_back(std::move(item));

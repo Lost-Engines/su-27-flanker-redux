@@ -45,6 +45,7 @@ int main(int const argc, char const *const *const argv) try {
   bool mission_option{false};
   bool inspector_option{false};
   std::optional<flanker::flight::model> flight_model;
+  auto palette{flanker::palette_source::automatic};
   std::string mission_name{"t_freef.mis"};
   std::optional<bool> smooth;
   std::optional<flanker::peer_options> command_network;
@@ -112,6 +113,19 @@ int main(int const argc, char const *const *const argv) try {
       mission_option = true;
       mission_name = value();
       direct_mission = true;
+    } else if(option == "--palette") {
+      auto const name{value()};
+      if(name == "auto") {
+        palette = flanker::palette_source::automatic;
+      } else if(name == "retail") {
+        palette = flanker::palette_source::retail;
+      } else if(name == "dos-demo") {
+        palette = flanker::palette_source::dos_demo;
+      } else if(name == "windows-demo") {
+        palette = flanker::palette_source::windows_demo;
+      } else {
+        throw std::invalid_argument{"palette must be auto, retail, dos-demo or windows-demo"};
+      }
     } else if(option == "--renderer") {
       auto const name{value()};
       if(name != "flat" && name != "smooth") {
@@ -158,6 +172,7 @@ int main(int const argc, char const *const *const argv) try {
         << "--flight         Fly the selected mission with live cockpit instruments\n"
         << "--inspect        Browse the scenery without simulation\n"
         << "--model NAME     Open the model inspector instead\n"
+        << "--palette SET    auto (mission default), retail, dos-demo or windows-demo\n"
         << "--renderer MODE  flat (software, default) or smooth (OpenGL)\n"
         << "--detail-distance N  Multiply visibility range, 0.25..16 (default 6)\n"
         << "--resolution WxH Render at a fixed resolution, or auto for window pixels (default)\n"
@@ -233,6 +248,13 @@ int main(int const argc, char const *const *const argv) try {
     data.select_terrain(legacy, settings.smooth, demo);
   }};
   configure_rendering(false);
+  auto inspector_colours{data.palette};
+  if(!flight_mode && palette != flanker::palette_source::automatic) {
+    flanker::lighting_state light{data};
+    flanker::time_lighting{data, palette}.update(light, flanker::day_ticks / 2);
+    inspector_colours = flanker::display_palette(light.palette);
+    frame.scene_palette = inspector_colours;
+  }
   flanker::world_renderer world{data};
   flanker::bitmap_font const font{data.cockpit_resources.at("fint8x8.fnt")};
   std::filesystem::path mission_path{mission_name};
@@ -290,7 +312,7 @@ int main(int const argc, char const *const *const argv) try {
   std::unique_ptr<flanker::flight_view> flight;
   if(flight_mode) {
     runtime = std::make_unique<flanker::simulation::mission_runtime>(data, launch_mission(replay), replay, static_cast<uint8_t>(settings.detail));
-    flight = std::make_unique<flanker::flight_view>(data);
+    flight = std::make_unique<flanker::flight_view>(data, palette);
     flight->horizontal_fov = video.horizontal_fov;
     runtime->presentation_state().put<uint8_t>(0x4645d0, mirrors ? 3 : 0);
   }
@@ -357,7 +379,7 @@ int main(int const argc, char const *const *const argv) try {
     configure_rendering((replaying && mission.format == "FM10") || mission.dos_demo, mission.dos_demo);
     runtime = std::make_unique<flanker::simulation::mission_runtime>(data, launch_mission(replaying), replaying, static_cast<uint8_t>(settings.detail));
     runtime->presentation_state().put<uint8_t>(0x4645d0, settings.mirrors ? 3 : 0);
-    flight = std::make_unique<flanker::flight_view>(data);
+    flight = std::make_unique<flanker::flight_view>(data, palette);
     flight->horizontal_fov = video.horizontal_fov;
     flight_notice.clear();
     start_audio();
@@ -423,7 +445,7 @@ int main(int const argc, char const *const *const argv) try {
         if(peer->ready() && !network_runtime) {
           runtime = std::make_unique<flanker::simulation::mission_runtime>(data, launch_mission(false), false, static_cast<uint8_t>(settings.detail), peer->mission_connection());
           runtime->presentation_state().put<uint8_t>(0x4645d0, settings.mirrors ? 3 : 0);
-          flight = std::make_unique<flanker::flight_view>(data);
+          flight = std::make_unique<flanker::flight_view>(data, palette);
           flight->horizontal_fov = video.horizontal_fov;
           network_runtime = true;
         }
@@ -844,7 +866,7 @@ int main(int const argc, char const *const *const argv) try {
       scene_frame.clear(0);
       scene_frame.fit(frame);
     }
-    scene_frame.rgba(options ? options->palette() : (browsing || debrief || network_options) && editor ? editor->palette() : flight && !browsing && !debrief && !options && !network_options && (!peer || (network_runtime && runtime->network_ready())) ? flight->palette() : data.palette, presentation_pixels);
+    scene_frame.rgba(options ? options->palette() : (browsing || debrief || network_options) && editor ? editor->palette() : flight && !browsing && !debrief && !options && !network_options && (!peer || (network_runtime && runtime->network_ready())) ? flight->palette() : inspector_colours, presentation_pixels);
     display.present(presentation_pixels, resolution);
     ++frames;
     if(frame_limit > 0 && frames >= static_cast<size_t>(frame_limit)) {
@@ -852,7 +874,7 @@ int main(int const argc, char const *const *const argv) try {
     }
   }
   if(!capture.empty() && frames > 0) {
-    scene_frame.save_ppm(capture, options ? options->palette() : (browsing || debrief || network_options) && editor ? editor->palette() : flight && !browsing && !debrief && !options && !network_options && (!peer || (network_runtime && runtime->network_ready())) ? flight->palette() : data.palette);
+    scene_frame.save_ppm(capture, options ? options->palette() : (browsing || debrief || network_options) && editor ? editor->palette() : flight && !browsing && !debrief && !options && !network_options && (!peer || (network_runtime && runtime->network_ready())) ? flight->palette() : inspector_colours);
   }
   disconnect();
   return EXIT_SUCCESS;
