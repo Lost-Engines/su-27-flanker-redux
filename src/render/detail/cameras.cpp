@@ -311,11 +311,12 @@ std::array<int32_t, 12> camera_state::chase_target(uint32_t const c) const {
   auto const forward{vector(pose)};
   auto const up{vector(pose + 6)};
   auto const velocity{vector(p + 0x95)};
+  int const scale{data.uses_dos_demo_assets() ? 1 : 8};
   std::array<int32_t, 12> result;
   for(size_t i{0}; i < 3; ++i) {
-    result[i] = shift_left(pos[i], 3);
-    result[3 + i] = forward[i] * 8;
-    result[6 + i] = -up[i] * 8;
+    result[i] = narrow32(int64_t{pos[i]} * scale);
+    result[3 + i] = forward[i] * scale;
+    result[6 + i] = -up[i] * scale;
     result[9 + i] = velocity[i];
   }
   return result;
@@ -361,18 +362,23 @@ void camera_state::chase_key(uint32_t const c, int const key) {
   int const pitch{h(c + 16) + 5};
   int const cp{sine(pitch + 4096, data.trigonometry)};
   set_vector(0x482348, vector3s{narrow16(sine(yaw + 4096, data.trigonometry) * cp >> 14), narrow16(sine(pitch, data.trigonometry)), narrow16(sine(yaw, data.trigonometry) * cp >> 14)});
+  bool const demo{data.uses_dos_demo_assets()};
   for(;;) {
     int span{h(0x47e9ac + (u(p + 0x7f) & 511) * 18) * h(c + 12)};
     auto const flags{u(p + 0x87)};
-    span = !(flags & 4096) ? span * 2 : flags & 256 ? span >> 1 : span;
+    if(!demo && !(flags & 4096)) {
+      span *= 2;
+    } else if(flags & 256) {
+      span >>= 1;
+    }
     put(0x482358, span);
     if(span < 16384) {
       break;
     }
     hput(c + 12, h(c + 12) * 0x3333 >> 14);
   }
-  int32_t const now{narrow32(int64_t{get(0x462b94)} + int64_t{get(0x462b90)} * 8)};
-  put(0x482410, int64_t{now} + (key == 0 ? 0 : 384));
+  int32_t const now{demo ? get(0x462b70) : narrow32(int64_t{get(0x462b94)} + int64_t{get(0x462b90)} * 8)};
+  put(0x482410, int64_t{now} + (key == 0 ? 0 : demo ? 48 : 384));
   if(key == 0) {
     put(0x482448, now);
     auto const target{chase_target(c)};
@@ -492,6 +498,46 @@ void camera_state::outside_frame(uint32_t const c) {
   commit(pos, vector(0x482348), {0, -16384, 0});
 }
 
+void camera_state::dos_chase_frame(std::array<int32_t, 12> const &target) {
+  // 0x2adae advances the camera at the 16 Hz mission clock. Positions are
+  // 32-bit, while each orientation and velocity difference wraps to 16 bits.
+  int32_t const now{get(0x462b70)};
+  auto const elapsed{static_cast<uint16_t>(int64_t{now} - get(0x482448))};
+  auto pos{position(0x482418)};
+  vector3s forward{}, up{};
+  for(uint32_t i{0}; i < 3; ++i) {
+    forward[i] = narrow16(get(0x482424 + i * 4));
+    up[i] = narrow16(get(0x482430 + i * 4));
+  }
+  if(elapsed) {
+    put(0x482448, now);
+    bool const settling{narrow16(int64_t{now} - get(0x482410)) < 0};
+    auto velocity{position(0x48243c)};
+    for(uint32_t i{0}; i < 3; ++i) {
+      up[i] = narrow16(up[i] + (narrow16(target[6 + i] - up[i]) >> 2));
+    }
+    for(int step{elapsed}; step > 0; --step) {
+      for(uint32_t i{0}; i < 3; ++i) {
+        int32_t const remaining{narrow32(int64_t{target[i]} - pos[i])};
+        int16_t const lag{narrow16(int64_t{divide(remaining, narrow16(step))} - velocity[i])};
+        int16_t const drift{narrow16(target[9 + i] - velocity[i])};
+        velocity[i] = narrow16(velocity[i] + (lag >> 5) + (drift >> (settling ? 2 : 4)));
+        pos[i] = narrow32(int64_t{pos[i]} + velocity[i]);
+        forward[i] = narrow16(forward[i] + (narrow16(target[3 + i] - forward[i]) >> 3));
+      }
+      pos[1] = std::max(58, pos[1]);
+    }
+    set_vector(0x482418, pos);
+    set_vector(0x48243c, velocity);
+    for(uint32_t i{0}; i < 3; ++i) {
+      put(0x482424 + i * 4, forward[i]);
+      put(0x482430 + i * 4, up[i]);
+    }
+  }
+  put(0x463d20, pos[1]);
+  commit(pos, forward, up);
+}
+
 void camera_state::chase_frame(uint32_t const c) {
   auto p{u(c + 8)};
   auto const command{[&](int k){chase_key(c, k);}};
@@ -500,15 +546,16 @@ void camera_state::chase_frame(uint32_t const c) {
       put(0x4643e0, int64_t{get(0x462b70)} + 48);
       auto const old{position(p + 0x25)};
       auto const delta{position(0x482424)};
+      unsigned const shift{data.uses_dos_demo_assets() ? 0U : 3U};
       vector3i pos;
       vector3s forward;
       for(size_t i{0}; i < 3; ++i) {
-        pos[i] = narrow32(int64_t{shift_left(old[i], 3)} - delta[i]);
-        forward[i] = narrow16(delta[i] >> 3);
+        pos[i] = narrow32(int64_t{shift_left(old[i], shift)} - delta[i]);
+        forward[i] = narrow16(delta[i] >> shift);
       }
       set_vector(0x482418, pos);
       for(auto &v : pos) {
-        v >>= 3;
+        v >>= shift;
       }
       commit(pos, forward, {0, -16384, 0});
       return;
@@ -525,6 +572,10 @@ void camera_state::chase_frame(uint32_t const c) {
   handoff(c, command);
   p = u(c + 8);
   auto const target{chase_target(c)};
+  if(data.uses_dos_demo_assets()) {
+    dos_chase_frame(target);
+    return;
+  }
   int32_t const now{narrow32(int64_t{get(0x462b94)} + int64_t{get(0x462b90)} * 8)};
   auto const steps{static_cast<uint16_t>(int64_t{now} - get(0x482448))};
   if(steps) {

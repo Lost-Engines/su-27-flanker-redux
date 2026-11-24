@@ -47,6 +47,7 @@ private:
   }
   vector3s transform(uint32_t basis, vector3s const &vector, bool transpose = false) const;
   std::array<int32_t, 12> chase_target(uint32_t controller) const;
+  void dos_chase_frame(std::array<int32_t, 12> const &target);
   void commit(vector3i const &position, vector3s forward, vector3s up);
   void handoff(uint32_t controller, std::function<void(int)> const &command);
 };

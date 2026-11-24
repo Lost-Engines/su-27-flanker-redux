@@ -12,6 +12,9 @@
 
 namespace flanker {
 struct flight_view_probe {
+  static detail::camera_state const &camera(flight_view const &view) {
+    return view.cameras;
+  }
   static uint32_t subject(flight_view const &view) {
     auto const controller{view.controller()};
     return controller ? view.cameras.get<uint32_t>(controller + 8) : 0;
@@ -187,7 +190,8 @@ int main(int const argc, char const *const *const argv) {
         view.event(event);
       }
       int32_t const now{run.ticks()};
-      if(cut || (now <= 6160 && now % 8 == 0 && view.selected() == flight_camera::cockpit)) {
+      bool const missile_chase{now >= 6336 && now <= 6448};
+      if(cut || missile_chase || (now <= 6160 && now % 8 == 0 && view.selected() == flight_camera::cockpit)) {
         view.draw(frame, run);
       }
       if(next_launch != x35_launches.end() && now == next_launch->tick) {
@@ -216,13 +220,19 @@ int main(int const argc, char const *const *const argv) {
         check(ink > 300 && ink < 600, "DOS sun missing from the four-minute cockpit view");
       } else if(now == 5120 || now == 6160) {
         check_display_range(frame, hdd_font, now == 5120 ? "64" : "128");
+      } else if(now == 6400) {
+        // The original chase camera's state four seconds into following the third X35.
+        auto const &camera{flanker::flight_view_probe::camera(view)};
+        check(camera.get(0x482358) == 640 && camera.vector<int32_t>(0x482418) == flanker::vector3i{250729, 100132, -1999339}
+          && camera.vector<int32_t>(0x482424) == flanker::vector3i{1530, -2895, 16042}
+          && camera.vector<int32_t>(0x482430) == flanker::vector3i{-301, -16072, -3162}
+          && camera.vector<int32_t>(0x48243c) == flanker::vector3i{43, -88, 435}, "6:40 chase framing differs from DOS");
       } else if(now == 6336 || now == 6448) {
         check(view.selected() == flight_camera::stores_chase && x35 && flanker::flight_view_probe::subject(view) == x35,
           "6:43 camera missed the third X35");
         if(now == 6448) {
           check(run.world().vector<int32_t>(x35 + 0x25) == flanker::vector3i{253715, 91976, -1976472},
             "X35 differs from its DOS position at 6:43");
-          view.draw(frame, run);
           // All 640 x 18 indexed pixels of the original recording's 6:43 status strip.
           uint64_t strip{14695981039346656037ULL};
           for(auto const pixel : std::span{frame.pixels}.last(640 * 18)) {
