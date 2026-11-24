@@ -28,7 +28,7 @@ struct key_event {
 
 class window {
 public:
-  explicit window(int scale = 0, std::optional<point2s> fixed_size = {});
+  explicit window(int scale = 0, std::optional<point2s> fixed_size = {}, bool fullscreen = false);
   ~window();
   window(window const&) = delete;
   window &operator=(window const&) = delete;
@@ -55,6 +55,13 @@ private:
   point2s texture_size{640, 480};
   std::array<bool, GLFW_KEY_LAST + 1> presses{};
   std::array<int, 4> viewport(point2s source = {640, 480}) const;
+  void toggle_fullscreen();
+  struct {
+    int x{}, y{}, width{}, height{};
+    bool maximized{};
+  } windowed;
+  std::array<bool, 2> fullscreen_keys{};
+  bool toggle_requested{false};
   bool captured{false};
   bool previous_cursor_valid{false};
   std::array<double, 2> previous_cursor{};

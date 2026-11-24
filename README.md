@@ -64,6 +64,10 @@ black bars appear when the aspect ratios differ. `--fov` accepts 30–150 degree
 `--scale N` sets the initial window size as a multiple of the fixed resolution,
 or of 640×480 in automatic mode; the default fits the desktop.
 
+Use `--fullscreen` to start fullscreen at the desktop resolution. Press
+**Alt+Enter** to switch between fullscreen and windowed mode in the editor,
+during flight or in the inspector. A fixed `--resolution` applies in both modes.
+
 Detail distance defaults to **6×** the original visibility range. Model detail
 also follows resolution and field of view, so distant objects use simpler models
 when their extra detail would be too small to see. Change it under

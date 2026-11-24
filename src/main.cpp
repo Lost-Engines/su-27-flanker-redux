@@ -31,6 +31,7 @@ int main(int const argc, char const *const *const argv) try {
   std::string capture;
   std::string selected{"su27"};
   int scale{0};
+  bool fullscreen{false};
   int frame_limit{0};
   flanker::video_options video;
   bool check_data{false};
@@ -117,6 +118,8 @@ int main(int const argc, char const *const *const argv) try {
         throw std::invalid_argument{"renderer must be flat or smooth"};
       }
       smooth = name == "smooth";
+    } else if(option == "--fullscreen") {
+      fullscreen = true;
     } else if(option == "--resolution") {
       video.resolution = flanker::parse_resolution(value());
     } else if(option == "--fov") {
@@ -159,6 +162,7 @@ int main(int const argc, char const *const *const argv) try {
         << "--detail-distance N  Multiply visibility range, 0.25..16 (default 6)\n"
         << "--resolution WxH Render at a fixed resolution, or auto for window pixels (default)\n"
         << "--fov DEGREES    Horizontal FOV, 30..150; default preserves original vertical FOV\n"
+        << "--fullscreen     Start fullscreen at the desktop resolution (Alt+Enter to toggle)\n"
         << "--scale N        Initial window scale; 0 fits the desktop (default)\n"
         << "--frames N       Exit after N rendered frames\n"
         << "--capture FILE   Write the last frame as PPM\n"
@@ -210,7 +214,7 @@ int main(int const argc, char const *const *const argv) try {
     names.push_back(name);
   }
   auto index{static_cast<size_t>(std::find(names.begin(), names.end(), selected) - names.begin())};
-  flanker::window display{scale, video.resolution};
+  flanker::window display{scale, video.resolution, fullscreen};
   std::unique_ptr<flanker::opengl_scene> smooth_scene;
   flanker::framebuffer frame;
   flanker::framebuffer scene_frame;

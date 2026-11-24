@@ -39,6 +39,32 @@ uint32_t rgba(uint8_t r, uint8_t g, uint8_t b) {
   return std::bit_cast<uint32_t>(std::array<uint8_t, 4>{r, g, b, 255});
 }
 
+void check_fullscreen_shortcut(flanker::window &display) {
+  auto *const host{display.get()};
+  auto const key{glfwSetKeyCallback(host, nullptr)};
+  glfwSetKeyCallback(host, key);
+  for(int const enter : {GLFW_KEY_ENTER, GLFW_KEY_KP_ENTER}) {
+    bool const was_fullscreen{glfwGetWindowMonitor(host) != nullptr};
+    key(host, enter, 0, GLFW_PRESS, GLFW_MOD_ALT);
+    check(!display.pressed(enter) && display.keys.empty(), "Alt+Enter reached the game");
+    display.poll();
+    check((glfwGetWindowMonitor(host) != nullptr) != was_fullscreen, "Alt+Enter did not switch window mode");
+
+    // Release Alt first and allow the held Enter to repeat.
+    key(host, enter, 0, GLFW_REPEAT, 0);
+    key(host, enter, 0, GLFW_RELEASE, 0);
+    check(display.keys.empty(), "fullscreen shortcut leaked a repeat or release");
+    display.poll();
+    check((glfwGetWindowMonitor(host) != nullptr) != was_fullscreen, "held Enter toggled fullscreen twice");
+
+    key(host, enter, 0, GLFW_PRESS, 0);
+    key(host, enter, 0, GLFW_RELEASE, 0);
+    check(display.pressed(enter) && display.keys.size() == 2, "ordinary Enter was lost after Alt+Enter");
+    display.poll();
+    check((glfwGetWindowMonitor(host) != nullptr) != was_fullscreen, "ordinary Enter changed window mode");
+  }
+}
+
 void check_tarantul_railings(flanker::game_data const &data, flanker::opengl_scene &renderer) {
   flanker::view_context view;
   view.smooth = true;
@@ -190,6 +216,7 @@ int main(int argc, char const *const *argv) {
   try {
     window display{1};
     glfwSwapInterval(0);
+    check_fullscreen_shortcut(display);
     opengl_scene renderer;
     for(auto size : {std::array<int, 2>{640, 480}, std::array<int, 2>{128, 96}, std::array<int, 2>{640, 480}}) {
       framebuffer frame{size[0], size[1]};

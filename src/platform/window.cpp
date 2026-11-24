@@ -144,19 +144,17 @@ glfw_runtime::~glfw_runtime() {
   glfwTerminate();
 }
 
-window::window(int const scale, std::optional<point2s> const fixed_size) {
+window::window(int const scale, std::optional<point2s> const fixed_size, bool const fullscreen) {
   glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 2);
   glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
   glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
-  int available_width{1280};
-  int available_height{960};
-  if(auto *monitor{glfwGetPrimaryMonitor()}) {
-    int x{0};
-    int y{0};
-    glfwGetMonitorWorkarea(monitor, &x, &y, &available_width, &available_height);
-    available_width = std::max(320, available_width - 64);
-    available_height = std::max(320, available_height - 96);
+  auto *const primary{glfwGetPrimaryMonitor()};
+  int work_x{}, work_y{}, work_width{1280}, work_height{960};
+  if(primary) {
+    glfwGetMonitorWorkarea(primary, &work_x, &work_y, &work_width, &work_height);
   }
+  int const available_width{primary ? std::max(320, work_width - 64) : work_width};
+  int const available_height{primary ? std::max(320, work_height - 96) : work_height};
   auto const initial{fixed_size.value_or(point2s{640, 480})};
   int width{scale > 0 ? initial[0] * scale : fixed_size ? initial[0] : available_width};
   int height{scale > 0 ? initial[1] * scale : fixed_size ? initial[1] : available_height};
@@ -165,7 +163,17 @@ window::window(int const scale, std::optional<point2s> const fixed_size) {
     width = static_cast<int>(width * fit);
     height = static_cast<int>(height * fit);
   }
-  handle.reset(glfwCreateWindow(width, height, "Su-27 Flanker Redux", nullptr, nullptr));
+  auto const *mode{fullscreen && primary ? glfwGetVideoMode(primary) : nullptr};
+  if(mode) {
+    windowed.x = work_x + std::max(0, (work_width - width) / 2);
+    windowed.y = work_y + std::max(0, (work_height - height) / 2);
+    windowed.width = width;
+    windowed.height = height;
+    glfwWindowHint(GLFW_REFRESH_RATE, mode->refreshRate);
+    width = mode->width;
+    height = mode->height;
+  }
+  handle.reset(glfwCreateWindow(width, height, "Su-27 Flanker Redux", mode ? primary : nullptr, nullptr));
   if(!handle) {
     throw std::runtime_error{"cannot create the Flanker window"};
   }
@@ -179,8 +187,21 @@ window::window(int const scale, std::optional<point2s> const fixed_size) {
       }
       return;
     }
+    auto &self{*static_cast<window *>(glfwGetWindowUserPointer(target))};
+    if(key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER) {
+      auto &consumed{self.fullscreen_keys[key == GLFW_KEY_KP_ENTER]};
+      if(action == GLFW_PRESS && (mods & GLFW_MOD_ALT)) {
+        consumed = true;
+        self.toggle_requested = !self.toggle_requested;
+      }
+      if(consumed) {
+        if(action == GLFW_RELEASE) {
+          consumed = false;
+        }
+        return;
+      }
+    }
     if(key >= 0 && key <= GLFW_KEY_LAST) {
-      auto &self{*static_cast<window *>(glfwGetWindowUserPointer(target))};
       self.keys.push_back({key, action});
       if(action == GLFW_PRESS) {
         self.presses[static_cast<size_t>(key)] = true;
@@ -247,7 +268,51 @@ bool window::poll() {
   mouse_delta = {0, 0};
   wheel_delta = 0;
   glfwPollEvents();
+  if(toggle_requested) {
+    toggle_requested = false;
+    toggle_fullscreen();
+  }
   return !glfwWindowShouldClose(handle.get());
+}
+
+void window::toggle_fullscreen() {
+  auto *const host{handle.get()};
+  if(glfwGetWindowMonitor(host)) {
+    glfwSetWindowMonitor(host, nullptr, windowed.x, windowed.y, windowed.width, windowed.height, GLFW_DONT_CARE);
+    if(windowed.maximized) {
+      glfwMaximizeWindow(host);
+    }
+    return;
+  }
+
+  glfwGetWindowSize(host, &windowed.width, &windowed.height);
+  windowed.maximized = glfwGetWindowAttrib(host, GLFW_MAXIMIZED) == GLFW_TRUE;
+  auto *monitor{glfwGetPrimaryMonitor()};
+  // Wayland leaves window placement to the compositor.
+  if(glfwGetPlatform() != GLFW_PLATFORM_WAYLAND) {
+    glfwGetWindowPos(host, &windowed.x, &windowed.y);
+    int count{};
+    auto **monitors{glfwGetMonitors(&count)};
+    int64_t best_area{};
+    for(int i{}; i < count; ++i) {
+      auto const *mode{glfwGetVideoMode(monitors[i])};
+      if(!mode) {
+        continue;
+      }
+      int x{}, y{};
+      glfwGetMonitorPos(monitors[i], &x, &y);
+      int const width{std::min(windowed.x + windowed.width, x + mode->width) - std::max(windowed.x, x)};
+      int const height{std::min(windowed.y + windowed.height, y + mode->height) - std::max(windowed.y, y)};
+      int64_t const area{int64_t{std::max(0, width)} * std::max(0, height)};
+      if(area > best_area) {
+        monitor = monitors[i];
+        best_area = area;
+      }
+    }
+  }
+  if(auto const *mode{monitor ? glfwGetVideoMode(monitor) : nullptr}) {
+    glfwSetWindowMonitor(host, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
+  }
 }
 
 void window::present(std::span<uint32_t const> const pixels, point2s const size) {
@@ -355,6 +420,9 @@ void window::capture(bool const enabled) {
 }
 
 bool window::held(int const key) const {
+  if((key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER) && fullscreen_keys[key == GLFW_KEY_KP_ENTER]) {
+    return false;
+  }
   return glfwGetKey(handle.get(), key) == GLFW_PRESS;
 }
 
