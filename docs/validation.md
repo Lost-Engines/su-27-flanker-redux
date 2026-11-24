@@ -44,6 +44,11 @@ with captures from the original DOS executable. It also checks recorded camera
 inputs, daylight, takeover, and the independent flight-model option in a retail
 mission. Normal retail recordings continue through the existing replay checks.
 
+At 6:43 the camera follows the third X35 from a friendly Su-27. The test checks
+the aircraft's DOS position at all three launches (ticks 3373, 5168 and 6335),
+the camera's choice on tick 6336, and the missile's position at 6:43. The
+recording supplies the camera keys. The AI supplies the missile.
+
 The player trajectory matches these checkpoints exactly. Damage totals still
 differ slightly: the DOS player finishes at health 607, Redux at 617, from a
 starting 640. Redux retains its retail models and cockpit artwork.

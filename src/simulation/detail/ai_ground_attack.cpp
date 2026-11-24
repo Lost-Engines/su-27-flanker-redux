@@ -98,14 +98,16 @@ void ai_aircraft::fire_ground_missile() {
   if(get(0x1ac) < extent && e.get<int16_t>(weapon + 51) < get(0x1b4) && get(0x1ac) > 250) {
     put(0x216, get(0x216) | 4);
     put(0x22a, int64_t{get(0x22a)} + 1);
-    if(!get(0x22e) && int64_t{e.get<uint8_t>(weapon + 29)} + get(0x18c) < get(0x22a) && narrow16(std::abs(int{get<int16_t>(0xf3)})) < 102 && get<int16_t>(0x1b) > 10531) {
+    auto const release_delay{int64_t{get(0x18c)} * (e.dos_demo ? 2 : 1) + e.get<uint8_t>(weapon + 29)};
+    if(!get(0x22e) && release_delay < get(0x22a) && narrow16(std::abs(int{get<int16_t>(0xf3)})) < 102 && get<int16_t>(0x1b) > 10531) {
       put(0x22a, 0);
       auto const target{get<uint32_t>(0x24a)};
       launch_weapon(target, get<int16_t>(0x123));
       message(10);
       put(0x236, int64_t{get(0x236)} - 1);
       put(0x22e, std::max(112, get(0x1ac) >> 2));
-      if(get(0x242) == 7) {
+      // DOS keeps this countdown between releases. SCE adjusts it for task 7.
+      if(!e.dos_demo && get(0x242) == 7) {
         if(e.get<uint32_t>(target + 0x87) & 0x800) {
           target_timeout(target, get(0x22e));
         }
@@ -383,7 +385,8 @@ int32_t ai_aircraft::bombing_run(flight::terrain_queries const &terrain) {
       put(0x198, 0);
       put(0x1e4, 6);
       if(!(e.get<uint32_t>(weapon + 1) & 0x200)) {
-        if(e.get<int16_t>(weapon + 47) < 750) {
+        // The X35's value of 750 takes the ground-attack branch in the DOS demo.
+        if(e.get<int16_t>(weapon + 47) < (e.dos_demo ? 875 : 750)) {
           if((e.get(get<uint32_t>(0xfb) + 4) & 15) < 4) {
             if(result == -1) {
               return -1;

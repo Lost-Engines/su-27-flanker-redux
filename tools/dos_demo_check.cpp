@@ -12,8 +12,9 @@
 
 namespace flanker {
 struct flight_view_probe {
-  static uint32_t outside_subject(flight_view const &view) {
-    return view.cameras.get<uint32_t>(0x484dc0 + 8);
+  static uint32_t subject(flight_view const &view) {
+    auto const controller{view.controller()};
+    return controller ? view.cameras.get<uint32_t>(controller + 8) : 0;
   }
 };
 } // namespace flanker
@@ -56,6 +57,31 @@ std::array<checkpoint, 22> constexpr original{{
     {10880, {-1534653, 171, -1281210}, 166, 22018313},
     {11360, {-1515601, 162, -1314433}, 0, 22018255},
 }};
+struct launch_checkpoint {
+  int32_t tick;
+  flanker::vector3i aircraft, missile;
+};
+// DOS object positions on the first tick of each launch leading into the 6:43 shot.
+constexpr std::array<launch_checkpoint, 3> x35_launches{{
+    {3373, {102756, 68643, -3084709}, {102843, 68541, -3084577}},
+    {5168, {190266, 102768, -2444987}, {190216, 102660, -2444840}},
+    {6335, {248616, 102707, -2023700}, {248427, 102663, -2023538}},
+}};
+uint32_t check_x35_launch(flanker::simulation::mission_runtime const &run, flanker::game_data const &data,
+                          launch_checkpoint const &launch) {
+  auto const &w{run.world()};
+  auto const aircraft{w.find(9)};
+  check(aircraft && w.vector<int32_t>(aircraft + 0x25) == launch.aircraft,
+    std::format("X35 carrier left the DOS flight path at tick {}", run.ticks()));
+  for(auto actor{w.get<uint32_t>(0x482450)}; actor; actor = w.get<uint32_t>(actor + 8)) {
+    auto const model{data.registry.find(w.get<uint16_t>(actor + 0x7f) & 511)};
+    if(model != data.registry.end() && model->second == "x35" && w.get<uint32_t>(actor + 0xb4) == aircraft
+      && w.vector<int32_t>(actor + 0x25) == launch.missile) {
+      return actor;
+    }
+  }
+  throw std::runtime_error{std::format("friendly Su-27 missed its X35 launch at tick {}", run.ticks())};
+}
 void check_palettes(flanker::game_data const &data, bool const demo) {
   using flanker::lighting_state;
   using flanker::palette_source;
@@ -125,7 +151,8 @@ int main(int const argc, char const *const *const argv) {
   view.draw(frame, run);
   auto const sky{view.palette()[frame.pixels[320]]};
   check(sky.blue > 80 && sky.green > 80, "elapsed-time demo rendered as midnight");
-  uint32_t su25{0};
+  uint32_t su25{0}, x35{0};
+  auto next_launch{x35_launches.begin()};
   flanker::bitmap_font const hdd_font{data.cockpit_resources.at("font8x8.fnt")};
   size_t camera_events{0};
   for(auto const &expected : original) {
@@ -146,12 +173,16 @@ int main(int const argc, char const *const *const argv) {
       if(cut || (now <= 6160 && now % 8 == 0 && view.selected() == flight_camera::cockpit)) {
         view.draw(frame, run);
       }
+      if(next_launch != x35_launches.end() && now == next_launch->tick) {
+        x35 = check_x35_launch(run, data, *next_launch);
+        ++next_launch;
+      }
       if(now == 735) {
-        su25 = flanker::flight_view_probe::outside_subject(view);
+        su25 = flanker::flight_view_probe::subject(view);
         check(view.selected() == flight_camera::outside && su25
           && data.registry.at(run.world().get<uint16_t>(su25 + 0x7f) & 511) == "su25", "takeoff cut missed the Su-25");
       } else if(now == 808) {
-        check(view.selected() == flight_camera::outside && flanker::flight_view_probe::outside_subject(view) == su25,
+        check(view.selected() == flight_camera::outside && flanker::flight_view_probe::subject(view) == su25,
           "cockpit cut lost the previous outside subject");
       } else if(now == 3840) {
         // The native four-minute cockpit view has the yellow sun in the upper half.
@@ -159,6 +190,13 @@ int main(int const argc, char const *const *const argv) {
         check(ink > 300 && ink < 600, "DOS sun missing from the four-minute cockpit view");
       } else if(now == 5120 || now == 6160) {
         check_display_range(frame, hdd_font, now == 5120 ? "64" : "128");
+      } else if(now == 6336 || now == 6448) {
+        check(view.selected() == flight_camera::stores_chase && x35 && flanker::flight_view_probe::subject(view) == x35,
+          "6:43 camera missed the third X35");
+        if(now == 6448) {
+          check(run.world().vector<int32_t>(x35 + 0x25) == flanker::vector3i{253715, 91976, -1976472},
+            "X35 differs from its DOS position at 6:43");
+        }
       }
     }
     auto const &world{run.world()};

@@ -52,8 +52,12 @@ int32_t ai_aircraft::steer_tactic(uint32_t const target, flight::terrain_queries
         delta[i] = narrow32(int64_t{delta[i]} + (narrow16(basis[2][i] - (basis[1][i] >> 2) - basis[0][i]) >> 3));
       }
     }
-    int32_t extra{narrow16(get(0x1ac) - 500)};
-    extra = extra > 0 ? std::min(64000, extra * ((e.get<uint32_t>(target + 0x87) & 0x1000) ? 32 : 8)) : 0;
+    int32_t const distance{std::max<int32_t>(0, narrow16(get(0x1ac) - 500))};
+    int32_t extra{distance * 32};
+    if(!e.dos_demo) {
+      int32_t const scale{(e.get<uint32_t>(target + 0x87) & 0x1000) ? 32 : 8};
+      extra = std::min(64000, distance * scale);
+    }
     delta[1] = std::min(128000, narrow32(int64_t{delta[1]} + extra));
     if(phase == 4) {
       auto const offsets{e.vector(target + (e.get(target + 0x91) < 101 ? 0x13 : 0x95))};
