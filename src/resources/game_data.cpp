@@ -1,4 +1,5 @@
 #include "game_data.h"
+#include <charconv>
 #include <sstream>
 
 namespace flanker {
@@ -39,11 +40,7 @@ game_data::game_data(std::filesystem::path const &directory, bool const legacy_t
       models.emplace(name.substr(0, name.size() - 4), shape{data, name});
     }
   }
-  for(auto const &[name, data] : terrain_resources.members()) {
-    if(name.ends_with(".map")) {
-      terrain.emplace(name, decode_terrain(data, name, alternate_terrain));
-    }
-  }
+  load_terrain(terrain_resources, alternate_terrain);
   auto const &raw{model_resources.at("shplib.bin")};
   binary_view const records{raw, "shape registry"};
   records.require(raw.size() % 29 == 0, "incomplete registry record");
@@ -97,20 +94,35 @@ game_data::game_data(std::filesystem::path const &directory, bool const legacy_t
   }
 }
 
+void game_data::load_terrain(resource_bank const &bank, bool const alternate) {
+  std::map<std::string, terrain_tile> decoded;
+  std::set<std::pair<int, int>> roots;
+  for(auto const &[name, raw] : bank.members()) {
+    if(!name.ends_with(".map")) {
+      continue;
+    }
+    decoded.emplace(name, decode_terrain(raw, name, alternate));
+    // The first six hex digits encode the signed east and north tile indices.
+    if(name.size() < 10) {
+      continue;
+    }
+    uint32_t cell{};
+    auto const [end, error]{std::from_chars(name.data(), name.data() + 6, cell, 16)};
+    if(error == std::errc{} && end == name.data() + 6) {
+      roots.emplace(narrow16((cell & 4095) << 4), narrow16((cell >> 12) << 4));
+    }
+  }
+  terrain = std::move(decoded);
+  terrain_roots = std::move(roots);
+}
+
 void game_data::select_terrain(bool const legacy, bool const alternate, bool const dos_demo) {
   if(legacy == legacy_terrain && alternate == alternate_terrain && dos_demo == demo_terrain) {
     return;
   }
   resource_bank replacement{asset_root / (dos_demo ? "demo_dos/terrain" : legacy ? "terrain_legacy" : "terrain")};
-  std::map<std::string, terrain_tile> decoded;
-  for(auto const &[name, raw] : replacement.members()) {
-    if(name.ends_with(".map")) {
-      // OpenGL needs convex land polygons in every map bank, including the DOS demo.
-      decoded.emplace(name, decode_terrain(raw, name, alternate));
-    }
-  }
+  load_terrain(replacement, alternate);
   terrain_resources = std::move(replacement);
-  terrain = std::move(decoded);
   legacy_terrain = legacy;
   alternate_terrain = alternate;
   demo_terrain = dos_demo;

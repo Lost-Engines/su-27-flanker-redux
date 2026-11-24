@@ -1,5 +1,6 @@
 #include "actors.h"
 #include <algorithm>
+#include <cmath>
 #include "render/world.h"
 
 namespace flanker {
@@ -81,20 +82,30 @@ void cloud_layer::create(int32_t const weather, int32_t const height, uint32_t c
   }
 }
 
-void cloud_layer::draw(vector3i const &camera, std::function<void(actor_view const &)> const &emit) {
+void cloud_layer::draw(vector3i const &camera, std::function<void(actor_view const &)> const &emit, double const detail_distance) {
   if(present) {
-    repeat_clouds(objects, camera, emit);
+    repeat_clouds(objects, camera, emit, detail_distance);
   }
 }
 
-void repeat_clouds(std::span<actor_view> objects, vector3i const &camera, std::function<void(actor_view const &)> const &emit) {
-  int32_t const x{narrow32((static_cast<uint32_t>(camera[0]) & 0xfff00000U) - 0x100000U)};
-  int32_t const z{narrow32((static_cast<uint32_t>(camera[2]) & 0xfff00000U) - 0x100000U)};
-  for(int east{0}; east < 3; ++east) {
-    for(int north{0}; north < 3; ++north) {
+void repeat_clouds(std::span<actor_view> objects, vector3i const &camera, std::function<void(actor_view const &)> const &emit, double const detail_distance) {
+  // Repeat the same seven clouds in each 32.768 km tile. Widening the field
+  // keeps the original density, seed and order within the overlapping tiles.
+  int constexpr tile{0x100000};
+  int const radius{static_cast<int>(std::ceil(detail_distance))};
+  auto const reach{static_cast<int>(tile * detail_distance)};
+  int32_t const x{camera[0] & -tile};
+  int32_t const z{camera[2] & -tile};
+  for(int east{-radius}; east <= radius; ++east) {
+    for(int north{-radius}; north <= radius; ++north) {
       for(auto &a : objects) {
-        a.pose.position[0] = narrow32(int64_t{a.pose.position[0] & 0xfffff} + x + east * 0x100000);
-        a.pose.position[2] = narrow32(int64_t{a.pose.position[2] & 0xfffff} + z + north * 0x100000);
+        int const dx{(a.pose.position[0] & (tile - 1)) + east * tile};
+        int const dz{(a.pose.position[2] & (tile - 1)) + north * tile};
+        if(dx < -reach || dx >= tile + reach || dz < -reach || dz >= tile + reach) {
+          continue;
+        }
+        a.pose.position[0] = narrow32(int64_t{x} + dx);
+        a.pose.position[2] = narrow32(int64_t{z} + dz);
         emit(a);
       }
     }

@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include "dos_demo_trajectory.h"
 #include "render/flight_view.h"
 #include "resources/recording.h"
 #include "simulation/mission_runtime.h"
@@ -24,6 +25,9 @@ struct flight_view_probe {
 } // namespace flanker
 
 namespace {
+using flanker::dos_demo_reference::hash_word;
+using flanker::dos_demo_reference::sample_player;
+
 void check(bool const condition, std::string const &message) {
   if(!condition) {
     throw std::runtime_error{message};
@@ -97,21 +101,6 @@ uint32_t active_model(flanker::simulation::mission_runtime const &run, flanker::
     }
   }
   throw std::runtime_error{std::format("no active {} at tick {}", name, run.ticks())};
-}
-void hash_word(uint64_t &hash, uint32_t word) {
-  for(int byte{0}; byte < 4; ++byte) {
-    hash = (hash ^ (word & 255U)) * 1099511628211ULL;
-    word >>= 8;
-  }
-}
-void sample_player(flanker::simulation::mission_runtime const &run, uint64_t &trajectory) {
-  auto const &w{run.world()};
-  // FNV-1a over the native little-endian x, y, z and speed at each mission tick.
-  for(uint32_t address : {0x481d75U, 0x481d79U, 0x481d7dU, 0x481de1U}) {
-    hash_word(trajectory, w.get<uint32_t>(address));
-  }
-  int const health{run.ticks() < 3845 ? 640 : run.ticks() < 3928 ? 627 : 607};
-  check(w.get(0x481dd3) == health, std::format("DOS player damage differs at tick {}", run.ticks()));
 }
 // Native active-list order, including the last 16 ticks of each object's life.
 struct shot_group {
@@ -231,7 +220,7 @@ int main(int const argc, char const *const *const argv) {
   uint64_t shot_hash{14695981039346656037ULL};
   flanker::bitmap_font const hdd_font{data.cockpit_resources.at("font8x8.fnt")};
   size_t camera_events{0};
-  uint64_t trajectory{14695981039346656037ULL};
+  uint64_t trajectory{flanker::dos_demo_reference::initial_hash};
   sample_player(run, trajectory);
   for(auto const &expected : original) {
     while(run.ticks() < expected.tick) {
@@ -397,7 +386,7 @@ int main(int const argc, char const *const *const argv) {
   tick(run); // Consume the end marker after the final mission tick.
   check(run.replay_finished() && run.ticks() == 11424 && run.telemetry().speed == 0 && !run.player_crashed(),
     "demo did not finish parked");
-  check(trajectory == 0x67a600da4f510162ULL, "player trajectory differs from the DOS recording");
+  check(trajectory == flanker::dos_demo_reference::complete_trajectory, "player trajectory differs from the DOS recording");
   check(shots == player_shots.end(), "showcase ended before all ten player missile paths were checked");
   check(next_launch == x35_launches.end(), "DOS showcase finished before the fourth X35 launch");
   auto const ship{run.world().find(4)};

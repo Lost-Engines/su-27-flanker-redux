@@ -35,13 +35,13 @@ std::optional<actor_projection> project_actor(actor_view const &actor,
   game_data::model_metadata const &metadata, view_context const &view,
   model_transform const &camera, uint8_t detail_shift = 0, uint8_t palette_base = 0);
 
-void repeat_clouds(std::span<actor_view> actors, vector3i const &camera, std::function<void(actor_view const &)> const &emit);
+void repeat_clouds(std::span<actor_view> actors, vector3i const &camera, std::function<void(actor_view const &)> const &emit, double detail_distance = 1.0);
 
 class cloud_layer {
 public:
   explicit cloud_layer(game_data const &data);
   void create(int32_t weather, int32_t height, uint32_t seed);
-  void draw(vector3i const &camera, std::function<void(actor_view const &)> const &emit);
+  void draw(vector3i const &camera, std::function<void(actor_view const &)> const &emit, double detail_distance = 1.0);
   bool active() const;
   int32_t height() const;
   uint32_t random_state() const;

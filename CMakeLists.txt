@@ -217,6 +217,10 @@ add_executable(flanker_render_flight tools/render_flight.cpp)
 configure_first_party(flanker_render_flight)
 target_link_libraries(flanker_render_flight PRIVATE flanker_core)
 
+add_executable(flanker_render_dos_demo tools/render_dos_demo.cpp)
+configure_first_party(flanker_render_dos_demo)
+target_link_libraries(flanker_render_dos_demo PRIVATE flanker_core)
+
 add_executable(flanker_instrument_check tools/instrument_check.cpp)
 configure_first_party(flanker_instrument_check)
 target_link_libraries(flanker_instrument_check PRIVATE flanker_core)
@@ -393,7 +397,7 @@ if(BUILD_TESTING)
   add_custom_target(flanker_test_binaries DEPENDS
     flanker_video_check flanker_core_tests flanker_user_files_check flanker_editor_ui_check
     flanker_editor_workflow_check flanker_input_integration_check flanker_view_flow_check flanker_near_projection_check
-    flanker_network_socket_check flanker_data_check flanker_run_mission flanker_replay_check flanker_dos_demo_check flanker)
+    flanker_network_socket_check flanker_data_check flanker_run_mission flanker_replay_check flanker_dos_demo_check flanker_render_dos_demo flanker)
   if(FLANKER_TEST_OPENGL)
     add_dependencies(flanker_test_binaries flanker_opengl_scene_check)
   endif()
@@ -575,6 +579,8 @@ if(BUILD_TESTING)
   configure_first_party(flanker_dos_demo_check)
   target_link_libraries(flanker_dos_demo_check PRIVATE flanker_core)
   add_test(NAME dos_demo COMMAND flanker_dos_demo_check "${PROJECT_SOURCE_DIR}/assets")
+  add_test(NAME demo_capture_distance COMMAND flanker_render_dos_demo "${PROJECT_SOURCE_DIR}/assets" --print-detail-distance)
+  set_tests_properties(demo_capture_distance PROPERTIES PASS_REGULAR_EXPRESSION "^6x")
   add_test(NAME supplied_recording COMMAND flanker_replay_check "${PROJECT_SOURCE_DIR}/assets" "${PROJECT_SOURCE_DIR}/assets/mission/aeros_s.trk")
   add_test(NAME supplied_smoke_recording COMMAND flanker_replay_check "${PROJECT_SOURCE_DIR}/assets" "${PROJECT_SOURCE_DIR}/assets/mission/bonus/missions/flying/stuntx.trk")
   add_test(NAME supplied_delayed_recording COMMAND flanker_replay_check "${PROJECT_SOURCE_DIR}/assets" "${PROJECT_SOURCE_DIR}/assets/mission/bonus/missions/campaign/emailcam/sm_vs_mb/mb1-1400.trk" 1200)

@@ -2,7 +2,9 @@
 #include <array>
 #include <filesystem>
 #include <map>
+#include <set>
 #include <string>
+#include <utility>
 #include "math/fixed.h"
 #include "gui/resources.h"
 #include "resources/data_tables.h"
@@ -44,6 +46,8 @@ public:
   resource_bank terrain_resources;
   resource_bank cockpit_resources;
   std::map<std::string, terrain_tile> terrain;
+  // Coarse tile origins in (north, east) draw order, including roots with only fine maps.
+  std::set<std::pair<int, int>> terrain_roots;
   std::array<model_metadata, 512> metadata;
   std::map<std::string, shape> models;
   std::map<uint16_t, std::string> registry;
@@ -51,6 +55,7 @@ public:
   std::array<rgb, 256> palette;
   std::array<rgb, 256> map_colours;
 private:
+  void load_terrain(resource_bank const &bank, bool alternate);
   std::filesystem::path asset_root;
   bool legacy_terrain{false};
   bool alternate_terrain{false};

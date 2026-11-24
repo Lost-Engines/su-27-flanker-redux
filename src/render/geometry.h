@@ -33,6 +33,9 @@ void clipped_projection(prepared_model &model);
 int16_t outcode(int16_t x, int16_t y, int16_t z);
 // May disable model.fast for the entire batch; callers must then clip its polygons.
 std::vector<clip_point> project_vertices(prepared_model &model, std::span<vector3s const> points);
+// Convert a normalized effect vertex back to the world's 1/32 depth units
+// before applying the same detail scale as the terrain and actor queues.
+int16_t effect_sort_depth(int16_t z, int precision_shift, double detail_distance);
 int32_t facing(prepared_model const &model, vector3s const &point, vector3s const &normal);
 int32_t model_distance(prepared_model const &model, vector3s const &point, int16_t detail_shift, double distance_multiplier = 1.0);
 // Limit authored model complexity by projected pixel density. Visibility, light

@@ -41,11 +41,16 @@ trail_drawing render_trail(smoke_trail &a, view_context const &view, model_trans
   if(a.first < 0 || a.first >= 40 || a.last < 0 || a.last >= 40) {
     throw format_error{"invalid smoke history index"};
   }
-  model_transform model{camera.basis, transform_position(camera, a.position), 31};
-  auto context{prepare(model, view, 3)};
-  if(context.scaled_shift >= 5) {
-    return result;
+  model_transform const model{camera.basis, transform_position(camera, a.position), 31};
+  // The original skipped the strip once any projected axis needed a second
+  // normalization shift. Test the same boundary before rounding the vertices.
+  for(size_t i{0}; i < 3; ++i) {
+    auto const axis{int64_t{model.position[i] >> 3} * view.scales[i] >> 14};
+    if(static_cast<double>(std::abs(axis)) >= 32768 * view.detail_distance) {
+      return result;
+    }
   }
+  auto context{prepare(model, view, 3)};
   // September's trail drawer copies the stored palette index straight into
   // the polygon (0x27009). Retail introduced ambient shading on these strips.
   uint8_t const colour{view.dos_demo ? a.material : retail_trail_colour(a.material, colours, view.ambient)};
@@ -108,7 +113,7 @@ trail_drawing render_trail(smoke_trail &a, view_context const &view, model_trans
       if((a.flags & 2) && pattern < 1) {
         break;
       }
-      result.polygons.push_back({std::move(xy), colour, pattern, narrow16(projected[j * 2][2] >> ((5 - context.scaled_shift) & 31))});
+      result.polygons.push_back({std::move(xy), colour, pattern, effect_sort_depth(projected[j * 2][2], context.scaled_shift, view.detail_distance)});
     }
     age = narrow16(age + (j == 0 ? (a.active & 3) + 1 : 4));
   }

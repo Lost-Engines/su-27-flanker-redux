@@ -88,10 +88,21 @@ HUD and the radar after the F-16 broke up.
 
 The demo's R-77 impact record gives the first F-16 52 points of damage.
 It sheds four pieces on tick 3485, four seconds earlier than it did with the
-retail impact record. At 3:36.95 several puffs are far enough away for the
-retail renderer to discard them. September draws their models out to twice
-the distance in the model table and uses the trail's stored palette index.
-The test checks the debris, smoke and trail colours in that cockpit shot.
+retail impact record. The earlier side-by-side movie used 1× detail on the
+Redux side. At 3:36.95 two smoke puffs are 5.52 and 6.90 km from the camera.
+The retail rule drops this model past 5 km at 1×. The same rule at the 6×
+gameplay default admits both puffs, with a cutoff of 30 km. September draws
+their models out to twice the table distance and uses the trail's stored
+palette index. The native-distance test checks the debris, smoke and trail
+colours in that cockpit shot. Showcase video captures now inherit the flight
+view's gameplay default and record the selected distance in the movie metadata.
+
+`flanker_render_dos_demo ASSETS FRAME_STEPS.txt` writes 640×480 RGBA frames
+to stdout. The timing file supplies one absolute DOS substep per video frame.
+Repeated entries hold the previous frame. For a full movie the encoder passes
+`--complete` to check the clock through landing, and reads the effective
+multiplier with `--print-detail-distance`. The capture checks the player's
+health each tick and verifies the trajectory when it reaches the end.
 
 Some of the bright specks are chaff. At the same tick, swapping just
 `chaff.ssh` for the September model produces 32 white pixels in the breakup
@@ -2118,9 +2129,16 @@ model detail keys, terrain traversal and terrain mesh detail. Geometry and camer
 positions do not change. Distance sort keys for models, terrain, smoke and plumes
 use the same scale; fixed backdrop priorities remain unchanged.
 
-Scaling happens before the old 16-bit distance saturation. Terrain traversal
-uses wider distance and clipping intermediates to prevent far tiles wrapping back
-into view. The original geometry precision limits still apply.
+Smoke ribbons use the camera-space extent of the strip's origin. Blast plumes
+have a radius-dependent cutoff and a second limit on the depth of the far
+edge. Both effects apply the multiplier to their visibility and sorting depth
+while projecting the original geometry. Clouds repeat their original seven
+positions per 32.768 km tile across the extended field.
+
+Actor and scenery distances are scaled before their 16-bit sort keys are clamped.
+The terrain search walks the populated coarse cells in the map bank. At high
+altitude it can reach beyond the former sixteen-cell limit without visiting
+empty rows. Focused views retain the full distance to the ground point.
 
 `redux_video` checks corresponding actor decisions at 0.25×, 1×, 2.5×, 6× and 16×,
 including cutoffs beyond 32 km, fractional values and rejection of malformed

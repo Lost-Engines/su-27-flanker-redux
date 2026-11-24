@@ -224,6 +224,12 @@ std::vector<clip_point> project_vertices(prepared_model &model, std::span<vector
   return result;
 }
 
+int16_t effect_sort_depth(int16_t const z, int const precision_shift, double const detail_distance) {
+  int const shift{precision_shift - 5};
+  int const depth{shift > 0 ? shift_left(z, static_cast<unsigned>(shift)) : z >> -shift};
+  return static_cast<int16_t>(std::clamp(depth / detail_distance, -32768.0, 32767.0));
+}
+
 int32_t facing(prepared_model const &model, vector3s const &point, vector3s const &normal) {
   int64_t sum{0};
   for(size_t i{0}; i < 3; ++i) {

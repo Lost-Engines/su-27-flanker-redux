@@ -2,6 +2,7 @@
 #include <cmath>
 #include <iostream>
 #include <numbers>
+#include <set>
 #include "render/flight_view.h"
 #include "render/geometry.h"
 #include "render/video.h"
@@ -33,6 +34,123 @@ template<class F> void rejects(F f) {
     return;
   }
   throw std::runtime_error{"invalid video option accepted"};
+}
+void check_effect_ranges(flanker::game_data const &data) {
+  using namespace flanker;
+  view_context view;
+  set_projection(view, {3840, 2160}, {16384, 16384, 16384});
+  model_transform const camera;
+  materials const colours{data.image};
+  auto const puff_model{std::ranges::find_if(data.registry, [](auto const &entry){return entry.second == "expl_05";})};
+  check(puff_model != data.registry.end(), "missing smoke puff model");
+  actor_view puff_actor;
+  puff_actor.model = puff_model->first;
+  puff_actor.type = 0x3010;
+  auto const &metadata{data.metadata[puff_actor.model]};
+  for(int metres : {5522, 6901}) {
+    puff_actor.pose.position[2] = metres * 32;
+    view.detail_distance = 1;
+    view.dos_demo = false;
+    check(!project_actor(puff_actor, metadata, view, camera), "retail 1x breakup puff range changed");
+    view.detail_distance = default_detail_distance;
+    auto const retail{project_actor(puff_actor, metadata, view, camera)};
+    view.detail_distance = 1;
+    view.dos_demo = true;
+    auto const demo{project_actor(puff_actor, metadata, view, camera)};
+    check(retail && demo && retail->kind == actor_drawing::model && demo->kind == actor_drawing::model,
+      "a puff from the 3:36 breakup missed its model draw at gameplay range or at September 1x");
+  }
+  view.dos_demo = false;
+  smoke_trail trail;
+  trail.active = 1;
+  trail.age = 96;
+  trail.last = 1;
+  trail.history[0][0] = -2000;
+  trail.history[1][0] = 2000;
+  auto const strip{[&](int z){
+    trail.position[2] = z;
+    return render_trail(trail, view, camera, colours, {0, 1, 3, 2}).polygons;
+  }};
+  smoke_plume plume;
+  plume.age = 64;
+  auto const discs{[&](int z, int16_t radius){
+    plume.position[2] = z;
+    plume.radius = radius;
+    return project_plume(plume, view, camera);
+  }};
+  auto const near_strip{strip(32000)};
+  auto const near_plume{discs(16000, 128)};
+  check(!near_strip.empty() && !near_plume.empty(), "empty near smoke fixture");
+  for(double range : {0.25, 1., 2.5, 6., 16.}) {
+    view.detail_distance = range;
+    int const trail_edge{static_cast<int>(262144 * range)};
+    auto const visible{strip(trail_edge - 8)};
+    check(visible.size() == 1 && strip(trail_edge).empty(), "smoke ribbon range boundary");
+    double const expected_depth{(trail_edge - 8) / (32 * range)};
+    check(std::abs(visible.front().depth - expected_depth) <= 1 + 1 / range, "distant ribbon wrapped its sorting depth");
+    check(strip(32000).front().points == near_strip.front().points, "detail distance enlarged a smoke ribbon");
+
+    for(int16_t radius : std::array<int16_t, 2>{128, 5000}) {
+      int const original_edge{std::min((radius + 1) * 256, (1 << 20) - radius * 32)};
+      int const edge{static_cast<int>(original_edge * range)};
+      auto const puff{discs(edge - 1, radius)};
+      check(!puff.empty() && discs(edge, radius).empty(), "blast plume range boundary");
+      double const expected{(edge - 1 - 4 * radius) / (32 * range)};
+      check(std::abs(puff.front().depth - expected) < 5, "distant plume wrapped its sorting depth");
+    }
+    if(range >= 1) {
+      auto const near{discs(16000, 128)};
+      check(near.size() == near_plume.size() && near.front().radius == near_plume.front().radius,
+        "detail distance enlarged a nearby plume");
+    }
+  }
+}
+
+void check_tile_ranges(flanker::game_data const &data) {
+  using namespace flanker;
+  int constexpr tile{0x100000};
+  view_context view;
+  perspective(view, {640, 480});
+  auto const camera{camera_transform(view, {-1, 64000, -tile + 1}, identity_basis(), {0, 16384, 0})};
+  cloud_layer clouds{data};
+  clouds.create(1, 64000, 17);
+  std::set<vector3i> native;
+  clouds.draw(view.camera_position, [&](actor_view const &a){native.insert(a.pose.position);});
+  check(native.size() == 63, "native weather field lost one of its seven clouds per tile");
+  view.detail_distance = default_detail_distance;
+  std::set<vector3i> extended;
+  bool distant_cloud{false};
+  clouds.draw(view.camera_position, [&](actor_view const &a){
+    extended.insert(a.pose.position);
+    if(a.pose.position[2] - view.camera_position[2] >= 3 * tile
+      && project_actor(a, data.metadata[a.model], view, camera)) {
+      distant_cloud = true;
+    }
+  }, view.detail_distance);
+  check(std::ranges::includes(extended, native) && distant_cloud, "extended weather field lost nearby or distant clouds");
+  auto const original_clouds{native};
+  native.clear();
+  view.detail_distance = 1;
+  clouds.draw(view.camera_position, [&](actor_view const &a){native.insert(a.pose.position);});
+  check(native == original_clouds, "changing cloud range moved the weather");
+
+  // Look east from eighteen coarse tiles off the western edge of the map.
+  // At 100 km altitude, the 6x view reaches the coast over the old 16-tile cap.
+  auto const coast{camera_transform(view, {-8 * 2 * tile, 3200000, -28 * 2 * tile}, identity_basis(), {0, 16384, 0})};
+  framebuffer frame;
+  world_renderer terrain{data};
+  terrain.draw(view, coast, frame, false);
+  check(terrain.command_count == 0, "coast fixture is inside native terrain range");
+  view.detail_distance = default_detail_distance;
+  terrain.draw(view, coast, frame, false);
+  check(terrain.command_count > 0 && std::ranges::any_of(frame.pixels, [](uint8_t p){return p != 0;}), "coast past sixteen tiles did not reach the framebuffer");
+
+  view.flags |= 0x4000;
+  view.detail_distance = 1;
+  view.terrain_focus = {-8 * 2 * tile, 0, -9 * 2 * tile};
+  auto const focused{camera_transform(view, {-8 * 2 * tile, 320000, -28 * 2 * tile}, identity_basis(), {0, 16384, 0})};
+  terrain.draw(view, focused, frame, false);
+  check(terrain.command_count > 0, "a distant terrain focus wrapped before traversal");
 }
 }
 int main(int argc, char **argv) {
@@ -108,6 +226,8 @@ int main(int argc, char **argv) {
   output.composite(layer, 2);
   check(output.pixels[0] == 7 && output.pixels[2 * 8 + 2] == 0 && output.pixels[2 * 8 + 4] == 2, "transparent layer lost opaque black or horizontal lines");
   game_data data{argv[1]};
+  check_effect_ranges(data);
+  check_tile_ranges(data);
   // Moving the same actor N times farther away at multiplier N must preserve
   // every visibility/LOD decision, including distances past the old 16-bit cap.
   auto id{std::ranges::find_if(data.registry, [](auto const &entry){return entry.second == "su27";})->first};
@@ -376,6 +496,7 @@ int main(int argc, char **argv) {
   check(empty_corners && visible_edges, "mirror visibility fixture misses empty corners or visible glass");
   std::cout << "Mirror range and 150 masked visibility cases passed (" << empty_corners << " empty corners skipped)\n";
   flight_view flight{data};
+  check(flight.detail_distance == default_detail_distance, "a newly constructed flight view lost the gameplay default");
   for(double multiplier : {1.0, 6.0}) {
     flight.detail_distance = multiplier;
     output.resize(1280, 720);

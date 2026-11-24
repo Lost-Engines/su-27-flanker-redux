@@ -3,6 +3,7 @@
 #include <bit>
 #include <cstdlib>
 #include "math/attitude.h"
+#include "render/geometry.h"
 #include "render/world.h"
 
 namespace flanker {
@@ -40,7 +41,7 @@ std::vector<plume_disc> project_plume(smoke_plume const &a, view_context const &
   }
   auto p{transform_position(camera, a.position)};
   p[2] = narrow32(int64_t{p[2]} * view.scales[2] >> 14);
-  if((p[2] >> 8) > a.radius) {
+  if(p[2] >= (a.radius + 1) * 256 * view.detail_distance) {
     return result;
   }
   for(size_t i{0}; i < 2; ++i) {
@@ -55,19 +56,19 @@ std::vector<plume_disc> project_plume(smoke_plume const &a, view_context const &
   int16_t colour{0xce};
   int16_t pattern{14};
   int16_t const projection{narrow16(view.scales[0] * view.centre[0] >> 14)};
-  int shift{static_cast<int>(std::bit_width(static_cast<uint32_t>(narrow32(int64_t{a.radius} * 32 + p[2])))) - 15};
+  // A second range limit came from fitting the far edge into five shifts.
+  // The projection still uses the physical position and radius at every LOD.
+  if(p[2] >= ((1 << 20) - a.radius * 32) * view.detail_distance) {
+    return result;
+  }
+  auto const far_edge{static_cast<uint32_t>(a.radius * 32 + p[2])};
+  int const shift{std::max(0, static_cast<int>(std::bit_width(far_edge)) - 15)};
   if(shift > 0) {
     for(auto &v : p) {
-      v >>= shift & 31;
+      v >>= shift;
     }
-    radius = narrow16(radius >> (shift & 31));
-    step_radius = narrow16(step_radius >> (shift & 31));
-    shift = 5 - shift;
-    if(shift < 0) {
-      return result;
-    }
-  } else {
-    shift = 5;
+    radius = narrow16(radius >> shift);
+    step_radius = narrow16(step_radius >> shift);
   }
   vector3s drift;
   vector3s acceleration;
@@ -132,10 +133,7 @@ std::vector<plume_disc> project_plume(smoke_plume const &a, view_context const &
           point[i] = narrow16(divide(point[i] * view.centre[i], point[2]));
         }
         projected_radius = narrow16(divide(projection * radius, point[2]));
-        point[2] = narrow16(point[2] - radius * 4);
-        if(shift) {
-          point[2] = narrow16(point[2] >> shift);
-        }
+        point[2] = effect_sort_depth(narrow16(point[2] - radius * 4), shift, view.detail_distance);
       }
       result.push_back({{point[0], point[1]}, projected_radius, narrow16((pattern & 12) + 2), colour, point[2]});
     }

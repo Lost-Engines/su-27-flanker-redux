@@ -69,10 +69,6 @@ model_transform camera_transform(view_context &view, vector3i const position, ba
 }
 
 namespace {
-int16_t effect_depth(int16_t const depth, view_context const &view) {
-  return static_cast<int16_t>(std::clamp(depth / view.detail_distance, -32768.0, 32767.0));
-}
-
 
 std::pair<vector3s, int> classify_sphere(prepared_model const &model, view_context const &view, vector3s const &point, int32_t radius) {
   if(model.normal_shift != 0) {
@@ -147,10 +143,10 @@ public:
       for(size_t i{0}; i < 3; ++i) {
         delta[i] = narrow32(int64_t{centre[i]} - position[i]);
       }
-      focus_distance = narrow16(approximate_distance(delta) >> 8);
+      focus_distance = approximate_distance(delta) >> 8;
     }
-    int16_t east{narrow16((centre[2] >> 17) & 0xfff0)};
-    int16_t north{narrow16((centre[0] >> 17) & 0xfff0)};
+    int const east{(centre[2] >> 17) & ~15};
+    int const north{(centre[0] >> 17) & ~15};
     int count{0};
     if(view.flags & 0x8000) {
       if(height > 3200000) {
@@ -181,28 +177,23 @@ public:
       double const distance_scale{i < 5 ? view.detail_distance : 1.0};
       limits[i] = static_cast<int32_t>(((limits[i] + (5816 >> i)) & 65535) * distance_scale);
     }
-    count = std::clamp(static_cast<int>(std::ceil(count * view.detail_distance)), 1, 16);
+    int const range{16 * static_cast<int>(std::ceil(count * view.detail_distance))};
     // The mission editor has its own wider-range traversal (SU27.EXE
     // 0x44130b), rather than the flight renderer's distance limits.
     if(editor_map) {
       limits[0] = 65535;
       limits[1] = 2560;
     }
-    east = narrow16(east - count * 16);
-    north = narrow16(north - count * 16);
-    auto origin{transform_position(base, {shift_left(narrow16(north + 8), 17), 0, shift_left(narrow16(east + 8), 17)})};
-    int const width{count * 2 + 1};
-    for(int row{0}; row < width; ++row) {
-      auto p{origin};
-      for(int column{0}; column < width; ++column) {
-        visit(0, narrow16(east + column * 16), narrow16(north + row * 16), p, 1, nullptr);
-        for(size_t i{0}; i < 3; ++i) {
-          p[i] = narrow32(int64_t{p[i]} + east_step[i]);
-        }
+    // Walking only populated rows keeps long sightlines affordable, including
+    // views which reach past the original sixteen-tile search radius.
+    auto const &roots{data.terrain_roots};
+    for(auto it{roots.lower_bound({north - range, east - range})}; it != roots.end() && it->first <= north + range; ++it) {
+      auto const [row, column]{*it};
+      if(column < east - range || column > east + range) {
+        continue;
       }
-      for(size_t i{0}; i < 3; ++i) {
-        origin[i] = narrow32(int64_t{origin[i]} + north_step[i]);
-      }
+      auto const origin{transform_position(base, {shift_left(row + 8, 17), 0, shift_left(column + 8, 17)})};
+      visit(0, narrow16(column), narrow16(row), origin, 1, nullptr);
     }
   }
 
@@ -388,7 +379,7 @@ private:
   vector3i ground_offset{};
   std::array<int32_t, 7> limits{};
   std::array<double, 2> plane_extent{};
-  int16_t focus_distance{0};
+  int32_t focus_distance{0};
   bool editor_map;
 };
 
@@ -952,7 +943,7 @@ void world_renderer::draw(view_context view, model_transform const &camera, fram
   renderer.material_mapping(mapping, shade_gains);
   renderer.random_state(scene ? scene->random_state : random_state);
   if(!terrain_only) {
-    clouds.draw(renderer.view.camera_position, [&](actor_view const &a){actor(a, renderer.view, camera);});
+    clouds.draw(renderer.view.camera_position, [&](actor_view const &a){actor(a, renderer.view, camera);}, renderer.view.detail_distance);
   }
   if(with_sky) {
     sky(renderer.view);
@@ -995,7 +986,7 @@ void world_renderer::draw(view_context view, model_transform const &camera, fram
   }
   for(auto &trail : trails) {
     for(auto &p : render_trail(trail, renderer.view, camera, colours, indices).polygons) {
-      polygon(std::move(p.points), effect_depth(p.depth, renderer.view), 2, p.colour, 255, 255, static_cast<uint16_t>(p.pattern));
+      polygon(std::move(p.points), p.depth, 2, p.colour, 255, 255, static_cast<uint16_t>(p.pattern));
     }
   }
   if(scene && !terrain_only) {
@@ -1008,7 +999,7 @@ void world_renderer::draw(view_context view, model_transform const &camera, fram
           }
         } else if constexpr(std::is_same_v<type, trail_view>) {
           for(auto &p : render_trail(value.value, renderer.view, camera, colours, indices).polygons) {
-            polygon(std::move(p.points), effect_depth(p.depth, renderer.view), 2, p.colour, 255, 255, static_cast<uint16_t>(p.pattern));
+            polygon(std::move(p.points), p.depth, 2, p.colour, 255, 255, static_cast<uint16_t>(p.pattern));
           }
           if(value.commit) {
             value.commit(value.value);
@@ -1016,7 +1007,7 @@ void world_renderer::draw(view_context view, model_transform const &camera, fram
         } else {
           for(auto const &p : project_plume(value, renderer.view, camera)) {
             auto const back{static_cast<uint8_t>((p.colours >> 4) & 15)};
-            polygon(plume_outline(p), effect_depth(p.depth, renderer.view), back ? 1 : 2, static_cast<uint8_t>(p.colours & 15), back, 255, static_cast<uint16_t>(p.pattern));
+            polygon(plume_outline(p), p.depth, back ? 1 : 2, static_cast<uint8_t>(p.colours & 15), back, 255, static_cast<uint16_t>(p.pattern));
             queue.back().commands.front().radial = true;
           }
         }
