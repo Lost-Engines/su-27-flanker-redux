@@ -557,8 +557,11 @@ void mission_runtime::implementation::find_observer_subject() {
   }
 }
 
-void mission_runtime::prepare_frame(int16_t const milliseconds) {
+void mission_runtime::prepare_frame(int16_t const elapsed_ms) {
   auto &e{state->e};
+  // The DOS object renderer (0x2cba8) composes the current mission tick's
+  // pose directly. Retail display poses can extrapolate between ticks.
+  int16_t const milliseconds{e.dos_demo ? int16_t{0} : elapsed_ms};
   state->find_observer_subject();
   auto const followed{e.get<uint32_t>(0x51ae7c)};
   if(followed && !(e.get<uint32_t>(followed + 0x87) & 0x8000)) {

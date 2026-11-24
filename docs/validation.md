@@ -56,8 +56,10 @@ The test checks both the aircraft and the missile positions at each launch.
 The camera picks up the third X35 on tick 6336 and follows it through 6:43.
 The demo updates the chase camera on the 16 Hz mission clock. At 6:40 the
 test compares its following distance, position, orientation and velocity with
-the DOS camera state. At 6:43 it compares the entire status strip with the DOS
-video frame. Its `Clm` column reads −21 degrees, the angle of the missile's path.
+the DOS camera state. At 6:43 the test checks that the renderer draws the
+missile at its position on that tick and compares the entire status strip
+with the DOS video frame. Its `Clm` column reads −21 degrees, the angle of
+the missile's path.
 The fourth launch is at 7:23.
 
 The recorded camera commands, daylight, cockpit instruments, takeover and

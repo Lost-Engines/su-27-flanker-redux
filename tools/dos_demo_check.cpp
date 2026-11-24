@@ -233,6 +233,8 @@ int main(int const argc, char const *const *const argv) {
         if(now == 6448) {
           check(run.world().vector<int32_t>(x35 + 0x25) == flanker::vector3i{253715, 91976, -1976472},
             "X35 differs from its DOS position at 6:43");
+          check(run.world().vector<int32_t>(x35 + 0x43) == run.world().vector<int32_t>(x35 + 0x25),
+            "6:43 chase view drew the missile ahead of its DOS position");
           // All 640 x 18 indexed pixels of the original recording's 6:43 status strip.
           uint64_t strip{14695981039346656037ULL};
           for(auto const pixel : std::span{frame.pixels}.last(640 * 18)) {
