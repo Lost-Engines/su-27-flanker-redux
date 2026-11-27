@@ -175,28 +175,6 @@ void framebuffer::fit(framebuffer const &source) {
   composite(source, std::min(double(width) / source.width, double(height) / source.height));
 }
 
-void framebuffer::blend(size_t const at, uint8_t const ink, double const opacity) {
-  if(opacity <= 0) return;
-  if(opacity >= 1) {
-    write(at, ink);
-    return;
-  }
-  if(colour_coverage.empty()) {
-    colour_pixels.resize(pixels.size());
-    colour_coverage.resize(pixels.size());
-  }
-  auto const &base{scene_palette[pixels[at]]};
-  auto channels{colour_coverage[at] ? std::bit_cast<std::array<uint8_t, 4>>(colour_pixels[at])
-                                    : std::array<uint8_t, 4>{base.red, base.green, base.blue, 255}};
-  auto const &colour{scene_palette[ink]};
-  auto const mix{[opacity](uint8_t a, uint8_t b){return static_cast<uint8_t>(std::lround(std::lerp(double(a), double(b), opacity)));}};
-  channels = {mix(channels[0], colour.red), mix(channels[1], colour.green), mix(channels[2], colour.blue), 255};
-  if(opacity >= .5) write(at, ink);
-  if(!coverage.empty()) coverage[at] = 1;
-  colour_pixels[at] = std::bit_cast<uint32_t>(channels);
-  colour_coverage[at] = 1;
-}
-
 void framebuffer::tint_colours(int32_t strength, std::array<int32_t, 3> const &colour) {
   if(!strength) {
     return;

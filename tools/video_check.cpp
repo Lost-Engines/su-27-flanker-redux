@@ -210,6 +210,101 @@ void check_effect_ranges(flanker::game_data const &data) {
   }
 }
 
+void check_hud_geometry(flanker::game_data const &data, flanker::simulation::mission_runtime &run) {
+  flanker::cockpit_renderer cockpit{data};
+  flanker::framebuffer panel{640, 480}, display{1024, 1152};
+  panel.coverage.resize(panel.pixels.size());
+  auto state{run.presentation_state()};
+  state.put<uint8_t>(0x46318c, 200); // Distinguish the sight and helmet inks from the panel.
+  state.put<uint8_t>(0x4631b4, 7);
+  state.put<uint8_t>(0x4645d0, 0);
+  state.put<uint16_t>(0x4820e0, 0);
+  state.put<uint16_t>(0x481b80, 0);
+  state.put(0x481d28, 0);
+  state.put(0x481d30, 0);
+  int constexpr scale{6};
+  int const left{display.width / 2 - scale}, top{display.height / 2};
+  auto const draw{[&](int mode, double zoom = 6.) {
+    panel.clear(0);
+    display.clear(0);
+    state.put(0x481d2c, mode);
+    cockpit.draw(panel, run.telemetry(), 0, 0, 64, &state, nullptr, {}, {}, &display, zoom);
+    check(display.colour_coverage.empty(), "HUD generated blended edge colours over the flat scene");
+  }};
+  auto const pixel{[&](int x, int y) { return display.pixels.at(static_cast<size_t>(y * display.width + x)); }};
+  draw(0);
+  // Compare each scanline with the line through the endpoints of the steepest bank mark.
+  for(int y{top + 40 * scale}; y < top + 51 * scale; ++y) {
+    double const native_y{(y + .5 - top) / scale - .5};
+    double const x_centre{left + (.5 - 22 - (native_y - 38) * 8 / 14) * scale};
+    int first{static_cast<int>(x_centre) - 7}, last{first + 14};
+    while(first < last && pixel(first, y) != 200) ++first;
+    while(last > first && pixel(last, y) != 200) --last;
+    check(last > first && std::abs((first + last + 1) * .5 - x_centre) <= .55, "HUD bank mark stepped away from its straight centreline");
+  }
+  int previous_width{0};
+  for(int y{top - 87 * scale + 1}; y < top - 81 * scale; ++y) {
+    int width{0};
+    for(int x{left - 3 * scale}; x < left + 4 * scale; ++x) width += pixel(x, y) == 200;
+    check(width >= previous_width && width <= previous_width + 2, "HUD heading triangle has stepped sides");
+    previous_width = width;
+  }
+  check(previous_width >= 5 * scale - 2, "HUD heading triangle lost its filled base");
+
+  // A selected search contact has an outer rectangle and a small hollow centre mark.
+  state.put<uint16_t>(0x481b80, 16);
+  state.put<uint16_t>(0x462a30, 0);
+  state.put<int16_t>(0x481b82, 1);
+  state.put<int16_t>(0x481b84, 0);
+  state.put<int16_t>(0x481b8a, 9375);
+  state.put<int16_t>(0x481b8c, 0);
+  draw(1);
+  for(int y{0}; y < 32 * scale; ++y) {
+    for(int x{0}; x < 22 * scale; ++x) {
+      bool const outer{x < scale || x >= 21 * scale || y < scale || y >= 31 * scale};
+      int const col{x / scale}, row{y / scale};
+      bool const centre{col >= 9 && col <= 11 && row >= 14 && row <= 17 && (col != 10 || row == 14 || row == 17)};
+      check((pixel(left - 10 * scale + x, top - 16 * scale + y) == 200) == (outer || centre), "HUD contact box has uneven edges or a filled centre");
+    }
+  }
+
+  state.put<uint16_t>(0x481b80, 0);
+  state.put<int16_t>(0x481c04, 0);
+  state.put<int16_t>(0x481c06, 0);
+  draw(5);
+  double const cx{display.width / 2. + .5 * scale}, cy{top + .5 * scale};
+  for(int y{top - 52 * scale}; y < top + 53 * scale; ++y) {
+    for(int x{display.width / 2 - 52 * scale}; x < display.width / 2 + 53 * scale; ++x) {
+      double const distance{std::abs(std::hypot(x + .5 - cx, y + .5 - cy) - 49.5 * scale)};
+      if(distance < 1.5 * scale - .6 || distance > 1.5 * scale + .6) {
+        check((pixel(x, y) == 201) == (distance < 1.5 * scale), "HUD helmet ring varies in radius or thickness");
+      }
+    }
+  }
+
+  state.put(0x481d30, 4096);
+  state.put<uint16_t>(0x481b80, 0x20);
+  state.put<int16_t>(0x481c06, -5); // Offset one native row to put the join in the middle of a display pixel.
+  draw(5, 5.5);
+  auto const seam{static_cast<size_t>((top + 5) * display.width + display.width / 2 + 198)};
+  check(display.pixels[seam] == 201, "helmet crossbar has a gap at fractional display scale");
+
+  state.put<uint16_t>(0x481b80, 0x28);
+  state.put<int16_t>(0x481c08, 0);
+  state.put<int16_t>(0x481c0a, 0);
+  // Sample midway through each sector for every frame, including the empty and full sweep.
+  for(int frame{0}; frame <= 12; ++frame) {
+    state.put(0x481be8, (200 + (2 * frame + 1) * 1200 / 26) * 32);
+    draw(1);
+    for(int sector{0}; sector < 12; ++sector) {
+      double const angle{(sector + .5) * std::numbers::pi / 6};
+      int const x{static_cast<int>(left + (.5 + 13.5 * std::sin(angle)) * scale)};
+      int const y{static_cast<int>(top + (.5 - 13.5 * std::cos(angle)) * scale)};
+      check((pixel(x, y) == 200) == (sector < frame), "HUD range arc has the wrong sweep or centre");
+    }
+  }
+}
+
 void check_mirror_aircraft(flanker::game_data const &data, std::filesystem::path const &assets) {
   using namespace flanker;
   simulation::mission_runtime run{data, decode_mission(read_file(assets / "mission/t_a2a.mis"))};
@@ -537,6 +632,7 @@ int main(int argc, char **argv) {
   for(int i{0}; i < 8; ++i) {
     run.step();
   }
+  check_hud_geometry(data, run);
   // Keep visual fixtures for the two reported situations: tower-height coastal
   // scenery and a banked aircraft high above it, at Redux's longer draw range.
   if(argc == 3) {
@@ -659,8 +755,7 @@ int main(int argc, char **argv) {
     flight.detail_distance = multiplier;
     output.resize(1280, 720);
     flight.draw(output, run);
-    check(std::ranges::count(output.colour_coverage, uint8_t{1}) > 0,
-      "the flat scene did not receive display-resolution antialiased HUD strokes");
+    check(output.colour_coverage.empty(), "flat cockpit frame acquired true-colour edges");
     if(argc == 3) {
       output.save_ppm(std::filesystem::path{argv[2]} / ("detail-" + std::to_string(int(multiplier)) + "x.ppm"), flight.palette());
     }

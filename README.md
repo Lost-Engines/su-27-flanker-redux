@@ -94,11 +94,12 @@ visible as a single pixel at 640×480, scaled with the display resolution.
 Chips and wreckage fall until they reach terrain or water. The demo video
 recorder accepts the same option.
 
-Cockpit artwork and instruments keep their original bitmap detail, scaled
-proportionally with the view. Very wide fields of view can reveal the edges of
-the original cockpit artwork. Menus and the tactical map retain their original
-layout, centred and scaled to fit. Both Flat and Smooth render the outside world
-at the selected resolution.
+Redux draws HUD scale marks, pointers and targeting reticles at display
+resolution in solid palette colours. The panel artwork, gauges and HUD
+lettering use their original bitmaps, scaled proportionally with the view.
+Very wide fields of view can reveal the edges of the original cockpit artwork.
+Menus and the tactical map retain their original layout, centred and scaled to
+fit. Both Flat and Smooth render the outside world at the selected resolution.
 
 **File → Program Setup → Preferences** controls sound, mirrors, ground detail,
 rendering mode and the editor's units and colours. The default Smooth renderer

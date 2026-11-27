@@ -28,6 +28,7 @@ struct command {
   std::vector<point> points;
   int32_t style{-1};
   uint32_t offset{0};
+  size_t bitmap_index{0}; // Slot in the sight artwork table, shared by raster and vector presentations.
   uint32_t font{0};
   bool closed{false};
   uint32_t selector{0};

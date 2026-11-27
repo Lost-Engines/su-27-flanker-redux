@@ -62,14 +62,15 @@ public:
     commands.push_back(std::move(c));
     return commands.back();
   }
-  void bitmap(uint32_t offset, int32_t x, int32_t y, std::string asset = "hsu27hud.dat") {
+  void bitmap(std::string asset, size_t index, uint32_t offset, int32_t x, int32_t y) {
     auto &c{add(command_kind::bitmap)};
     c.asset = std::move(asset);
+    c.bitmap_index = index;
     c.offset = offset;
     c.points = {translated(x, y)};
   }
   void symbol(size_t n, int32_t x = 0, int32_t y = 0) {
-    bitmap(offset(n), x, y);
+    bitmap("hsu27hud.dat", n, offset(n), x, y);
   }
   void line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t width = -1) {
     auto &c{add(command_kind::line)};
@@ -102,14 +103,14 @@ public:
     auto const s{std::span{h}.subspan(35)};
     if(narrow({s[0], s[1], s[2], s[3]})) {
       if(s[9]) {
-        bitmap(static_cast<uint16_t>(s[9]) - 4U, 0, 0);
+        symbol(35 + 9);
       }
       value = std::clamp(s[5] ? divide(int64_t{value} * s[4], s[5]) : value, int{s[7]}, int{s[8]});
       int32_t const remainder{value % s[6]};
       value -= remainder;
       int32_t x{-divide(remainder * s[11], s[6])};
       if(s[10]) {
-        bitmap(static_cast<uint16_t>(s[10]) - 4U, x, 0);
+        symbol(35 + 10, x, 0);
       }
       x += s[14];
       int32_t const next_value{value + s[6]};
@@ -152,13 +153,13 @@ public:
     int32_t const x{std::clamp(-divide(int64_t{value} * s[11], s[6]), int{s[0]}, int{s[2]})};
     symbol(10, x + h[33], h[34]);
   }
-  void scale(size_t start, uint32_t bitmap, int32_t x, int32_t y, int32_t value) {
+  void scale(size_t start, size_t index, int32_t x, int32_t y, int32_t value) {
     auto const s{std::span{h}.subspan(start)};
     int32_t const v{std::clamp(value - s[0], 0, s[1] - s[0])};
-    this->bitmap(bitmap, x, y + divide(v * s[2], s[1] - s[0]));
+    symbol(index, x, y + divide(v * s[2], s[1] - s[0]));
   }
   void range_mark(size_t index, int32_t value) {
-    scale(62, offset(index), h[58], h[59], value);
+    scale(62, index, h[58], h[59], value);
   }
   void vector(size_t index, int32_t angle) {
     binary_view const raw{data};
@@ -220,7 +221,7 @@ std::vector<command> hud(std::span<uint8_t const> const data, std::span<uint8_t 
     text_address = e.get<uint32_t>(0x462908 + static_cast<uint32_t>(nav * 4));
     if(nav == 3) {
       d.symbol(72, h[67], h[68]);
-      d.scale(69, d.offset(73), h[67], h[68], sh(0x481f50));
+      d.scale(69, 73, h[67], h[68], sh(0x481f50));
     }
     mask = nav == 0 ? 0x1c00 : 0x5c00;
     int32_t x{narrow16(divide(sh(0x48209d) * sx, 1138) >> 4)};
@@ -258,9 +259,9 @@ std::vector<command> hud(std::span<uint8_t const> const data, std::span<uint8_t 
       for(int j{0}; j < sh(0x481b82); ++j) {
         int32_t const x{narrow16(qmul(wx, sh(0x481b8c + static_cast<uint32_t>(j * 8))))};
         int32_t const r{narrow16(qdiv(sh(0x481b8a + static_cast<uint32_t>(j * 8)), 18750))};
-        d.scale(62, d.offset(4), x, h[59], r);
+        d.scale(62, 4, x, h[59], r);
         if(j == sh(0x481b84)) {
-          d.scale(62, d.offset(bits & 16 ? 6 : 15), x, h[59], r);
+          d.scale(62, bits & 16 ? 6 : 15, x, h[59], r);
         }
       }
     } else {
@@ -325,7 +326,7 @@ std::vector<command> hud(std::span<uint8_t const> const data, std::span<uint8_t 
         v = v > 0 ? narrow16(qdiv(v, 1200)) : 0;
         int32_t const frame{std::clamp(qmul(v, 13), 0, 12)};
         uint32_t const offset{binary_view{range_data}.read<uint16_t>(static_cast<size_t>(frame * 2)) - 4U};
-        d.bitmap(offset, divide(sh(0x481c08) * sx, 1138), -divide(sh(0x481c0a) * sy, 1138), "hrdist.dat");
+        d.bitmap("hrdist.dat", static_cast<size_t>(frame), offset, divide(sh(0x481c08) * sx, 1138), -divide(sh(0x481c0a) * sy, 1138));
       } else {
         mask = 0x1a0c8;
       }

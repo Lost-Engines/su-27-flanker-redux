@@ -471,7 +471,7 @@ void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const 
       }
     }
   }
-  auto helmet{helmet_cue(values)};
+  auto helmet{helmet_cue(values, hud_display != nullptr)};
   if(!helmet.empty()) {
     flush_panel();
     sight(std::move(helmet), origin);

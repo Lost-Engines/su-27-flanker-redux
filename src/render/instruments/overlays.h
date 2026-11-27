@@ -24,5 +24,5 @@ struct bar_definition {
 };
 std::vector<command> bar(state const &values, bar_definition const &definition);
 std::vector<command> mini_hud(state &values, sine_table const &sines);
-std::vector<command> helmet_cue(state const &values);
+std::vector<command> helmet_cue(state const &values, bool wide_strokes = false);
 } // namespace flanker::instruments

@@ -153,7 +153,7 @@ std::vector<command> mini_hud(state &e, sine_table const &sines) {
   return d.result;
 }
 
-std::vector<command> helmet_cue(state const &e) {
+std::vector<command> helmet_cue(state const &e, bool const wide_strokes) {
   if(e.get(0x481d2c) != 5 || (e.get<uint16_t>(0x481b80) & 8) || (e.get<uint16_t>(0x4820e0) & 1024)) {
     return {};
   }
@@ -165,8 +165,16 @@ std::vector<command> helmet_cue(state const &e) {
     d.bitmap("hhelmet.dat", {x, y});
   }
   if((e.get<uint16_t>(0x481b80) & 0x24) && (!(e.get<uint16_t>(0x481d30) & 4096) || !blink)) {
-    for(auto const &line : std::array<std::array<int, 4>, 8>{{{x + 28, y, x + 72, y}, {x - 28, y, x - 72, y}, {x + 28, y - 1, x + 72, y - 1}, {x - 28, y - 1, x - 72, y - 1}, {x, y + 28, x, y + 72}, {x, y - 28, x, y - 72}, {x - 1, y + 28, x - 1, y + 72}, {x - 1, y - 28, x - 1, y - 72}}}) {
-      d.line({line[0], line[1]}, {line[2], line[3]});
+    // The original draws each arm in two adjacent rows or columns. A single
+    // two-pixel stroke covers their shared edge when the display scale is fractional.
+    for(bool vertical : {false, true}) {
+      for(int offset{wide_strokes ? -1 : 0}; offset >= -1; --offset) {
+        auto const at{[&](int along) {
+          return vertical ? point{x + offset, y + along} : point{x + along, y + offset};
+        }};
+        d.line(at(28), at(72), wide_strokes ? 2 : -1);
+        d.line(at(-28), at(-72), wide_strokes ? 2 : -1);
+      }
     }
   }
   return d.result;

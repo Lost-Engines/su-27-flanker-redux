@@ -2107,6 +2107,10 @@ Redux no longer runs the DOS horizon or widget screenshot-hash checks.
 
 The cockpit is a transparent bitmap layer scaled by the scene's focal length.
 Its panoramic artwork, instruments, mirrors and TV retain native bitmap detail.
+The HUD projects its strokes, boxes, triangles and circular arcs onto that
+same focal plane in solid palette colours at display resolution. The video
+test measures the bank marks, heading pointer, contact boxes, helmet ring
+and all thirteen range arcs.
 Palette index zero remains opaque when drawn; transparency is tracked separately.
 Menus and the tactical map use a centred, proportional 640×480 layout. Redux
 settings and user files use `flanker-redux`, separate from the faithful build.

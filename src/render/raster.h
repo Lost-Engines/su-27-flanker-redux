@@ -52,7 +52,6 @@ public:
     }
   }
   void fill(size_t at, size_t count, uint8_t colour);
-  void blend(size_t at, uint8_t ink, double opacity);
   void copy_span(size_t at, framebuffer const &source, size_t from, size_t count);
   void inherit_backend(framebuffer const &source) {
     backend = source.backend;
