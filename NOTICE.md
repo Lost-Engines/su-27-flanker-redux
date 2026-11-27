@@ -10,6 +10,8 @@ GLFW is distributed under its zlib/libpng licence. Miniaudio offers a choice of
 public-domain dedication and MIT No Attribution; its complete notice is retained.
 Boost.Program_options is distributed under the Boost Software License 1.0.
 
+The terrain code uses VoxelStorm and Armchair Software's vector mathematics library, [VectorStorm](vectorstorm/).
+
 Su-27 Flanker was developed by Eagle Dynamics. The bundled game content comes
 from Squadron Commander's Edition 1.5, including its supplied community bonus
 missions. Original mission briefings and author credits are retained. The resource manifest records the

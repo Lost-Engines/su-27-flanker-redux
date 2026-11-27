@@ -6,6 +6,7 @@
 #include <iterator>
 #include <numeric>
 #include <utility>
+#include "vectorstorm/vector/vector3.h"
 #include "render/clip.h"
 
 namespace flanker {
@@ -33,16 +34,15 @@ model_transform camera_transform(view_context &view, vector3i const position, ba
   }
   // Recover world height from camera coordinates without assuming the rounded
   // fixed-point camera basis is perfectly orthonormal.
-  auto const &x{result.basis[0]};
-  auto const &y{result.basis[1]};
-  auto const &z{result.basis[2]};
-  std::array<double, 3> normal{double(z[1]) * x[2] - double(z[2]) * x[1], double(z[2]) * x[0] - double(z[0]) * x[2], double(z[0]) * x[1] - double(z[1]) * x[0]};
-  double const divisor{(normal[0] * y[0] + normal[1] * y[1] + normal[2] * y[2]) / 16384};
-  view.ground_plane[3] = 0;
-  for(size_t j{0}; j < 3; ++j) {
-    view.ground_plane[j] = normal[j] / divisor;
-    view.ground_plane[3] -= view.ground_plane[j] * result.position[j];
-  }
+  auto const as_double{[](auto const &v) {
+    return vector3d{static_cast<double>(v[0]), static_cast<double>(v[1]), static_cast<double>(v[2])};
+  }};
+  auto const x{as_double(result.basis[0])};
+  auto const y{as_double(result.basis[1])};
+  auto const z{as_double(result.basis[2])};
+  auto const normal{z.cross(x)};
+  auto const up{normal / (normal.dot(y) / 16384)};
+  view.ground_plane = {up.x, up.y, up.z, -up.dot(as_double(result.position))};
   view.shadows = (view.flags & 1) != 0;
   if(view.shadows) {
     basis3s const flatten{{{16384, 0, 0}, {narrow16(-divide(int32_t{light[0]} * 16384, std::max(int{light[1]}, 9502))), 0, narrow16(-divide(int32_t{light[2]} * 16384, std::max(int{light[1]}, 9502)))}, {0, 0, 16384}}};
