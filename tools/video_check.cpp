@@ -106,6 +106,53 @@ void check_effect_ranges(flanker::game_data const &data) {
   }
 }
 
+void check_mirror_aircraft(flanker::game_data const &data, std::filesystem::path const &assets) {
+  using namespace flanker;
+  simulation::mission_runtime run{data, decode_mission(read_file(assets / "mission/t_a2a.mis"))};
+  run.prepare_frame();
+  auto &state{run.presentation_state()};
+  state.put<uint8_t>(0x4645d0, 3);
+  auto scene{run.scene()};
+  auto player{std::ranges::find(scene.actors, 0x481d50U, &actor_view::address)};
+  check(player != scene.actors.end(), "missing player for mirror check");
+
+  std::vector<model_transform> poses;
+  std::vector<int16_t> stores;
+  int16_t aileron{0};
+  auto const compose{player->compose};
+  player->compose = [&](model_transform &pose, std::vector<int16_t> &parameters){
+    compose(pose, parameters);
+    poses.push_back(pose);
+    stores.push_back(parameters.at(25));
+    check(parameters.at(1) == aileron * 4, "mirror froze the control surfaces");
+  };
+  cockpit_renderer cockpit{data};
+  framebuffer frame{1000, 680}; // Expose all three mirrors together.
+  auto const draw{[&]{
+    state.put<int16_t>(0x481b72, aileron);
+    cockpit.draw(frame, run.telemetry(), run.ticks(), 0, 0, &state, &scene);
+  }};
+  draw();
+  aileron = 81;
+  state.put<uint32_t>(player->address + 0x12b + 8 * 6, 0); // Empty station eight (model parameter 25).
+  rotate(player->pose.basis, 0, 1873, data.trigonometry);
+  player->pose.position[0] += 12345;
+  state.set_basis(0x481d81, player->pose.basis);
+  state.set_vector(0x481d93, player->pose.position);
+  draw();
+  check(poses.size() == 4, "only the two side mirrors should draw the player");
+  check(stores[0] != 0 && stores[1] == stores[0] && stores[2] == 0 && stores[3] == 0, "mirror ignored the pylon loadout change");
+  check(poses[0].basis != poses[1].basis, "side mirrors shared the same aircraft pose");
+  for(size_t side{0}; side < 2; ++side) {
+    check(poses[side].basis == poses[side + 2].basis && poses[side].position == poses[side + 2].position,
+      "reflected airframe moved when the aircraft rolled and translated");
+  }
+  auto outside{player->pose};
+  std::vector<int16_t> parameters;
+  compose(outside, parameters);
+  check(outside.basis == player->pose.basis && outside.position == player->pose.position, "mirror pose leaked into the outside view");
+}
+
 void check_tile_ranges(flanker::game_data const &data) {
   using namespace flanker;
   int constexpr tile{0x100000};
@@ -374,6 +421,7 @@ int main(int argc, char **argv) {
     }
   }
 
+  check_mirror_aircraft(data, argv[1]);
   auto scenario{decode_mission(read_file(std::filesystem::path{argv[1]} / "mission/t_freef.mis"))};
   flanker::simulation::mission_runtime run{data, scenario};
   for(int i{0}; i < 8; ++i) {

@@ -1,5 +1,7 @@
 #pragma once
+#include <array>
 #include <map>
+#include <utility>
 #include "flight/player.h"
 #include "render/instruments/hud.h"
 #include "render/mirrors.h"
@@ -18,7 +20,7 @@ public:
   void image(framebuffer &target, indexed_image const &image, instruments::point point) const;
 
 private:
-  std::vector<mirror_geometry> mirrors;
+  std::array<std::pair<uint32_t, mirror_geometry>, 3> mirrors;
   world_scene *live_scene{nullptr};
   double detail_distance{1.0};
   game_data const &data;

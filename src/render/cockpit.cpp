@@ -49,10 +49,35 @@ indexed_image panel(bytes const &raw, game_data const &data, int32_t brightness,
   }
   return remap_image(raw, data.palette, std::span{markers}.first(protected_count), brightness);
 }
+
+// 0x42c920 binds the mirror's saved transform while drawing its world view.
+// The player pose writer reuses that transform and updates the model parameters
+// on every draw, including the control surfaces and attached stores.
+class mirror_aircraft_cache {
+public:
+  mirror_aircraft_cache(address_space &state, uint32_t const widget) : state{state}, valid_flag{widget + 0x143} {
+    state.put(0x4645cc, state.get(valid_flag));
+    state.put<uint32_t>(0x4645c8, widget + 0x147);
+  }
+  mirror_aircraft_cache(mirror_aircraft_cache const &) = delete;
+  mirror_aircraft_cache &operator=(mirror_aircraft_cache const &) = delete;
+  ~mirror_aircraft_cache() {
+    state.put(valid_flag, state.get(0x4645cc));
+    state.put<uint32_t>(0x4645c8, 0);
+  }
+private:
+  address_space &state;
+  uint32_t const valid_flag;
+};
 } // anonymous namespace
 
 cockpit_renderer::cockpit_renderer(game_data const &data, bool const dos_palette)
-  : data{data},
+  : mirrors{{
+      {0x481078, {data.cockpit_resources.at("mirror1.bin"), data.trigonometry}},
+      {0x480f10, {data.cockpit_resources.at("mirror2.bin"), data.trigonometry}},
+      {0x4811e0, {data.cockpit_resources.at("mirror3.bin"), data.trigonometry}},
+    }},
+    data{data},
     dos_palette{dos_palette},
     values{data.image},
     scenery{data},
@@ -67,9 +92,6 @@ cockpit_renderer::cockpit_renderer(game_data const &data, bool const dos_palette
     original_images.emplace(name, data.cockpit_resources.at(name));
   }
   original_images.emplace("htan.img", data.cockpit_resources.at("htan.img"));
-  for(auto const *name : {"mirror1.bin", "mirror2.bin", "mirror3.bin"}) {
-    mirrors.emplace_back(data.cockpit_resources.at(name), data.trigonometry);
-  }
   brightness(16384);
   values.blocks.emplace(0x30010000, bytes(32 * 18));
   values.blocks.emplace(0x30020000, bytes(40));
@@ -367,7 +389,7 @@ void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const 
     model_transform aircraft;
     aircraft.basis = mission ? mission->basis(0x481d81) : p.basis;
     aircraft.position = mission ? mission->vector<int32_t>(0x481d93) : p.position;
-    for(auto const &mirror : mirrors) {
+    for(auto const &[widget, mirror] : mirrors) {
       if(!mirror.visible(target, origin)) {
         continue;
       }
@@ -377,6 +399,10 @@ void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const 
       source.inherit_backend(target);
       source.origin = {narrow16(mirror.width / 2), narrow16(mirror.height / 2)};
       source.clear(8);
+      std::optional<mirror_aircraft_cache> cache;
+      if(mission && scene && mirror.show_aircraft) {
+        cache.emplace(*mission, widget);
+      }
       scenery.draw(reflected, camera, source, true, {}, {}, scene, mirror.show_aircraft ? 0 : 0x481d50);
       mirror.blit(target, source, origin);
     }
