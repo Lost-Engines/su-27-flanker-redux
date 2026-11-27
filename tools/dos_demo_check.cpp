@@ -309,6 +309,12 @@ int main(int const argc, char const *const *const argv) {
         check(ink > 300 && ink < 600, "DOS sun missing from the four-minute cockpit view");
       } else if(now == 5120 || now == 6160) {
         check_display_range(frame, hdd_font, now == 5120 ? "64" : "128");
+      } else if(now == 5255) {
+        auto const &w{run.world()};
+        auto const aircraft{w.find(14)};
+        check(aircraft && w.get(aircraft + 0x83) == -25
+          && w.vector<int32_t>(aircraft + 0x25) == flanker::vector3i{585829, 75073, -1001727},
+          "Su-25 missed the impact which produces the 5:40 debris");
       } else if(now == 5336) {
         auto const &w{run.world()};
         auto const wingman{w.find(2)};
@@ -323,6 +329,36 @@ int main(int const argc, char const *const *const argv) {
           && run.world().find(run.world().get<uint16_t>(sam + 16)) == sam
           && run.world().vector<int32_t>(sam + 0x25) == position,
           "outside camera lost the moving 9M330 before the recorded cut");
+      } else if(now == 5456) {
+        auto const &w{run.world()};
+        auto const &camera{flanker::flight_view_probe::camera(view)};
+        check(sam && flanker::flight_view_probe::subject(view) == sam && camera.get(0x482358) == 1269
+          && camera.vector<int32_t>(0x51aed0 + 0xb3) == flanker::vector3i{520275, 42274, -1024332},
+          "wrong distance or viewpoint along the 9M330 trail");
+        int puffs{0};
+        bool emitting{false};
+        for(auto a{w.get<uint32_t>(0x482450)}; a; a = w.get<uint32_t>(a + 8)) {
+          if(w.get<uint32_t>(a) == 0x45e000 && w.get<uint32_t>(a + 0xb7) == sam) {
+            emitting = w.get<uint8_t>(a + 0xa2) == 6 && w.get(a + 0xab) == 16
+              && w.get<int16_t>(a + 0xbb) == 54 && w.get<int16_t>(a + 0xbd) == 59;
+          }
+          auto const model{data.registry.find(w.get<uint16_t>(a + 0x7f) & 511)};
+          if(model != data.registry.end() && model->second == "expl_05") {
+            auto const position{w.vector<int32_t>(a + 0x25)};
+            puffs += position == flanker::vector3i{605801, 60217, -993311} || position == flanker::vector3i{645333, 83162, -950806};
+          }
+        }
+        check(emitting && puffs == 2, "5:40 view lost its missile trail or either Su-25 smoke puff");
+        for(auto name : {"fd_1", "fd_2", "fd_3", "fd_4"}) {
+          active_model(run, data, name);
+        }
+      } else if(now == 5470) {
+        // This strip touches the left edge and the native clipper doubles
+        // back along it. The actual HD trail crosses this column at y ~1070.
+        framebuffer hd{1920, 1440};
+        view.draw(hd, run);
+        int const width{count_ink(hd, 180, 1000, 181, 1170, 7)};
+        check(width >= 2 && width <= 16, "the clipped 9M330 trail vanished or filled a wedge at the screen edge");
       } else if(now == 5514 || now == 5519) {
         auto const subject{flanker::flight_view_probe::subject(view)};
         auto const &w{run.world()};

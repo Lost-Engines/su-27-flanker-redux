@@ -1,4 +1,5 @@
 #include "explosions.h"
+#include "render/actor_animation.h"
 #include "simulation/detail/ai_vectors.h"
 
 namespace flanker::simulation::detail {
@@ -10,6 +11,7 @@ void explosion_system::explode(uint32_t const source, vector3i &position, uint32
   if(power < 1) {
     return;
   }
+  auto const impact{position};
   int32_t sample{0};
   auto const stationary{[&](int32_t model, vector3i const &p, int32_t duration, int32_t scale = 0){effect({effect_motion::stationary, model, p, {}, duration, 0, scale, 0});}};
   auto const moving{[&](int32_t model, uint32_t actor, vector3s const &velocity, int32_t duration, int32_t drag, int32_t scale = 0){
@@ -136,11 +138,20 @@ void explosion_system::explode(uint32_t const source, vector3i &position, uint32
   if(e.get<uint8_t>(0x482860) & 4) {
     network_area_damage(position, power, radius, kind, static_cast<uint16_t>(identifier));
   }
-  area_damage(position, power, radius, kind, identifier);
+  // September schedules damage from the impact coordinates before placing
+  // the ground flash. Its immediate sweep uses each aircraft's model radius.
+  auto const &centre{e.dos_demo ? impact : position};
+  area_damage(centre, power, radius, kind, identifier);
   record_blast(position, power, radius, e.get(0x462b70));
   auto cursor{e.get<uint32_t>(0x482450)};
-  while(auto const target{e.next_actor(cursor, 0x11000)}) {
-    if(e.get(target + 0x83) > 0 && approximate_distance(ai_difference(e.vector<int32_t>(target + 0x25), position)) < (radius + 10) * 32) {
+  while(auto const target{e.next_actor(cursor, e.dos_demo ? 0x1000 : 0x11000)}) {
+    int extent{10};
+    if(e.dos_demo) {
+      auto const type{actor_class(e, target)};
+      if(type != 0x3005 && type != 0x3006) continue;
+      extent = e.get<int16_t>(0x47e9ac + (e.get<uint32_t>(target + 0x7f) & 511) * 18);
+    }
+    if(e.get(target + 0x83) > 0 && approximate_distance(ai_difference(e.vector<int32_t>(target + 0x25), centre)) < (radius + extent) * 32) {
       hit(target, source == 0x481d50 && target == source ? int16_t{1000} : power);
     }
   }

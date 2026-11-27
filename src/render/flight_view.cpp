@@ -623,7 +623,7 @@ void flight_view::draw_scene(framebuffer &target, flight::player_telemetry const
   world.draw(view, camera, target, true, actors, {}, mission ? &scene : nullptr, camera_mode == flight_camera::cockpit ? subject_address : 0);
   if(camera_mode == flight_camera::cockpit && !unobstructed) {
     if(target.width == 640 && target.height == 480 && !horizontal_fov) {
-      cockpit.draw(target, p, tick, head_x, head_y, mission ? &mission->presentation_state() : nullptr, mission ? &scene : nullptr, view, lighting.direction);
+      cockpit.draw(target, p, tick, head_x, head_y, mission ? &mission->presentation_state() : nullptr, mission ? &scene : nullptr, view, lighting.direction, &target);
     } else {
       // The panoramic artwork and its HUD share the original projection. Scale
       // both by focal length, so changing FOV also keeps the sight aligned.
@@ -634,7 +634,7 @@ void flight_view::draw_scene(framebuffer &target, flight::player_telemetry const
       overlay.inherit_backend(target);
       overlay.coverage.resize(overlay.pixels.size());
       overlay.clear(0);
-      cockpit.draw(overlay, p, tick, head_x, head_y, mission ? &mission->presentation_state() : nullptr, mission ? &scene : nullptr, view, lighting.direction);
+      cockpit.draw(overlay, p, tick, head_x, head_y, mission ? &mission->presentation_state() : nullptr, mission ? &scene : nullptr, view, lighting.direction, &target, scale);
       target.composite(overlay, scale);
     }
   }

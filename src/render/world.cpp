@@ -917,13 +917,16 @@ void world_renderer::actor(actor_view const &a, view_context const &view, model_
     return;
   }
   auto const &p{*projection};
+  bool const effect{a.type == 0x3007 || a.type == 0x300f || a.type == 0x3010 || a.type == 0x3016};
   if(p.kind != actor_drawing::model) {
     marks({p.point}, p.depth, p.colour, p.kind == actor_drawing::sprite ? 0x465868 : 0);
+    queue.back().effect = effect;
     return;
   }
   queued_item item;
   item.depth = p.depth;
   item.model = a.model;
+  item.effect = effect;
   item.transform = p.transform;
   item.distance = p.distance;
   item.parameters = a.parameters;
@@ -984,10 +987,14 @@ void world_renderer::draw(view_context view, model_transform const &camera, fram
   for(size_t i{0}; i < indices.size(); ++i) {
     indices[i] = binary_view{raw_indices}.read<uint16_t>(i * 2);
   }
-  for(auto &trail : trails) {
-    for(auto &p : render_trail(trail, renderer.view, camera, colours, indices).polygons) {
+  double const trail_width{std::max(1., std::min(target.width / 640., target.height / 480.))};
+  auto const draw_trail{[&](smoke_trail &trail){
+    for(auto &p : render_trail(trail, renderer.view, camera, colours, indices, trail_width).polygons) {
       polygon(std::move(p.points), p.depth, 2, p.colour, 255, 255, static_cast<uint16_t>(p.pattern));
     }
+  }};
+  for(auto &trail : trails) {
+    draw_trail(trail);
   }
   if(scene && !terrain_only) {
     for(auto &item : scene->late) {
@@ -998,9 +1005,7 @@ void world_renderer::draw(view_context view, model_transform const &camera, fram
             actor(value, renderer.view, camera);
           }
         } else if constexpr(std::is_same_v<type, trail_view>) {
-          for(auto &p : render_trail(value.value, renderer.view, camera, colours, indices).polygons) {
-            polygon(std::move(p.points), p.depth, 2, p.colour, 255, 255, static_cast<uint16_t>(p.pattern));
-          }
+          draw_trail(value.value);
           if(value.commit) {
             value.commit(value.value);
           }
@@ -1051,12 +1056,18 @@ void world_renderer::draw(view_context view, model_transform const &camera, fram
   sort(0, static_cast<ptrdiff_t>(order.size()) - 1);
   for(auto const index : order) {
     auto &item{queue[index]};
+    auto const first{renderer.commands.size()};
     if(item.model != 0) {
       renderer.flags = 1;
       renderer.distance_key = static_cast<uint16_t>(item.distance);
       renderer.draw(data.registry.at(item.model), item.transform, item.parameters, 0, true);
     } else {
       renderer.commands.insert(renderer.commands.end(), std::make_move_iterator(item.commands.begin()), std::make_move_iterator(item.commands.end()));
+    }
+    if(item.effect && trail_width > 1) {
+      for(auto &c : std::span{renderer.commands}.subspan(first)) {
+        c.mark_scale = static_cast<int>(std::lround(trail_width));
+      }
     }
   }
   random_state = renderer.random_state();

@@ -65,6 +65,35 @@ void check_fullscreen_shortcut(flanker::window &display) {
   }
 }
 
+void check_effect_strokes(flanker::game_data const &data, flanker::opengl_scene &renderer) {
+  flanker::framebuffer flat{128, 96}, smooth{128, 96};
+  flat.scene_palette = smooth.scene_palette = data.palette;
+  std::array<flanker::draw_command, 2> marks;
+  marks[0].kind = flanker::drawing_kind::line;
+  marks[0].points = {{-32, -16}, {0, -16}, {0, 8}};
+  marks[1].kind = flanker::drawing_kind::point;
+  marks[1].points = {{24, 8}};
+  for(auto &mark : marks) {
+    mark.mark_scale = 3;
+    mark.colour = 15;
+  }
+  flat.draw(marks);
+  renderer.draw(smooth, marks);
+  auto const &c{data.palette[15]};
+  auto const ink{rgba(c.red, c.green, c.blue)};
+  for(auto const &pixels : {flat.rgba(data.palette), smooth.rgba(data.palette)}) {
+    for(int y{29}; y <= 35; ++y) {
+      check((pixels[y * 128 + 46] == ink) == (y >= 31 && y <= 33), "HD effect line lost its three-pixel footprint");
+    }
+    check(pixels[44 * 128 + 48] != ink, "open effect streak acquired a closing edge");
+    int dots{0};
+    for(int y{53}; y <= 59; ++y) {
+      for(int x{85}; x <= 91; ++x) dots += pixels[y * 128 + x] == ink;
+    }
+    check(dots == 9, "HD effect point lost its three-pixel footprint");
+  }
+}
+
 void check_tarantul_railings(flanker::game_data const &data, flanker::opengl_scene &renderer) {
   flanker::view_context view;
   view.smooth = true;
@@ -386,6 +415,7 @@ int main(int argc, char const *const *argv) {
     if(argc > 1) {
       auto const directory{std::filesystem::path{argv[1]}};
       game_data data{directory};
+      check_effect_strokes(data, renderer);
       check_tarantul_railings(data, renderer);
       check_demo_terrain(data, directory, renderer);
       data.select_terrain(false, true);

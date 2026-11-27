@@ -255,7 +255,12 @@ void camera_state::outside_key(uint32_t const c, int const key) {
   int const cp{-sine(pitch + 4096, data.trigonometry)};
   vector3s const direction{narrow16(sine(yaw + 4096, data.trigonometry) * cp >> 14), narrow16(-sine(pitch, data.trigonometry)), narrow16(sine(yaw, data.trigonometry) * cp >> 14)};
   set_vector(0x482348, direction);
-  auto const model{u(p + 0x7f)};
+  auto model{u(p + 0x7f)};
+  // The DOS external camera takes the projectile's radius before its model
+  // changes to the expiry flash. Replay can deliver that cut after the swap.
+  if(data.uses_dos_demo_assets() && model == 73 && actor_class(p) == 0x3007) {
+    model = u(u(p + 0xc6) + 35);
+  }
   int const size{h(0x47e9ac + model * 18)};
   for(;;) {
     int span{h(c + 12) * size};

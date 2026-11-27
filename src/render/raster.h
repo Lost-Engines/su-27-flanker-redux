@@ -52,6 +52,7 @@ public:
     }
   }
   void fill(size_t at, size_t count, uint8_t colour);
+  void blend(size_t at, uint8_t ink, double opacity);
   void copy_span(size_t at, framebuffer const &source, size_t from, size_t count);
   void inherit_backend(framebuffer const &source) {
     backend = source.backend;
@@ -70,13 +71,10 @@ public:
     return std::max(1, std::min(width / 640, height / 480));
   }
   template<typename Segment>
-  void mesh_outline(std::span<point2s const> points, Segment segment) const {
-    if(points.empty()) {
-      return;
-    }
-    auto previous{points.back()};
-    int const size{mesh_pixel_size()};
-    for(auto p : points) {
+  static void stroke_segments(std::span<point2s const> points, bool closed, int size, Segment segment) {
+    if(points.empty()) return;
+    auto previous{closed ? points.back() : points.front()};
+    for(auto p : points.subspan(closed ? 0 : 1)) {
       // Offset perpendicular to the dominant axis so the wires keep their
       // width through a bend and both renderers close the same perimeter.
       size_t const axis{std::abs(p[0] - previous[0]) >= std::abs(p[1] - previous[1]) ? 1U : 0U};
@@ -90,9 +88,9 @@ public:
     }
   }
   void line(point2s a, point2s b, uint8_t colour);
-  void bitmap(std::span<uint8_t const> record, point2s point, uint8_t colour);
+  void bitmap(std::span<uint8_t const> record, point2s point, uint8_t colour, int scale = 1);
   void image(indexed_image const &source, std::array<int, 2> position);
-  void point(point2s point, uint8_t colour);
+  void point(point2s point, uint8_t colour, int size = 1);
   void save_ppm(std::filesystem::path const &path, std::array<rgb, 256> const &palette) const;
   void save_indices(std::filesystem::path const &path) const;
   std::vector<uint32_t> rgba(std::array<rgb, 256> const &palette) const;
@@ -103,6 +101,7 @@ public:
   point2s origin{320, 240};
   bytes pixels;
 private:
+  void stamp(int x, int y, int size, uint8_t colour);
   void mark_span(size_t at, size_t count);
   bytes shadow_receivers;
   shadow_layer active_shadow{shadow_layer::none};

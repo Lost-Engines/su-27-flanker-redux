@@ -88,6 +88,7 @@ struct draw_command {
   uint8_t background{0};
   uint8_t mode{0};
   bool closed{false};
+  int mark_scale{1}; // Display pixels per authored pixel for effect lines, dots and sprites.
   std::array<uint8_t, 16> pattern{};
   indexed_image const *image{nullptr};
   std::vector<vector3s> ground_marks;

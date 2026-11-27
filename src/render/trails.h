@@ -3,6 +3,8 @@
 
 namespace flanker {
 
+constexpr int trail_history_size(bool dos_demo) { return dos_demo ? 60 : 40; }
+
 struct smoke_trail {
   vector3i position{};
   uint8_t flags{0};
@@ -13,7 +15,8 @@ struct smoke_trail {
   int32_t age_offset{0};
   int16_t first{0};
   int16_t last{0};
-  std::array<vector3s, 40> history{};
+  int history_size{trail_history_size(false)};
+  std::array<vector3s, trail_history_size(true)> history{};
 };
 
 struct trail_polygon {
@@ -29,6 +32,6 @@ struct trail_drawing {
 };
 
 trail_drawing render_trail(smoke_trail &trail, view_context const &view,
-  model_transform const &camera, materials const &colours, std::array<uint16_t, 4> const &indices);
+  model_transform const &camera, materials const &colours, std::array<uint16_t, 4> const &indices, double minimum_width = 0);
 
 } // namespace flanker

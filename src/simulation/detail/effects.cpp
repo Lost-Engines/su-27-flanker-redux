@@ -1,4 +1,5 @@
 #include "effects.h"
+#include "render/trails.h"
 #include "simulation/detail/ai_vectors.h"
 #include "simulation/detail/aircraft.h"
 
@@ -196,8 +197,8 @@ void trail_actor::initialise(uint32_t const parent, uint8_t const colour, uint8_
     }
     e.set_vector(a + 0xa5, p);
   }
-  put<int16_t>(0xbb, 39);
-  put<int16_t>(0xbd, 39);
+  put<int16_t>(0xbb, trail_history_size(e.dos_demo) - 1);
+  put<int16_t>(0xbd, trail_history_size(e.dos_demo) - 1);
   put<uint32_t>(0x87, 0xa000);
   put(0xab, 65534);
   put(0xaf, 0);
@@ -222,7 +223,8 @@ void trail_actor::rebase() {
   }
   auto const first{get<int16_t>(0xbb)};
   auto const end{get<int16_t>(0xbd)};
-  if(first < 0 || first > 39 || end < 0 || end > 39) {
+  int const count{trail_history_size(e.dos_demo)};
+  if(first < 0 || first >= count || end < 0 || end >= count) {
     throw format_error{"trail history index outside ring"};
   }
   for(int32_t index{first}; index < end; ++index) {
@@ -249,37 +251,42 @@ int32_t trail_actor::tick() {
     put(0xaf, int64_t{get(0xaf)} + 1);
     return get<uint32_t>(0xaf) > 239;
   }
+  // September increments a word at 0x268dc. The initial 0xfffe counts
+  // through zero and the motor trail subsequently reaches its 112-tick limit.
+  int64_t const next{int64_t{get(0xab)} + 1};
+  int64_t const active{e.dos_demo ? static_cast<uint16_t>(next) : next};
   if((get<uint8_t>(0xa2) & 1) && e.get<uint32_t>(parent) == 0x45e4b0) {
-    if(e.get<int16_t>(e.get<uint32_t>(parent + 0xca) + 4) < 1) {
+    if(e.get<int16_t>(e.get<uint32_t>(parent + 0xca) + 4) < (e.dos_demo ? 0 : 1)) {
       if(get(0xab) == 65534) {
         rebase();
         return 0;
       }
       e.reference(a + 0xb7, 0);
-      put(0xab, int64_t{get(0xab)} + 1);
+      put(0xab, active);
       return 0;
     }
     if(get(0xab) == 112) {
       e.reference(a + 0xb7, 0);
-      put(0xab, int64_t{get(0xab)} + 1);
+      put(0xab, active);
       return 0;
     }
   }
-  put(0xab, int64_t{get(0xab)} + 1);
+  put(0xab, active);
+  int const last_slot{trail_history_size(e.dos_demo) - 1};
   if(!(get(0xab) & 3)) {
     if(!get<int16_t>(0xbb)) {
       rebase();
-      put<int16_t>(0xbb, 39);
+      put<int16_t>(0xbb, last_slot);
     } else {
       put<int16_t>(0xbb, get<int16_t>(0xbb) - 1);
     }
     if(get<int16_t>(0xbb) == get<int16_t>(0xbd)) {
       auto const end{get<int16_t>(0xbd) - 1};
-      put<int16_t>(0xbd, end < 0 ? 39 : end);
+      put<int16_t>(0xbd, end < 0 ? last_slot : end);
     }
   }
   auto const index{get<int16_t>(0xbb)};
-  if(index < 0 || index > 39) {
+  if(index < 0 || index > last_slot) {
     throw format_error{"trail history index outside ring"};
   }
   auto const p{a + 0xbf + static_cast<uint32_t>(index) * 6};
@@ -301,7 +308,8 @@ int32_t trail_actor::tick() {
       point[i] = narrow16(point[i] + (velocity[i] >> 3) + narrow16(narrow32(sum) >> 14));
     }
     e.set_vector(p, point);
-    if(e.get(parent + 0x91) < 10 || e.get(parent + 0x91) > 660) {
+    auto const speed{e.get(parent + 0x91)};
+    if(speed < 10 || (!e.dos_demo && speed > 660)) {
       e.reference(a + 0xb7, 0);
       for(auto address : {0x4621a0U, 0x4621a4U}) {
         if(e.get<uint32_t>(address) == a) {

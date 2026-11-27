@@ -2,6 +2,7 @@
 #include <cmath>
 #include <iostream>
 #include <numbers>
+#include <ranges>
 #include <set>
 #include "render/flight_view.h"
 #include "render/geometry.h"
@@ -81,6 +82,28 @@ void check_effect_ranges(flanker::game_data const &data) {
   auto const near_strip{strip(32000)};
   auto const near_plume{discs(16000, 128)};
   check(!near_strip.empty() && !near_plume.empty(), "empty near smoke fixture");
+  for(int scale : {1, 3}) {
+    auto sight{view};
+    perspective(sight, {narrow16(640 * scale), narrow16(480 * scale)});
+    auto thin{trail};
+    thin.age = 0;
+    thin.width_shift = 4;
+    thin.position[2] = 160000;
+    auto const strip_at_width{[&](double width){
+      return render_trail(thin, sight, camera, colours, {0, 1, 3, 2}, width).polygons.at(0);
+    }};
+    auto raw{strip_at_width(0)}, stroke{strip_at_width(scale)};
+    auto const height{[](auto const &p){
+      auto const [lo, hi]{std::ranges::minmax(p.points | std::views::transform([](point2s q){return q[1];}))};
+      return hi - lo;
+    }};
+    check(height(raw) == 0 && height(stroke) == scale && stroke.pattern == raw.pattern && stroke.depth == raw.depth,
+      "a distant smoke strip lost its reference-pixel footprint or fade");
+    thin.position[2] = 32000;
+    thin.age = 112;
+    thin.width_shift = 0;
+    check(strip_at_width(0).points == strip_at_width(scale).points, "nearby smoke was inflated by the distant width floor");
+  }
   for(double range : {0.25, 1., 2.5, 6., 16.}) {
     view.detail_distance = range;
     int const trail_edge{static_cast<int>(262144 * range)};
@@ -549,6 +572,8 @@ int main(int argc, char **argv) {
     flight.detail_distance = multiplier;
     output.resize(1280, 720);
     flight.draw(output, run);
+    check(std::ranges::count(output.colour_coverage, uint8_t{1}) > 0,
+      "the flat scene did not receive display-resolution antialiased HUD strokes");
     if(argc == 3) {
       output.save_ppm(std::filesystem::path{argv[2]} / ("detail-" + std::to_string(int(multiplier)) + "x.ppm"), flight.palette());
     }

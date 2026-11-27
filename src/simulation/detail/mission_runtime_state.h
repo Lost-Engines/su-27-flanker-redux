@@ -24,6 +24,7 @@
 namespace flanker::simulation {
 
 struct mission_runtime::implementation {
+  static constexpr uint32_t dos_scenery_blast_task{0x2059dc};
   implementation(game_data const &data, mission const &scenario, flight::controls &input, bool replay, uint8_t detail, std::optional<mission_network> online = {});
   game_data const &data;
   mission scenario;

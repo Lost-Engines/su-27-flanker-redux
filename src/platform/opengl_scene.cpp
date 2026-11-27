@@ -251,7 +251,7 @@ void opengl_scene::draw(framebuffer &target, std::span<draw_command const> comma
       }
       current_shadow = shadow;
     }
-    if(c.mesh) {
+    if(c.mesh || (c.kind == drawing_kind::line && c.mark_scale > 1)) {
       if(c.kind == drawing_kind::fill) {
         auto const &spans{samples.mesh_spans.at(mesh_index++)};
         if(spans.empty()) {
@@ -270,7 +270,7 @@ void opengl_scene::draw(framebuffer &target, std::span<draw_command const> comma
       } else {
         pipeline(false);
         glBegin(GL_LINES);
-        target.mesh_outline(c.points, [&](point2s a, point2s b){
+        target.stroke_segments(c.points, c.closed, c.mesh ? target.mesh_pixel_size() : c.mark_scale, [&](point2s a, point2s b){
           pixel(a[0] + target.origin[0], a[1] + target.origin[1], c.colour);
           pixel(b[0] + target.origin[0], b[1] + target.origin[1], c.colour);
         });

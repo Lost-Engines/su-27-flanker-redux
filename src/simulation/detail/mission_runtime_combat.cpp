@@ -66,7 +66,19 @@ void mission_runtime::implementation::connect_combat() {
     record(runtime_event::kind::blast, {p[0], p[1], p[2], power, radius, tick});
   };
   explosions.direct_damage = [this](uint32_t a, int16_t power, int16_t source){damage.direct(a, power, static_cast<uint16_t>(source));};
-  explosions.area_damage = [this](auto const &p, int16_t power, int16_t radius, int16_t kind, int16_t source){damage.area(p, power, radius, kind, static_cast<uint16_t>(source));};
+  explosions.area_damage = [this](auto const &p, int16_t power, int16_t radius, int16_t kind, int16_t source){
+    if(!e.dos_demo) {
+      damage.area(p, power, radius, kind, static_cast<uint16_t>(source));
+      return;
+    }
+    // 0x14ca5 copies the blast position before scheduling the scenery sweep.
+    auto const task{make_task(dos_scenery_blast_task, 32, 8)};
+    e.set_vector(task + 12, p);
+    e.put<int16_t>(task + 24, power);
+    e.put<int16_t>(task + 26, radius);
+    e.put<int16_t>(task + 28, kind);
+    e.put<uint16_t>(task + 30, source);
+  };
   destruction.persist = [this](auto const &descriptor){
     auto const p{e.allocate(25)};
     for(uint32_t j{0}; j < descriptor.size(); ++j) {

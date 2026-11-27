@@ -135,6 +135,7 @@ add_library(flanker_core
   src/render/detail/special_views.cpp
   src/render/tactical_map.cpp src/render/tactical_map.h
   src/render/cockpit.cpp src/render/cockpit.h
+  src/render/cockpit_hud.cpp
   src/render/mirrors.cpp src/render/mirrors.h
   src/render/instruments/gauges.cpp src/render/instruments/gauges.h
   src/render/instruments/overlays.cpp src/render/instruments/overlays.h

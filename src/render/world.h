@@ -38,6 +38,7 @@ private:
     uint16_t model{0};
     model_transform transform;
     int16_t distance{0};
+    bool effect{false};
     std::vector<int16_t> parameters;
   };
   void actor(actor_view const &actor, view_context const &view, model_transform const &camera);

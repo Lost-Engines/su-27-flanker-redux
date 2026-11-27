@@ -19,7 +19,7 @@ std::optional<opengl_polygon> prepare_opengl_polygon(draw_command const &command
 struct opengl_marks {
   std::vector<std::array<int32_t, 2>> points;
   bool line{false};
-  uint8_t point_size{1};
+  int point_size{1};
 };
 // Scene outlines, distant points and bitmap substitutes at 0x43ec1d/0x43f421/0x43eea3.
 std::optional<opengl_marks> prepare_opengl_marks(draw_command const &command, int width, int height, point2s origin);

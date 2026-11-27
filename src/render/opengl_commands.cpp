@@ -71,7 +71,7 @@ std::optional<opengl_polygon> prepare_opengl_polygon(draw_command const &c, int 
 std::optional<opengl_marks> prepare_opengl_marks(draw_command const &c, int width, int height, point2s origin) {
   opengl_marks out;
   out.line = c.kind == drawing_kind::line;
-  out.point_size = c.kind == drawing_kind::sprite ? 2 : 1;
+  out.point_size = (c.kind == drawing_kind::sprite ? 2 : 1) * c.mark_scale;
   if(out.line) {
     auto const outside{[&](size_t axis, int bound, bool less){
       return std::ranges::all_of(c.points, [&](point2s p){return less ? p[axis] < bound : p[axis] > bound;});

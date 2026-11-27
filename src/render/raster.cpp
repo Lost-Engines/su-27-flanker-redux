@@ -175,6 +175,28 @@ void framebuffer::fit(framebuffer const &source) {
   composite(source, std::min(double(width) / source.width, double(height) / source.height));
 }
 
+void framebuffer::blend(size_t const at, uint8_t const ink, double const opacity) {
+  if(opacity <= 0) return;
+  if(opacity >= 1) {
+    write(at, ink);
+    return;
+  }
+  if(colour_coverage.empty()) {
+    colour_pixels.resize(pixels.size());
+    colour_coverage.resize(pixels.size());
+  }
+  auto const &base{scene_palette[pixels[at]]};
+  auto channels{colour_coverage[at] ? std::bit_cast<std::array<uint8_t, 4>>(colour_pixels[at])
+                                    : std::array<uint8_t, 4>{base.red, base.green, base.blue, 255}};
+  auto const &colour{scene_palette[ink]};
+  auto const mix{[opacity](uint8_t a, uint8_t b){return static_cast<uint8_t>(std::lround(std::lerp(double(a), double(b), opacity)));}};
+  channels = {mix(channels[0], colour.red), mix(channels[1], colour.green), mix(channels[2], colour.blue), 255};
+  if(opacity >= .5) write(at, ink);
+  if(!coverage.empty()) coverage[at] = 1;
+  colour_pixels[at] = std::bit_cast<uint32_t>(channels);
+  colour_coverage[at] = 1;
+}
+
 void framebuffer::tint_colours(int32_t strength, std::array<int32_t, 3> const &colour) {
   if(!strength) {
     return;
@@ -469,40 +491,45 @@ void framebuffer::line(point2s a, point2s b, uint8_t const colour) {
   }
 }
 
-void framebuffer::bitmap(std::span<uint8_t const> const record, point2s const point, uint8_t const colour) {
+void framebuffer::bitmap(std::span<uint8_t const> const record, point2s const point, uint8_t const colour, int const scale) {
   binary_view const data{record, "bitmap"};
   auto const w{data.read<uint16_t>(0)};
   auto const hf{data.read<uint16_t>(2)};
   auto const row_bytes{data.read<uint16_t>(8)};
   int const h{hf & 32767};
-  int const x0{narrow16(point[0] + origin[0] - data.read<int16_t>(4))};
-  int const y0{narrow16(point[1] + origin[1] - data.read<int16_t>(6))};
+  int const x0{narrow16(point[0] + origin[0] - data.read<int16_t>(4) * scale) - scale / 2};
+  int const y0{narrow16(point[1] + origin[1] - data.read<int16_t>(6) * scale) - scale / 2};
   data.range(10, static_cast<size_t>(h) * row_bytes);
   data.require(row_bytes * 8 >= w, "short bitmap row");
   for(int row{0}; row < h; ++row) {
-    int const y{y0 + row};
-    if(y < 0 || y >= height) {
+    int const y{y0 + row * scale};
+    if(y + scale <= 0 || y >= height) {
       continue;
     }
     for(int column{0}; column < w; ++column) {
-      int const x{x0 + column};
-      if(x < 0 || x >= width) {
-        continue;
-      }
+      int const x{x0 + column * scale};
       int const bit{(hf & 32768) ? column & 7 : 7 - (column & 7)};
       if(record[static_cast<size_t>(10 + row * row_bytes + column / 8)] & (1 << bit)) {
-        write(static_cast<size_t>(y * width + x), colour);
+        stamp(x, y, scale, colour);
       }
     }
   }
 }
 
-void framebuffer::point(point2s const point, uint8_t const colour) {
-  int const x{point[0] + origin[0]};
-  int const y{point[1] + origin[1]};
-  if(x >= 0 && x < width && y >= 0 && y < height) {
-    write(static_cast<size_t>(y * width + x), colour);
+void framebuffer::stamp(int x, int y, int size, uint8_t colour) {
+  if(size == 1) {
+    if(x >= 0 && x < width && y >= 0 && y < height) write(static_cast<size_t>(y * width + x), colour);
+    return;
   }
+  int const left{std::max(0, x)}, right{std::min(width, x + size)};
+  if(left >= right) return;
+  for(int row{std::max(0, y)}; row < std::min(height, y + size); ++row) {
+    fill(static_cast<size_t>(row * width + left), static_cast<size_t>(right - left), colour);
+  }
+}
+
+void framebuffer::point(point2s const point, uint8_t const colour, int const size) {
+  stamp(point[0] + origin[0] - size / 2, point[1] + origin[1] - size / 2, size, colour);
 }
 
 void framebuffer::image(indexed_image const &source, std::array<int, 2> const position) {
@@ -572,20 +599,12 @@ void framebuffer::draw(std::span<draw_command const> const commands, scene_sampl
       polygon(command, samples && command.mesh ? &samples->mesh_spans.emplace_back() : nullptr);
       break;
     case drawing_kind::line:
-      if(command.mesh) {
-        mesh_outline(command.points, [&](point2s a, point2s b){line(a, b, command.colour);});
-        break;
-      }
-      for(size_t i{1}; i < command.points.size(); ++i) {
-        line(command.points[i - 1], command.points[i], command.colour);
-      }
-      if(command.closed && !command.points.empty()) {
-        line(command.points.back(), command.points.front(), command.colour);
-      }
+      stroke_segments(command.points, command.closed, command.mesh ? mesh_pixel_size() : command.mark_scale,
+        [&](point2s a, point2s b){line(a, b, command.colour);});
       break;
     case drawing_kind::sprite:
       for(auto const &p : command.points) {
-        bitmap(command.pattern, p, command.colour);
+        bitmap(command.pattern, p, command.colour, command.mark_scale);
       }
       break;
     case drawing_kind::ground_detail:
@@ -606,7 +625,7 @@ void framebuffer::draw(std::span<draw_command const> const commands, scene_sampl
       break;
     case drawing_kind::point:
       for(auto const &p : command.points) {
-        point(p, command.colour);
+        point(p, command.colour, command.mark_scale);
       }
       break;
     }

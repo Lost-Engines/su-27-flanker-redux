@@ -264,7 +264,7 @@ void cockpit_renderer::commands(framebuffer &target, std::span<command const> co
   }
 }
 
-void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const &p, int32_t const tick, int const head_x, int const head_y, address_space *mission, world_scene *scene, view_context const &view, vector3s const light) {
+void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const &p, int32_t const tick, int const head_x, int const head_y, address_space *mission, world_scene *scene, view_context const &view, vector3s const light, framebuffer *hud_display, double const scale) {
   live_scene = scene;
   detail_distance = view.detail_distance;
   values.put(0x462b70, tick);
@@ -377,10 +377,25 @@ void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const 
     commands(target, list, at);
   }};
   auto const calibrated{[&](point position, rectangle clip, dial_definition definition){widget(dial(definition, values, data.trigonometry), position, clip);}};
-  commands(target, hud(data.cockpit_resources.at("hsu27hud.dat"), data.cockpit_resources.at("hrdist.dat"), values, data.trigonometry, atans, {1, 2}), {319 + origin[0], 176 + origin[1]});
+  auto const flush_panel{[&]{
+    if(hud_display && hud_display != &target) {
+      hud_display->composite(target, scale);
+      target.clear(0);
+    }
+  }};
+  auto const sight{[&](std::vector<command> list, point at){
+    if(!hud_display) {
+      commands(target, list, at);
+      return;
+    }
+    for(auto &c : list) c.colour = cockpit_ink(c.colour, dos_palette);
+    hud_commands(*hud_display, scale, {at[0] - target.width / 2, at[1] - target.height / 2}, list);
+  }};
+  flush_panel();
+  sight(hud(data.cockpit_resources.at("hsu27hud.dat"), data.cockpit_resources.at("hrdist.dat"), values, data.trigonometry, atans, {1, 2}), {319 + origin[0], 176 + origin[1]});
   values.put<int16_t>(0x47e2a2, -head_x);
   values.put<int16_t>(0x47e2a4, head_y);
-  commands(target, mini_hud(values, data.trigonometry), offset);
+  sight(mini_hud(values, data.trigonometry), offset);
   widget(view_direction(values), {575, 68}, {-18, -6, 18, 6}, true);
   scenery.terrain_only = false;
   scenery.material_selector(0x47bac8);
@@ -456,7 +471,11 @@ void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const 
       }
     }
   }
-  commands(target, helmet_cue(values), origin);
+  auto helmet{helmet_cue(values)};
+  if(!helmet.empty()) {
+    flush_panel();
+    sight(std::move(helmet), origin);
+  }
   if(mission) {
     // Preserve feedback from native instrument routines without overwriting actor
     // changes made while the TV view was rendered.

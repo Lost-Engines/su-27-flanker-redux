@@ -316,6 +316,9 @@ int32_t mission_runtime::implementation::expire_contacts(uint32_t const country)
 }
 uint32_t mission_runtime::implementation::run_task(uint32_t const task) {
   switch(e.get<uint32_t>(task)) {
+  case dos_scenery_blast_task:
+    damage.area(e.vector<int32_t>(task + 12), e.get<int16_t>(task + 24), e.get<int16_t>(task + 26), e.get<int16_t>(task + 28), e.get<uint16_t>(task + 30));
+    return 0;
   case 0x45e5b0:
     return static_cast<uint32_t>(spawner.spawn(task));
   case 0x45e5a0:

@@ -310,6 +310,12 @@ void ai_aircraft::handle_event(actor_event const &event) {
   int32_t const gear_height{e.get(definition + 0x3b)};
   int32_t const code{event.code};
   if(get<uint8_t>(0x17b) & 2) {
+    // DOS 0x38571 forwards the warning to the formation leader and returns.
+    // The later handler also lets a wingman respond to a missile warning.
+    if(e.dos_demo && (code == 1 || code == 6 || code == 7 || code == 8)) {
+      e.dispatch_event(head, event);
+      return;
+    }
     if(code == 1 || code == 6 || code == 8 || code == 18) {
       if(get(0x29) > gear_height) {
         e.dispatch_event(head, event);

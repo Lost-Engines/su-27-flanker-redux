@@ -47,7 +47,8 @@ world_scene mission_runtime::scene() {
       v.age_offset = e.get(a + 0xb3);
       v.first = e.get<int16_t>(a + 0xbb);
       v.last = e.get<int16_t>(a + 0xbd);
-      for(uint32_t j{0}; j < 40; ++j) {
+      v.history_size = trail_history_size(e.dos_demo);
+      for(uint32_t j{0}; j < static_cast<uint32_t>(v.history_size); ++j) {
         v.history[j] = e.vector(a + 0xbf + j * 6);
       }
       trail.commit = [this, a](smoke_trail const &v){state->e.put<int16_t>(a + 0xbd, v.last);};
