@@ -1,5 +1,7 @@
 #pragma once
+#include <string>
 #include <boost/program_options.hpp>
+#include "render/video.h"
 
 namespace flanker {
 
@@ -18,6 +20,12 @@ inline void parse_command_line(int argc, char const *const *argv, boost::program
     // Notify only this explicit option, so defaults cannot reset an earlier switch.
     cli.find(option.string_key, false).semantic()->notify(values.at(option.string_key).value());
   }
+}
+
+inline void add_damage_fragment_option(boost::program_options::options_description &cli, int &multiplier) {
+  cli.add_options()("damage-fragment-multiplier", boost::program_options::value<std::string>()->value_name("N")
+    ->notifier([&multiplier](std::string const &value){multiplier = parse_damage_fragment_multiplier(value);}),
+    "Small debris per impact chip or wreckage piece, 0..64 (default 4)");
 }
 
 } // namespace flanker
