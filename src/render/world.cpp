@@ -930,6 +930,7 @@ void world_renderer::actor(actor_view const &a, view_context const &view, model_
   item.transform = p.transform;
   item.distance = p.distance;
   item.parameters = a.parameters;
+  item.random_seed = a.random_seed;
   if(a.compose) {
     a.compose(item.transform, item.parameters);
   }
@@ -1001,7 +1002,7 @@ void world_renderer::draw(view_context view, model_transform const &camera, fram
       std::visit([&](auto &value){
         using type = std::decay_t<decltype(value)>;
         if constexpr(std::is_same_v<type, actor_view>) {
-          if(value.address != hidden_actor) {
+          if(!hidden_actor || value.address != hidden_actor) {
             actor(value, renderer.view, camera);
           }
         } else if constexpr(std::is_same_v<type, trail_view>) {
@@ -1060,7 +1061,10 @@ void world_renderer::draw(view_context view, model_transform const &camera, fram
     if(item.model != 0) {
       renderer.flags = 1;
       renderer.distance_key = static_cast<uint16_t>(item.distance);
+      auto const scene_seed{renderer.random_state()};
+      if(item.random_seed) renderer.random_state(*item.random_seed);
       renderer.draw(data.registry.at(item.model), item.transform, item.parameters, 0, true);
+      if(item.random_seed) renderer.random_state(scene_seed);
     } else {
       renderer.commands.insert(renderer.commands.end(), std::make_move_iterator(item.commands.begin()), std::make_move_iterator(item.commands.end()));
     }

@@ -26,6 +26,7 @@ constexpr int refresh_numerator{9801}, refresh_denominator{140}, sample_rate{110
 
 struct capture_options {
   flanker::point2s size{640, 480};
+  int fragment_multiplier{flanker::default_damage_fragment_multiplier};
   char const *audio_file{};
   bool complete{};
 };
@@ -35,6 +36,8 @@ capture_options options(int argc, char const *const *argv) {
     std::string_view const arg{argv[i]};
     if(arg == "--complete") {
       result.complete = true;
+    } else if(arg == "--damage-fragment-multiplier" && i + 1 < argc) {
+      result.fragment_multiplier = flanker::parse_damage_fragment_multiplier(argv[++i]);
     } else if(arg == "--resolution" && i + 1 < argc) {
       auto const size{flanker::parse_resolution(argv[++i])};
       if(!size) {
@@ -93,21 +96,21 @@ private:
 int main(int const argc, char const *const *const argv) {
   try {
     if(argc < 3) {
-      throw std::invalid_argument{"usage: flanker_render_dos_demo ASSETS FRAME_STEPS.txt [--resolution WIDTHxHEIGHT] [--audio-u8 FILE] [--complete] | ASSETS --print-settings | ASSETS --print-detail-distance"};
+      throw std::invalid_argument{"usage: flanker_render_dos_demo ASSETS FRAME_STEPS.txt [--resolution WIDTHxHEIGHT] [--damage-fragment-multiplier N] [--audio-u8 FILE] [--complete] | ASSETS --print-settings | ASSETS --print-detail-distance"};
     }
     // Showcase captures use the same defaults as a fresh game installation.
     flanker::game_settings const settings;
-    auto const graphics{std::format("{}, {}x detail distance, mirrors {}, scenery detail {}",
-      settings.smooth ? "Smooth OpenGL" : "Flat software", settings.detail_distance, settings.mirrors ? "on" : "off", settings.detail)};
+    auto const capture{options(argc, argv)};
+    auto const graphics{std::format("{}, {}x detail distance, mirrors {}, scenery detail {}, {}x damage fragments",
+      settings.smooth ? "Smooth OpenGL" : "Flat software", settings.detail_distance, settings.mirrors ? "on" : "off", settings.detail, capture.fragment_multiplier)};
     if(argc == 3 && std::string_view{argv[2]} == "--print-detail-distance") {
       std::cout << settings.detail_distance << "x\n";
       return EXIT_SUCCESS;
     }
-    if(argc == 3 && std::string_view{argv[2]} == "--print-settings") {
+    if(std::string_view{argv[2]} == "--print-settings") {
       std::cout << graphics << '\n';
       return EXIT_SUCCESS;
     }
-    auto const capture{options(argc, argv)};
     std::ifstream steps{argv[2]};
     if(!steps) {
       throw std::runtime_error{"cannot open DOS frame timing file"};
@@ -123,7 +126,7 @@ int main(int const argc, char const *const *const argv) {
     view.detail_distance = settings.detail_distance;
     auto const demo{flanker::load_dos_demo(argv[1])};
     int64_t const end_tick{flanker::decode_recording(demo.recording).end_tick};
-    flanker::simulation::mission_runtime run{data, demo, true, static_cast<uint8_t>(settings.detail)};
+    flanker::simulation::mission_runtime run{data, demo, true, static_cast<uint8_t>(settings.detail), {}, capture.fragment_multiplier};
     run.presentation_state().put<uint8_t>(0x4645d0, settings.mirrors ? 3 : 0);
     flanker::framebuffer frame{capture.size[0], capture.size[1]};
     std::optional<capture_gl> gl;

@@ -124,8 +124,10 @@ void mission_runtime::implementation::destroy_actor(uint32_t const a) {
   case 0x45e1e8:
   case 0x45ebb0:
   case 0x45e6c0:
-  case 0x45e670:
   case 0x45e808:
+    break;
+  case 0x45e670:
+    fragments.forget(a);
     break;
   default:
     throw format_error{"unknown actor destructor"};

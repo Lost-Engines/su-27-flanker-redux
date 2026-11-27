@@ -4,6 +4,8 @@
 
 namespace flanker::simulation::detail {
 
+void advance_fragment_velocity(vector3i &velocity_q14, int32_t drag);
+
 class shape_effect {
 public:
   shape_effect(world_state &world, uint32_t actor)

@@ -278,6 +278,11 @@ int main(int const argc, char const *const *const argv) {
         for(auto name : {"fd_1", "fd_2", "fd_3", "fd_4"}) {
           active_model(run, data, name);
         }
+        auto const scene{run.scene()};
+        check(std::ranges::count_if(scene.late, [](auto const &item){
+          auto const *a{std::get_if<flanker::actor_view>(&item)};
+          return a && a->model == flanker::damage_chip_model && a->random_seed && a->parameters.at(1) == 1;
+        }) == 16, "F-16 breakup missed its sixteen new small chips");
       } else if(now == 3507) {
         // The F-16 smoke and trails are in clear sky inside this part of the HUD.
         check(count_ink(frame, 287, 90, 375, 195, 0) >= 15 && count_ink(frame, 287, 90, 375, 195, 7) >= 30

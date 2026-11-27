@@ -15,7 +15,7 @@ using flanker::simulation::detail::initialise_mission_rules;
 using flanker::simulation::detail::place_surface;
 using flanker::simulation::detail::surface_unit;
 
-mission_runtime::implementation::implementation(game_data const &data, mission const &scenario, flight::controls &input, bool const replay, uint8_t const detail, std::optional<mission_network> online)
+mission_runtime::implementation::implementation(game_data const &data, mission const &scenario, flight::controls &input, bool const replay, uint8_t const detail, std::optional<mission_network> online, int const fragment_multiplier)
   : data{data},
     scenario{replay ? scenario : prepare_live_mission(scenario, data.trigonometry)},
     input{input},
@@ -43,6 +43,7 @@ mission_runtime::implementation::implementation(game_data const &data, mission c
     damage{e, scenery, airports},
     explosions{e},
     destruction{e},
+    fragments{fragment_multiplier},
     ejection{e, data.trigonometry, angles},
     spawner{e, data, weapons},
     appearance{data, e},
@@ -91,6 +92,7 @@ mission_runtime::implementation::implementation(game_data const &data, mission c
     reader.done();
     weapons.refresh(e);
   }
+  fragments.load_wreckage_models(e);
   // Native stack records must not consume persistent actor addresses each tick.
   e.allocate_temporary = [this](size_t size){
     if(!size || size > 65536) {
@@ -389,6 +391,7 @@ void mission_runtime::implementation::step() {
     }
     tasks.advance();
     e.main_tick(guard);
+    fragments.advance(terrain);
     if(scenario.flight_model == flight::model::dos_demo && e.get<uint32_t>(0x4643f8) >= 0x35314d46 && (e.get<uint32_t>(player_address + 0x87) & 0x4000)) {
       player.movement_step(false);
     }
@@ -413,8 +416,8 @@ void mission_runtime::implementation::step() {
   }
 }
 
-mission_runtime::mission_runtime(game_data const &data, mission const &scenario, bool const replay, uint8_t const detail, std::optional<mission_network> online)
-  : state{std::make_unique<implementation>(data, scenario, input, replay, detail, std::move(online))} {
+mission_runtime::mission_runtime(game_data const &data, mission const &scenario, bool const replay, uint8_t const detail, std::optional<mission_network> online, int const fragment_multiplier)
+  : state{std::make_unique<implementation>(data, scenario, input, replay, detail, std::move(online), fragment_multiplier)} {
   auto &s{*state};
   if(!s.online || !s.online->slot) {
     s.populate();

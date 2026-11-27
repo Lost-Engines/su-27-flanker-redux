@@ -47,6 +47,13 @@ int16_t length(vector3s const &v) {
 
 } // anonymous namespace
 
+void advance_fragment_velocity(vector3i &velocity_q14, int32_t const drag) {
+  velocity_q14[1] = narrow32(int64_t{velocity_q14[1]} - 20090);
+  for(auto &v : velocity_q14) {
+    v = narrow32(int64_t{v} - (int64_t{v} * drag >> 14));
+  }
+}
+
 void shape_effect::initialise(effect_request const &v) {
   construct_actor(e, a, static_cast<uint32_t>(v.model), true);
   e.put<uint32_t>(a, 0x45e670);
@@ -121,14 +128,9 @@ int32_t shape_effect::tick() {
   if(drag < 0) {
     return 0;
   }
-  e.put(a + 0xba, int64_t{e.get(a + 0xba)} - 20090);
-  if(drag) {
-    for(auto offset : {0xb6U, 0xbaU, 0xbeU}) {
-      auto const value{e.get(a + offset)};
-      e.put(a + offset, int64_t{value} - narrow32(int64_t{value} * drag >> 14));
-    }
-  }
-  auto const accumulator{e.vector<int32_t>(a + 0xb6)};
+  auto accumulator{e.vector<int32_t>(a + 0xb6)};
+  advance_fragment_velocity(accumulator, drag);
+  e.set_vector(a + 0xb6, accumulator);
   vector3s velocity;
   for(size_t i{0}; i < 3; ++i) {
     velocity[i] = narrow16(accumulator[i] >> 14);

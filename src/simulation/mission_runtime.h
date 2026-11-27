@@ -4,6 +4,7 @@
 #include "flight/player.h"
 #include "network/session_protocol.h"
 #include "render/scene.h"
+#include "render/video.h"
 #include "resources/debrief.h"
 #include "resources/game_data.h"
 #include "resources/mission.h"
@@ -41,7 +42,8 @@ struct mission_network {
 /// Shared mission simulation. Presentation consumes events without advancing time.
 class mission_runtime {
 public:
-  mission_runtime(game_data const &data, mission const &scenario, bool replay = false, uint8_t detail = 3, std::optional<mission_network> online = {});
+  mission_runtime(game_data const &data, mission const &scenario, bool replay = false, uint8_t detail = 3,
+    std::optional<mission_network> online = {}, int damage_fragment_multiplier = default_damage_fragment_multiplier);
   ~mission_runtime();
   mission_runtime(mission_runtime const &) = delete;
   mission_runtime &operator=(mission_runtime const &) = delete;

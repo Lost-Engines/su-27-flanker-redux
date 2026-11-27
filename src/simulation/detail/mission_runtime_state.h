@@ -9,6 +9,7 @@
 #include "simulation/detail/ai_aircraft.h"
 #include "simulation/detail/collision_schedule.h"
 #include "simulation/detail/damage.h"
+#include "simulation/detail/damage_fragments.h"
 #include "simulation/detail/destruction.h"
 #include "simulation/detail/ejection.h"
 #include "simulation/detail/mission_spawn.h"
@@ -25,7 +26,8 @@ namespace flanker::simulation {
 
 struct mission_runtime::implementation {
   static constexpr uint32_t dos_scenery_blast_task{0x2059dc};
-  implementation(game_data const &data, mission const &scenario, flight::controls &input, bool replay, uint8_t detail, std::optional<mission_network> online = {});
+  implementation(game_data const &data, mission const &scenario, flight::controls &input, bool replay, uint8_t detail,
+    std::optional<mission_network> online = {}, int fragment_multiplier = default_damage_fragment_multiplier);
   game_data const &data;
   mission scenario;
   flight::controls &input;
@@ -60,6 +62,7 @@ struct mission_runtime::implementation {
   detail::damage_system damage;
   detail::explosion_system explosions;
   detail::destruction_system destruction;
+  detail::damage_fragments fragments;
   detail::ejection_system ejection;
   detail::mission_spawner spawner;
   actor_animation appearance;

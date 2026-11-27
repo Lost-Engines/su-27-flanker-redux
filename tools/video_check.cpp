@@ -7,6 +7,7 @@
 #include "render/flight_view.h"
 #include "render/geometry.h"
 #include "render/video.h"
+#include "simulation/detail/damage_fragments.h"
 
 namespace flanker {
 struct world_renderer_probe {
@@ -36,6 +37,76 @@ template<class F> void rejects(F f) {
   }
   throw std::runtime_error{"invalid video option accepted"};
 }
+void check_damage_fragments(flanker::game_data const &data) {
+  using namespace flanker;
+  using simulation::detail::damage_fragments;
+  simulation::detail::world_state w{data.image};
+  flight::terrain_queries const terrain{data.terrain};
+  auto const actor{w.allocate(194)};
+  w.put(actor + 0x7f, damage_chip_model);
+  w.set_vector(actor + 0x25, vector3i{0, 96000, 0});
+  w.set_vector(actor + 0x95, vector3s{24, 16, 12});
+  w.put(actor + 0xb2, 3276 >> 4);
+  auto const draw{[&](damage_fragments const &fragments){
+    world_scene scene;
+    fragments.append(scene, data.trigonometry, 8);
+    return scene.late;
+  }};
+  for(int const multiplier : {0, 1, 4}) {
+    damage_fragments fragments{multiplier};
+    fragments.load_wreckage_models(w);
+    fragments.track(w, actor, false, terrain);
+    fragments.track(w, actor, false, terrain);
+    fragments.forget(actor);
+    for(int t{0}; t < 481; ++t) fragments.advance(terrain);
+    auto const flying{draw(fragments)};
+    check(flying.size() == static_cast<size_t>(multiplier), "wrong chip count after the native expiry");
+    std::set<vector3i> positions;
+    for(auto const &item : flying) {
+      auto const &chip{std::get<actor_view>(item)};
+      positions.insert(chip.pose.position);
+      check(chip.parameters.at(1) == 4 && chip.pose.position[1] > 0, "chip vanished during the fall");
+    }
+    check(positions.size() == flying.size(), "chip trajectories overlap");
+    fragments.advance(terrain);
+    if(multiplier) {
+      auto const next{draw(fragments)};
+      check(std::get<actor_view>(next.front()).pose.basis != std::get<actor_view>(flying.front()).pose.basis, "chip stopped tumbling");
+    }
+    for(int t{0}; t < 1400; ++t) fragments.advance(terrain);
+    check(draw(fragments).empty(), "chips survived ground contact");
+  }
+
+  damage_fragments wreckage{0};
+  wreckage.load_wreckage_models(w);
+  auto const model{w.get<uint16_t>(w.get<uint32_t>(0x4663e0 + 0x5f))};
+  w.put(actor + 0x7f, model);
+  w.put(actor + 0x91, 128);
+  w.set_basis(actor + 0x13, identity_basis());
+  w.set_vector(actor + 0xb6, vector3i{0, -128 * 16384, 0});
+  vector3i hill{-1620000, 0, -1260000};
+  hill[1] = terrain.height(hill);
+  check(hill[1] > 3200, "missing hillside for wreckage test");
+  damage_fragments scenery{4};
+  scenery.scenery(hill, 123, terrain);
+  scenery.advance(terrain);
+  check(draw(scenery).size() == 4, "scenery chips disappeared at launch");
+  for(int t{0}; t < 400; ++t) scenery.advance(terrain);
+  check(draw(scenery).empty(), "scenery chips survived landing on a hillside");
+  auto above{hill};
+  above[1] += 1600;
+  w.set_vector(actor + 0x25, above);
+  wreckage.track(w, actor, false, terrain);
+  check(!wreckage.hidden(actor) && draw(wreckage).empty(), "duplicated the authored piece");
+  wreckage.track(w, actor, true, terrain);
+  auto const continued{draw(wreckage)};
+  check(wreckage.hidden(actor) && continued.size() == 1 && std::get<actor_view>(continued.front()).model == model
+    && std::get<actor_view>(continued.front()).pose.position == above, "lost wreckage at its native timeout");
+  wreckage.forget(actor);
+  for(int t{0}; t < 24; ++t) wreckage.advance(terrain);
+  check(draw(wreckage).empty(), "wreckage fell through a hillside above sea level");
+}
+
 void check_effect_ranges(flanker::game_data const &data) {
   using namespace flanker;
   view_context view;
@@ -85,6 +156,16 @@ void check_effect_ranges(flanker::game_data const &data) {
   for(int scale : {1, 3}) {
     auto sight{view};
     perspective(sight, {narrow16(640 * scale), narrow16(480 * scale)});
+    sight.detail_distance = default_detail_distance;
+    actor_view chip;
+    chip.type = 0x3010;
+    chip.model = damage_chip_model;
+    chip.pose.position[2] = 120 * 32;
+    auto const near_chip{project_actor(chip, data.metadata[chip.model], sight, camera)};
+    chip.pose.position[2] = 5500 * 32;
+    auto const far_chip{project_actor(chip, data.metadata[chip.model], sight, camera)};
+    check(near_chip && near_chip->kind == actor_drawing::model && far_chip && far_chip->kind == actor_drawing::point,
+      "chip lost its near mesh or distant pixel");
     auto thin{trail};
     thin.age = 0;
     thin.width_shift = 4;
@@ -268,6 +349,11 @@ int main(int argc, char **argv) {
   }
   check(parse_fov("90.5") == 90.5, "fractional FOV");
   check(default_detail_distance == 12.0 && parse_detail_distance("6.25") == 6.25, "detail distance default and fractional option");
+  check(flanker::default_damage_fragment_multiplier == 4 && flanker::parse_damage_fragment_multiplier("0") == 0
+    && flanker::parse_damage_fragment_multiplier("64") == 64, "damage fragment default or range");
+  for(auto text : {"", "-1", "2.5", "4x", "65", "9999999999999"}) {
+    rejects([&]{flanker::parse_damage_fragment_multiplier(text);});
+  }
   for(auto text : {"", "nan", "inf", "0", "-1", "0.24", "16.01", "6x", "6junk"}) {
     rejects([&]{parse_detail_distance(text);});
   }
@@ -296,6 +382,7 @@ int main(int argc, char **argv) {
   output.composite(layer, 2);
   check(output.pixels[0] == 7 && output.pixels[2 * 8 + 2] == 0 && output.pixels[2 * 8 + 4] == 2, "transparent layer lost opaque black or horizontal lines");
   game_data data{argv[1]};
+  check_damage_fragments(data);
   check_effect_ranges(data);
   check_tile_ranges(data);
   // Moving the same actor N times farther away at multiplier N must preserve

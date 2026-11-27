@@ -66,6 +66,7 @@ world_scene mission_runtime::scene() {
       }
       result.late.emplace_back(plume);
     } else {
+      if(type == 0x3010 && state->fragments.hidden(a)) return;
       actor_view actor;
       actor.address = a;
       actor.model = e.get<uint16_t>(a + 0x7f);
@@ -90,6 +91,8 @@ world_scene mission_runtime::scene() {
       add(p);
     }
   }
+  auto const eighths{e.dos_demo || !state->fine ? 8 : state->fine};
+  state->fragments.append(result, state->data.trigonometry, eighths);
   for(auto const &[key, table] : state->scenery.cells) {
     auto &node{result.placements[key]};
     node.kind = 0x2004;

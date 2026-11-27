@@ -86,6 +86,7 @@ add_library(flanker_core
   src/simulation/detail/effects.cpp src/simulation/detail/effects.h
   src/simulation/detail/explosions.cpp src/simulation/detail/explosions.h
   src/simulation/detail/damage.cpp src/simulation/detail/damage.h
+  src/simulation/detail/damage_fragments.cpp src/simulation/detail/damage_fragments.h
   src/simulation/detail/missile.cpp src/simulation/detail/missile.h
   src/simulation/detail/ballistic_actor.cpp src/simulation/detail/ballistic_actor.h
   src/simulation/detail/bomb.cpp src/simulation/detail/bomb.h

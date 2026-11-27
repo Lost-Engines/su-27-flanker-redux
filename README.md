@@ -80,6 +80,20 @@ Small ground-detail dots keep their original close-range cutoff. Mirrors use a
 quarter of the selected detail distance, with a floor of the original range
 unless you select a lower main-view setting.
 
+The small debris multiplier defaults to 4 and accepts whole numbers from 0 to 64.
+
+```sh
+./build/flanker --demo-dos --damage-fragment-multiplier 4
+```
+
+At 4×, a light direct hit throws four small chips and a heavy direct hit throws
+sixteen. A complete aircraft breakup adds sixteen chips alongside its four
+authored wreckage pieces. At 0×, only the four authored pieces remain at breakup.
+Destroyed scenery also throws four chips at the default. Distant chips remain
+visible as a single pixel at 640×480, scaled with the display resolution.
+Chips and wreckage fall until they reach terrain or water. The demo video
+recorder accepts the same option.
+
 Cockpit artwork and instruments keep their original bitmap detail, scaled
 proportionally with the view. Very wide fields of view can reveal the edges of
 the original cockpit artwork. Menus and the tactical map retain their original

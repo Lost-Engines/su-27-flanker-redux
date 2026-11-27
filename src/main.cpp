@@ -34,6 +34,7 @@ int main(int const argc, char const *const *const argv) try {
   bool fullscreen{false};
   int frame_limit{0};
   flanker::video_options video;
+  int fragment_multiplier{flanker::default_damage_fragment_multiplier};
   bool check_data{false};
   bool model_view{false};
   bool flight_mode{true};
@@ -140,6 +141,8 @@ int main(int const argc, char const *const *const argv) try {
       video.horizontal_fov = flanker::parse_fov(value());
     } else if(option == "--detail-distance") {
       video.detail_distance = flanker::parse_detail_distance(value());
+    } else if(option == "--damage-fragment-multiplier") {
+      fragment_multiplier = flanker::parse_damage_fragment_multiplier(value());
     } else if(option == "--scale") {
       scale = std::stoi(value());
       if(scale < 0 || scale > 8) {
@@ -175,6 +178,7 @@ int main(int const argc, char const *const *const argv) try {
         << "--palette SET    auto (mission default), retail, dos-demo or windows-demo\n"
         << "--renderer MODE  smooth (OpenGL, default) or flat (software)\n"
         << "--detail-distance N  Multiply visibility range, 0.25..16 (default 12)\n"
+        << "--damage-fragment-multiplier N  Small debris per impact chip or wreckage piece, 0..64 (default 4)\n"
         << "--resolution WxH Render at a fixed resolution, or auto for window pixels (default)\n"
         << "--fov DEGREES    Horizontal FOV, 30..150; default preserves original vertical FOV\n"
         << "--fullscreen     Start fullscreen at the desktop resolution (Alt+Enter to toggle)\n"
@@ -311,7 +315,7 @@ int main(int const argc, char const *const *const argv) try {
   std::unique_ptr<flanker::simulation::mission_runtime> runtime;
   std::unique_ptr<flanker::flight_view> flight;
   if(flight_mode) {
-    runtime = std::make_unique<flanker::simulation::mission_runtime>(data, launch_mission(replay), replay, static_cast<uint8_t>(settings.detail));
+    runtime = std::make_unique<flanker::simulation::mission_runtime>(data, launch_mission(replay), replay, static_cast<uint8_t>(settings.detail), std::nullopt, fragment_multiplier);
     flight = std::make_unique<flanker::flight_view>(data, palette);
     flight->horizontal_fov = video.horizontal_fov;
     runtime->presentation_state().put<uint8_t>(0x4645d0, mirrors ? 3 : 0);
@@ -377,7 +381,7 @@ int main(int const argc, char const *const *const argv) try {
     network_ended = false;
     browsing = false;
     configure_rendering((replaying && mission.format == "FM10") || mission.dos_demo, mission.dos_demo);
-    runtime = std::make_unique<flanker::simulation::mission_runtime>(data, launch_mission(replaying), replaying, static_cast<uint8_t>(settings.detail));
+    runtime = std::make_unique<flanker::simulation::mission_runtime>(data, launch_mission(replaying), replaying, static_cast<uint8_t>(settings.detail), std::nullopt, fragment_multiplier);
     runtime->presentation_state().put<uint8_t>(0x4645d0, settings.mirrors ? 3 : 0);
     flight = std::make_unique<flanker::flight_view>(data, palette);
     flight->horizontal_fov = video.horizontal_fov;
@@ -443,7 +447,7 @@ int main(int const argc, char const *const *const argv) try {
           throw flanker::format_error{"The multiplayer connection has ended."};
         }
         if(peer->ready() && !network_runtime) {
-          runtime = std::make_unique<flanker::simulation::mission_runtime>(data, launch_mission(false), false, static_cast<uint8_t>(settings.detail), peer->mission_connection());
+          runtime = std::make_unique<flanker::simulation::mission_runtime>(data, launch_mission(false), false, static_cast<uint8_t>(settings.detail), peer->mission_connection(), fragment_multiplier);
           runtime->presentation_state().put<uint8_t>(0x4645d0, settings.mirrors ? 3 : 0);
           flight = std::make_unique<flanker::flight_view>(data, palette);
           flight->horizontal_fov = video.horizontal_fov;

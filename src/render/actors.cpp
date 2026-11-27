@@ -32,6 +32,16 @@ std::optional<actor_projection> project_actor(actor_view const &actor,
   }
   actor_projection result;
   result.depth = narrow16(depth);
+  if(actor.model == damage_chip_model && p[2] > 0) {
+    // The fully open PATCHS mesh spans about two metres (64 world units).
+    double const pixel{std::max(1., std::min(view.viewport_size[0] / 640., view.viewport_size[1] / 480.))};
+    if(64. * view.centre[1] * view.scales[1] / 16384. <= p[2] * pixel) {
+      for(size_t i{0}; i < 2; ++i) result.point[i] = narrow16(divide(int64_t{view.centre[i]} * p[i], p[2]));
+      result.kind = actor_drawing::point;
+      result.colour = static_cast<uint8_t>(palette_base + 8);
+      return result;
+    }
+  }
   if(!view.dos_demo && maximum < 20000 && (maximum >> 1) < depth) {
     if(!(actor.flags & 0x10000) && actor.type != 0x3007) {
       return {};

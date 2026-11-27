@@ -44,6 +44,14 @@ double parse_detail_distance(std::string_view const text) {
   }
   return value;
 }
+int parse_damage_fragment_multiplier(std::string_view const text) {
+  int value{};
+  auto const result{std::from_chars(text.data(), text.data() + text.size(), value)};
+  if(result.ec != std::errc{} || result.ptr != text.data() + text.size() || value < 0 || value > maximum_damage_fragment_multiplier) {
+    throw std::invalid_argument{"damage fragment multiplier must be a whole number from 0 to 64"};
+  }
+  return value;
+}
 void perspective(view_context &view, point2s const size, std::optional<double> const horizontal_fov) {
   if(size[0] <= 0 || size[1] <= 0) {
     throw std::invalid_argument{"invalid perspective dimensions"};

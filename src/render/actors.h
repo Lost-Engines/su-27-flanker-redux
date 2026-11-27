@@ -6,6 +6,8 @@
 
 namespace flanker {
 
+inline constexpr uint16_t damage_chip_model{0x10b}; // PATCHS
+
 struct actor_view {
   uint16_t model{0};
   uint32_t flags{0};
@@ -14,6 +16,7 @@ struct actor_view {
   std::vector<int16_t> parameters;
   std::function<void(model_transform &, std::vector<int16_t> &)> compose;
   uint32_t address{0};
+  std::optional<uint32_t> random_seed{}; // Private SSH rotations for a cosmetic fragment.
 };
 
 enum class actor_drawing {

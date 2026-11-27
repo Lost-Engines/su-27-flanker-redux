@@ -95,6 +95,7 @@ void mission_runtime::implementation::connect_combat() {
     auto const a{allocate_actor(172)};
     blast_actor{e, a}.initialise(p, radius, age);
     e.register_actor(a);
+    fragments.scenery(p, e.get<uint16_t>(a + 16) * 0x9e3779b9U + e.get<uint32_t>(0x462b70), terrain);
   };
   destruction.attached_blast = [this](uint32_t parent, int16_t radius){
     auto const a{allocate_actor(172)};
@@ -222,8 +223,13 @@ int32_t mission_runtime::implementation::tick_actor(uint32_t const a) {
     return v.tick();
   }
   case 0x45e6c0:
-  case 0x45e670:
     return shape_effect{e, a}.tick();
+  case 0x45e670:
+    {
+    auto const result{shape_effect{e, a}.tick()};
+    fragments.track(e, a, result == 1, terrain);
+    return result;
+  }
   case 0x45ec58:
     return blast_actor{e, a}.tick();
   case 0x45e000:
