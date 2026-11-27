@@ -76,9 +76,10 @@ when their extra detail would be too small to see. Change it under
 when you return to flight. During flight, press **Ctrl+Q**, then **O** to open
 Preferences. The setting also extends smoke trails, blast plumes and cloud coverage.
 Higher values draw more scenery and can reduce performance.
-Small ground-detail dots keep their original close-range cutoff. Mirrors use a
-quarter of the selected detail distance, with a floor of the original range
-unless you select a lower main-view setting.
+Small ground-detail dots keep their original close-range cutoff. Each visible
+mirror renders at the pixel density of its on-screen glass in both Flat and
+Smooth. Mirrors use a quarter of the selected detail distance, with a floor of
+the original range unless you select a lower main-view setting.
 
 The small debris multiplier defaults to 4 and accepts whole numbers from 0 to 64.
 

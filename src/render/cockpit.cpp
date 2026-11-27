@@ -264,7 +264,7 @@ void cockpit_renderer::commands(framebuffer &target, std::span<command const> co
   }
 }
 
-void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const &p, int32_t const tick, int const head_x, int const head_y, address_space *mission, world_scene *scene, view_context const &view, vector3s const light, framebuffer *hud_display, double const scale) {
+void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const &p, int32_t const tick, int const head_x, int const head_y, address_space *mission, world_scene *scene, view_context const &view, vector3s const light, framebuffer *display, double const scale) {
   live_scene = scene;
   detail_distance = view.detail_distance;
   values.put(0x462b70, tick);
@@ -378,25 +378,24 @@ void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const 
   }};
   auto const calibrated{[&](point position, rectangle clip, dial_definition definition){widget(dial(definition, values, data.trigonometry), position, clip);}};
   auto const flush_panel{[&]{
-    if(hud_display && hud_display != &target) {
-      hud_display->composite(target, scale);
+    if(display && display != &target) {
+      display->composite(target, scale);
       target.clear(0);
     }
   }};
   auto const sight{[&](std::vector<command> list, point at){
-    if(!hud_display) {
+    if(!display) {
       commands(target, list, at);
       return;
     }
     for(auto &c : list) c.colour = cockpit_ink(c.colour, dos_palette);
-    hud_commands(*hud_display, scale, {at[0] - target.width / 2, at[1] - target.height / 2}, list);
+    hud_commands(*display, scale, {at[0] - target.width / 2, at[1] - target.height / 2}, list);
   }};
   flush_panel();
   sight(hud(data.cockpit_resources.at("hsu27hud.dat"), data.cockpit_resources.at("hrdist.dat"), values, data.trigonometry, atans, {1, 2}), {319 + origin[0], 176 + origin[1]});
   values.put<int16_t>(0x47e2a2, -head_x);
   values.put<int16_t>(0x47e2a4, head_y);
   sight(mini_hud(values, data.trigonometry), offset);
-  widget(view_direction(values), {575, 68}, {-18, -6, 18, 6}, true);
   scenery.terrain_only = false;
   scenery.material_selector(0x47bac8);
   if(values.get<uint8_t>(0x4645d0) & 2) {
@@ -404,24 +403,28 @@ void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const 
     model_transform aircraft;
     aircraft.basis = mission ? mission->basis(0x481d81) : p.basis;
     aircraft.position = mission ? mission->vector<int32_t>(0x481d93) : p.position;
+    auto &output{display ? *display : target};
+    std::array<double, 2> const panel_origin{output.width * .5 + (origin[0] - target.width * .5) * scale,
+                                            output.height * .5 + (origin[1] - target.height * .5) * scale};
     for(auto const &[widget, mirror] : mirrors) {
-      if(!mirror.visible(target, origin)) {
-        continue;
-      }
+      auto const viewport{mirror.layout(panel_origin, scale, {0, 0, output.width, output.height})};
+      if(viewport.glass.empty()) continue;
       auto reflected{view};
-      auto const camera{mirror.camera(aircraft, reflected, light)};
-      framebuffer source{mirror.stride, mirror.height};
-      source.inherit_backend(target);
-      source.origin = {narrow16(mirror.width / 2), narrow16(mirror.height / 2)};
+      auto const camera{mirror.camera(aircraft, reflected, light, viewport.projection_size)};
+      framebuffer source{viewport.surface_size[0], viewport.surface_size[1]};
+      source.inherit_backend(output);
+      source.origin = viewport.origin;
+      if(scale != 1.) source.full_viewport = viewport.projection_size;
       source.clear(8);
       std::optional<mirror_aircraft_cache> cache;
       if(mission && scene && mirror.show_aircraft) {
         cache.emplace(*mission, widget);
       }
       scenery.draw(reflected, camera, source, true, {}, {}, scene, mirror.show_aircraft ? 0 : 0x481d50);
-      mirror.blit(target, source, origin);
+      viewport.blit(output, source);
     }
   }
+  widget(view_direction(values), {575, 68}, {-18, -6, 18, 6}, true);
   if(!(values.get<uint8_t>(0x4631b4) & 7)) {
     rectangle constexpr round{-33, -33, 33, 33};
     calibrated({165, 427}, round, {{{0, 0}, 33, 5, 2, 0}, 0x481e3f, 0x463140, 14});
@@ -471,7 +474,7 @@ void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const 
       }
     }
   }
-  auto helmet{helmet_cue(values, hud_display != nullptr)};
+  auto helmet{helmet_cue(values, display != nullptr)};
   if(!helmet.empty()) {
     flush_panel();
     sight(std::move(helmet), origin);

@@ -988,7 +988,8 @@ void world_renderer::draw(view_context view, model_transform const &camera, fram
   for(size_t i{0}; i < indices.size(); ++i) {
     indices[i] = binary_view{raw_indices}.read<uint16_t>(i * 2);
   }
-  double const trail_width{std::max(1., std::min(target.width / 640., target.height / 480.))};
+  auto const size{target.scene_size()};
+  double const trail_width{std::max(1., std::min(size[0] / 640., size[1] / 480.))};
   auto const draw_trail{[&](smoke_trail &trail){
     for(auto &p : render_trail(trail, renderer.view, camera, colours, indices, trail_width).polygons) {
       polygon(std::move(p.points), p.depth, 2, p.colour, 255, 255, static_cast<uint16_t>(p.pattern));

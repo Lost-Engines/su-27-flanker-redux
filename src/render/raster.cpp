@@ -312,8 +312,10 @@ void framebuffer::polygon(draw_command const &command, std::vector<mesh_span> *c
   });
   int y{std::max(ymin, 0)};
   int last{std::min(ymax, height - 1)};
+  auto const [offset_x, offset_y]{scene_offset()};
+  int const pattern_pitch{scene_size()[0]};
   int const mesh_scale{command.mesh ? mesh_pixel_size() : 1};
-  int const mesh_pitch{command.mesh ? (width + mesh_scale - 1) / mesh_scale : 0};
+  int const mesh_pitch{command.mesh ? (pattern_pitch + mesh_scale - 1) / mesh_scale : 0};
   std::vector<edge> active;
   std::vector<edge> pending;
   for(auto const &value : edges) {
@@ -350,8 +352,9 @@ void framebuffer::polygon(draw_command const &command, std::vector<mesh_span> *c
         auto const count{static_cast<size_t>(x1 - x0 + 1)};
         mark_span(begin, count);
         int const period{mode == 1 ? 4 : 8};
-        auto const bits{command.pattern[static_cast<size_t>(y & (period - 1))]};
-        size_t const phase{mode == 1 ? begin : static_cast<size_t>(x0)};
+        int const row{y + offset_y};
+        auto const bits{command.pattern[static_cast<size_t>(row & (period - 1))]};
+        size_t const phase{static_cast<size_t>(x0 + offset_x + (mode == 1 ? row * pattern_pitch : 0))};
         std::array<uint8_t, 8> repeated;
         for(size_t i{0}; i < repeated.size(); ++i) {
           repeated[i] = bits & (1U << ((phase + i) & static_cast<size_t>(period - 1))) ? command.colour : command.background;
@@ -368,11 +371,11 @@ void framebuffer::polygon(draw_command const &command, std::vector<mesh_span> *c
       if(command.mesh) {
         // Sample the DOS 4x4 screen at its original scale. At 4K each dot
         // covers several pixels, and the polygon edges retain full resolution.
-        int const row{y / mesh_scale};
+        int const row{(y + offset_y) / mesh_scale};
         uint8_t const bits{static_cast<uint8_t>(command.pattern[row & 3] & 15)};
         if(bits) {
-          for(int x{x0}, column{x0 / mesh_scale}; x <= x1; ++column) {
-            int const end{std::min(x1 + 1, (column + 1) * mesh_scale)};
+          for(int x{x0}, column{(x0 + offset_x) / mesh_scale}; x <= x1; ++column) {
+            int const end{std::min(x1 + 1, (column + 1) * mesh_scale - offset_x)};
             if(bits & (1U << ((row * mesh_pitch + column) & 3))) {
               fill(static_cast<size_t>(y * width + x), static_cast<size_t>(end - x), command.colour);
               if(mesh_spans) {
@@ -392,8 +395,9 @@ void framebuffer::polygon(draw_command const &command, std::vector<mesh_span> *c
           }
         } else {
           int const size{mode == 1 || mode == 2 ? 4 : 8};
-          size_t const column{size == 4 ? pos & 3 : static_cast<size_t>(x & 7)};
-          bool const on{(command.pattern[static_cast<size_t>(y & (size - 1))] & (1U << column)) != 0};
+          int const row{y + offset_y};
+          int const column{size == 4 ? (row * pattern_pitch + x + offset_x) & 3 : (x + offset_x) & 7};
+          bool const on{(command.pattern[static_cast<size_t>(row & (size - 1))] & (1U << column)) != 0};
           if(on) {
             write(pos, command.colour);
           } else if(mode == 1 || mode == 4) {

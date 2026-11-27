@@ -352,6 +352,76 @@ void check_mirror_aircraft(flanker::game_data const &data, std::filesystem::path
   check(outside.basis == player->pose.basis && outside.position == player->pose.position, "mirror pose leaked into the outside view");
 }
 
+void check_display_mirrors(flanker::game_data const &data, flanker::simulation::mission_runtime &run) {
+  using flanker::framebuffer;
+  using flanker::narrow16;
+  using flanker::point2s;
+  struct checkerboard final : flanker::scene_backend {
+    std::vector<point2s> viewports;
+    void draw(framebuffer &frame, std::span<flanker::draw_command const>) override {
+      if(!frame.full_viewport) return;
+      viewports.push_back(frame.scene_size());
+      auto const [left, top]{frame.scene_offset()};
+      frame.colour_pixels.resize(frame.pixels.size());
+      frame.colour_coverage.assign(frame.pixels.size(), 1);
+      for(int y{0}; y < frame.height; ++y) {
+        for(int x{0}; x < frame.width; ++x) {
+          frame.colour_pixels[static_cast<size_t>(y * frame.width + x)] = 0xff123450U + ((left + x + top + y) & 1);
+        }
+      }
+    }
+  } backend;
+  struct sample { double scale; point2s display, head; };
+  flanker::cockpit_renderer cockpit{data};
+  for(auto const &[scale, size, head] : std::array<sample, 4>{{
+        {3., {1920, 1440}, {-320, 80}}, {1.375, {881, 659}, {320, 80}},
+        {.625, {400, 300}, {0, 160}}, {3., {1920, 1440}, {0, 0}}}}) {
+    framebuffer panel{640, 480}, output{size[0], size[1]}, native_mask{640, 480}, expected{size[0], size[1]};
+    panel.coverage.resize(panel.pixels.size());
+    auto state{run.presentation_state()};
+    state.put<uint8_t>(0x4645d0, 3);
+    output.backend = &backend;
+    backend.viewports.clear();
+    cockpit.draw(panel, run.telemetry(), run.ticks(), head[0], head[1], &state, nullptr, {}, {0, 12000, -10000}, &output, scale);
+    output.composite(panel, scale);
+
+    std::array<point2s, 3> corners{}, projected{};
+    uint8_t index{0};
+    for(auto name : {"mirror1.bin", "mirror2.bin", "mirror3.bin"}) {
+      auto const &raw{data.cockpit_resources.at(name)};
+      flanker::binary_view record{raw};
+      flanker::mirror_geometry mirror{raw, data.trigonometry};
+      framebuffer solid{mirror.stride, mirror.height};
+      solid.clear(index + 1);
+      mirror.blit(native_mask, solid, {-head[0], head[1]});
+      double const x{size[0] * .5 + (record.read<int16_t>(0) - head[0] - 320) * scale};
+      double const y{size[1] * .5 + (record.read<int16_t>(2) + head[1] - 240) * scale};
+      auto const edge{[](double v){return static_cast<int>(std::ceil(v - .5));}};
+      corners[index] = {narrow16(edge(x)), narrow16(edge(y))};
+      projected[index] = {narrow16(edge(x + mirror.width * scale) - edge(x)), narrow16(edge(y + mirror.height * scale) - edge(y))};
+      ++index;
+    }
+    expected.composite(native_mask, scale);
+    std::set<point2s> visible;
+    for(size_t i{0}; i < expected.pixels.size(); ++i) {
+      uint8_t const id{expected.pixels[i]};
+      bool const reflected{!output.colour_coverage.empty() && output.colour_coverage[i]};
+      check(reflected == (id != 0), "scaled mirror escaped the glass or left a hole");
+      if(!id) continue;
+      visible.insert(projected[id - 1]);
+      auto const [left, top]{corners[id - 1]};
+      int const x{static_cast<int>(i) % size[0]}, y{static_cast<int>(i) / size[0]};
+      check(output.colour_pixels[i] == 0xff123450U + ((x - left + y - top) & 1), "reflection repeated or shifted a display pixel");
+    }
+    check(visible.size() == backend.viewports.size() && std::ranges::all_of(backend.viewports, [&](auto s){return visible.contains(s);}),
+      "mirror redraws or projection sizes disagree with the visible glass");
+  }
+  flanker::mirror_geometry centre{data.cockpit_resources.at("mirror1.bin"), data.trigonometry};
+  auto const zoom{centre.layout({-4700., 2010.}, 27.5, {0, 0, 8192, 768})};
+  check(!zoom.glass.empty() && zoom.projection_size[0] > 8192 && zoom.surface_size == point2s{8192, 768},
+    "zoomed mirror exceeded framebuffer limits or narrowed its field of view");
+}
+
 void check_tile_ranges(flanker::game_data const &data) {
   using namespace flanker;
   int constexpr tile{0x100000};
@@ -633,6 +703,7 @@ int main(int argc, char **argv) {
     run.step();
   }
   check_hud_geometry(data, run);
+  check_display_mirrors(data, run);
   // Keep visual fixtures for the two reported situations: tower-height coastal
   // scenery and a banked aircraft high above it, at Redux's longer draw range.
   if(argc == 3) {

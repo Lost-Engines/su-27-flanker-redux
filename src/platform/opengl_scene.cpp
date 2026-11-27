@@ -22,10 +22,15 @@ void colour(std::array<rgb, 256> const &palette, uint8_t index, uint8_t alpha = 
   auto const &c{palette[index]};
   glColor4ub(c.red, c.green, c.blue, alpha);
 }
-void projection(int width, int height, bool native) {
+void projection(framebuffer const &target, bool native) {
   glMatrixMode(GL_PROJECTION);
   glLoadIdentity();
-  if(native) {
+  int const width{target.width}, height{target.height};
+  if(native && target.full_viewport) {
+    // A crop still receives vertices relative to the full mirror's optical centre.
+    double const left{-target.origin[0] - .5}, top{-target.origin[1] - .5};
+    glOrtho(left, left + width, top + height, top, -1, 1);
+  } else if(native) {
     glOrtho(-width / 2, width / 2 - 1, height / 2 - 1, -height / 2, -1, 1);
   } else {
     glOrtho(0, width, height, 0, -1, 1);
@@ -132,7 +137,7 @@ struct opengl_scene::implementation {
     glPixelStorei(GL_PACK_ROW_LENGTH, 0);
     glPixelZoom(1, -1);
     opaque();
-    projection(width, height, false);
+    projection(target, false);
     auto const initial{target.rgba(target.scene_palette)};
     glRasterPos2i(0, 0);
     glDrawPixels(width, height, GL_RGBA, GL_UNSIGNED_BYTE, initial.data());
@@ -148,6 +153,10 @@ void opengl_scene::draw(framebuffer &target, std::span<draw_command const> comma
   implementation::restore restore{s};
   s.begin(target);
   auto const &palette{target.scene_palette};
+  auto const size{target.scene_size()};
+  point2s const view_centre{narrow16(size[0] / 2), narrow16(size[1] / 2)};
+  auto const submission_origin{target.full_viewport ? view_centre : target.origin};
+  auto const [offset_x, offset_y]{target.scene_offset()};
   // Keep the indexed sample semantics, but draw the software commands in one
   // batch. In particular, the shadow receiver mask must span the whole scene.
   scene_samples samples;
@@ -165,7 +174,7 @@ void opengl_scene::draw(framebuffer &target, std::span<draw_command const> comma
   bool have_mask{false};
   auto const pipeline{[&](bool native, bool blend = false, bool stipple = false, bool smooth = false){
     if(native != native_projection) {
-      projection(target.width, target.height, native);
+      projection(target, native);
       native_projection = native;
     }
     if(blend != blending) {
@@ -278,8 +287,8 @@ void opengl_scene::draw(framebuffer &target, std::span<draw_command const> comma
       }
     } else if(!c.terrain_triangles.empty()) {
       pipeline(true, false, false, true);
-      int const dx{target.origin[0] - target.width / 2};
-      int const dy{target.origin[1] - target.height / 2};
+      int const dx{submission_origin[0] - view_centre[0]};
+      int const dy{submission_origin[1] - view_centre[1]};
       glBegin(GL_TRIANGLES);
       for(auto const &v : c.terrain_triangles) {
         ink(v.colour);
@@ -288,8 +297,16 @@ void opengl_scene::draw(framebuffer &target, std::span<draw_command const> comma
       }
       glEnd();
     } else if(c.kind == drawing_kind::fill) {
-      if(auto p=prepare_opengl_polygon(c, target.width, target.height, target.origin)) {
+      if(auto p=prepare_opengl_polygon(c, size[0], size[1], submission_origin)) {
         pipeline(true, p->blend, p->stipple, p->smooth);
+        if(p->stipple && target.full_viewport) {
+          // GL stipple rows count up from the bottom. Each row repeats one byte.
+          auto const mask{p->mask};
+          int const rows{(size[1] - offset_y - target.height) & 31};
+          for(size_t i{0}; i < mask.size(); ++i) {
+            p->mask[i] = std::rotl(mask[(i + static_cast<size_t>(4 * rows)) % mask.size()], offset_x & 7);
+          }
+        }
         if(p->stipple && (!have_mask || current_mask != p->mask)) {
           glPolygonStipple(p->mask.data());
           current_mask = p->mask;
@@ -307,7 +324,7 @@ void opengl_scene::draw(framebuffer &target, std::span<draw_command const> comma
       case drawing_kind::line:
       case drawing_kind::point:
       case drawing_kind::sprite:
-        if(auto marks=prepare_opengl_marks(c, target.width, target.height, target.origin)) {
+        if(auto marks=prepare_opengl_marks(c, size[0], size[1], submission_origin)) {
           pipeline(true);
           ink(c.colour);
           point_size(marks->point_size);

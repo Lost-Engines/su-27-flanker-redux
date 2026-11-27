@@ -2106,7 +2106,8 @@ without it the original vertical FOV stays constant as the aspect ratio changes.
 Redux no longer runs the DOS horizon or widget screenshot-hash checks.
 
 The cockpit is a transparent bitmap layer scaled by the scene's focal length.
-Its panoramic artwork, instruments, mirrors and TV retain native bitmap detail.
+Its panoramic artwork, instrument bitmaps and TV retain native bitmap detail.
+Mirror reflections render at display resolution.
 The HUD projects its strokes, boxes, triangles and circular arcs onto that
 same focal plane in solid palette colours at display resolution. The video
 test measures the bank marks, heading pointer, contact boxes, helmet ring
@@ -2261,17 +2262,18 @@ the crash-camera sequence. Both local game executables were rebuilt with GCC.
 
 ### Redux mirror rendering cost
 
-Each visible mirror renders its own reflected scene. The three resources are
-338×73, 131×297 and 130×296 pixels; increasing the main render resolution does
-not enlarge these scene buffers. Previously all three inherited the main view's
-full detail-distance multiplier, increasing terrain traversal, model detail and
-drawing-command counts even for these small images.
+Each visible mirror renders its own reflected scene. The original glass masks
+measure 338×73, 131×297 and 130×296 pixels. Redux maps those masks onto the
+cockpit artwork and renders the reflections at one sample per display pixel.
+In the 1920×1440 runway captures at the default field of view, the three
+projection rectangles measured 1012×219, 392×889 and 389×886 pixels.
+Partly visible glass keeps the full mirror's field of view. At scaled
+resolutions the render buffer covers only the on-screen part of its rectangle.
+A mirror with no visible glass skips the scene draw.
 
-Mirrors now use one quarter of the main detail distance, with the original 1×
-range as a floor unless the main view itself is set below 1×. Thus the default
-6× uses 1.5× mirrors, and 12× uses 3× mirrors. The main view and TV are unchanged.
-Visibility checks use the actual glass spans, avoiding an entire scene draw when
-only an empty corner of the resource's rectangle intersects the screen.
+Mirrors use one quarter of the main detail distance, with the original 1×
+range as a floor unless the main view itself is set below 1×. The 12× gameplay
+default gives mirrors 3× detail distance.
 
 Callgrind identified substantial allocation overhead alongside traversal, model
 projection and rasterization. Queued terrain/effect drawing commands now move
@@ -2280,8 +2282,9 @@ polygon and model-coordinate arrays reserve their storage once. Before changing
 mirror detail, both 4K benchmark captures remained byte-for-byte identical after
 these allocation changes.
 
-Local GCC Release software-renderer measurements at 12× detail, using fixed
-mission states and the median of six warm draws per mirror:
+The original detail-distance benchmark used native-sized mirrors in a GCC
+Release software build at 12× detail. It used fixed mission states and the
+median of six warm draws per mirror.
 
 | Scene | Three mirrors before | Three mirrors after | Commands before → after |
 | --- | ---: | ---: | ---: |
@@ -2298,6 +2301,18 @@ All thirteen CTest checks pass. `redux_video` adds the range boundary cases and
 mask, including rounded corners and one-pixel intersections. Existing panoramic
 cockpit and OpenGL mirror/TV checks also pass. Both 4K cockpit comparisons were
 inspected after the range reduction.
+
+The display-resolution tests compare a one-pixel checkerboard against the
+original glass masks at 3×, 1.375× and 0.625× cockpit scale. Flat and Smooth
+also compare a clipped reflection with the same area of the full render,
+including its dither pattern and reflected geometry. At native size all 1,200
+reference cases match the original camera, reflected pose and masked image.
+
+On the left, right and centre runway views in `t_ftoff.mis` at 1920×1440
+and 12× detail, Flat took an additional 0.7–0.9 ms per frame. Smooth took
+6–15 ms less per frame on the same machine using Mesa software OpenGL.
+These are whole-frame timings from two runs per build in alternating order,
+with seven warm draws per view per run.
 
 ### Supplied demo recordings
 

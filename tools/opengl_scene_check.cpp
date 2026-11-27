@@ -65,6 +65,55 @@ void check_fullscreen_shortcut(flanker::window &display) {
   }
 }
 
+void check_mirror_crop(flanker::game_data const &data, flanker::opengl_scene &renderer) {
+  using flanker::framebuffer;
+  std::array<flanker::draw_command, 5> commands;
+  auto &background{commands[0]};
+  background.points = {{-79, -58}, {79, -58}, {79, 58}, {-79, 58}};
+  background.colour = 24;
+  auto &stipple{commands[1]};
+  stipple.points = {{35, -50}, {72, -50}, {72, -8}, {35, -8}};
+  stipple.mode = 6;
+  stipple.pattern = {1, 3, 7, 15, 31, 63, 127, 255};
+  stipple.colour = 15;
+  auto &mesh{commands[2]};
+  mesh = stipple;
+  mesh.points = {{45, -34}, {58, -34}, {58, -17}, {45, -17}};
+  mesh.mode = 2;
+  mesh.mesh = true;
+  mesh.colour = 12;
+  auto &line{commands[3]};
+  line.kind = flanker::drawing_kind::line;
+  line.points = {{43, -23}, {65, -23}};
+  line.colour = 10;
+  auto &point{commands[4]};
+  point.kind = flanker::drawing_kind::point;
+  point.points = {{54, -25}};
+  point.colour = 14;
+
+  for(bool smooth : {false, true}) {
+    framebuffer full{158, 116}, crop{37, 43};
+    auto const draw{[&](framebuffer &frame){
+      frame.full_viewport = flanker::point2s{158, 116};
+      frame.scene_palette = data.palette;
+      if(smooth) renderer.draw(frame, commands);
+      else frame.draw(commands);
+      return frame.rgba(data.palette);
+    }};
+    auto const pixels{draw(full)};
+    int const left{113}, top{13};
+    crop.origin = {flanker::narrow16(full.origin[0] - left), flanker::narrow16(full.origin[1] - top)};
+    auto const clipped{draw(crop)};
+    check(std::set<uint32_t>(clipped.begin(), clipped.end()).size() >= 4, "cropped mirror lost its reflected geometry");
+    for(int y{0}; y < crop.height; ++y) {
+      for(int x{0}; x < crop.width; ++x) {
+        check(clipped[static_cast<size_t>(y * crop.width + x)] == pixels[static_cast<size_t>((top + y) * full.width + left + x)],
+          "clipping a mirror shifted its geometry or dither");
+      }
+    }
+  }
+}
+
 void check_effect_strokes(flanker::game_data const &data, flanker::opengl_scene &renderer) {
   flanker::framebuffer flat{128, 96}, smooth{128, 96};
   flat.scene_palette = smooth.scene_palette = data.palette;
@@ -415,6 +464,7 @@ int main(int argc, char const *const *argv) {
     if(argc > 1) {
       auto const directory{std::filesystem::path{argv[1]}};
       game_data data{directory};
+      check_mirror_crop(data, renderer);
       check_effect_strokes(data, renderer);
       check_tarantul_railings(data, renderer);
       check_demo_terrain(data, directory, renderer);

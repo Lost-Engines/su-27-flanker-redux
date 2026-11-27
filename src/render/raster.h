@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include "render/types.h"
 #include "resources/image.h"
@@ -66,8 +67,19 @@ public:
   // of mesh panels, which can fold around several sides of a deck.
   void draw(std::span<draw_command const> commands, scene_samples *samples = nullptr);
   void polygon(draw_command const &command, std::vector<mesh_span> *mesh_spans = nullptr);
+  // A partially visible scene keeps its full projection and pixel scale.
+  // origin locates its optical centre in this (possibly cropped) framebuffer.
+  std::optional<point2s> full_viewport;
+  point2s scene_size() const {
+    return full_viewport.value_or(point2s{narrow16(width), narrow16(height)});
+  }
+  std::array<int, 2> scene_offset() const {
+    if(!full_viewport) return {};
+    return {(*full_viewport)[0] / 2 - origin[0], (*full_viewport)[1] / 2 - origin[1]};
+  }
   int mesh_pixel_size() const {
-    return std::max(1, std::min(width / 640, height / 480));
+    auto const size{scene_size()};
+    return std::max(1, std::min(size[0] / 640, size[1] / 480));
   }
   template<typename Segment>
   static void stroke_segments(std::span<point2s const> points, bool closed, int size, Segment segment) {
