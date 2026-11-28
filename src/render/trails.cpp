@@ -175,7 +175,7 @@ trail_drawing render_trail(smoke_trail &a, view_context const &view, model_trans
     index = (index + 1) % a.history_size;
   }
   auto const projected{project_vertices(context, result.vertices)};
-  int16_t common{255};
+  int32_t common{255};
   for(auto const &p : projected) {
     common &= p[3];
   }

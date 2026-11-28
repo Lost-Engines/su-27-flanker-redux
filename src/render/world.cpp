@@ -95,11 +95,11 @@ std::vector<point2s> projected_polygon(prepared_model context, view_context cons
   if(context.fast) {
     std::vector<point2s> output;
     for(auto const &point : projected) {
-      output.push_back({point[0], point[1]});
+      output.push_back({narrow16(point[0]), narrow16(point[1])});
     }
     return output;
   }
-  int16_t common{255};
+  int32_t common{255};
   for(auto const &point : projected) {
     common &= point[3];
   }
@@ -576,7 +576,7 @@ void world_renderer::mesh(terrain_node const &node, prepared_model context, view
   }
   auto const projected{project_vertices(context, std::span{node.vertices}.first(node.vertex_counts[level]))};
   if(!context.fast) {
-    int16_t common{255};
+    int32_t common{255};
     for(auto const &p : projected) {
       common &= p[3];
     }
@@ -624,7 +624,7 @@ void world_renderer::mesh(terrain_node const &node, prepared_model context, view
     std::vector<point2s> xy;
     if(context.fast) {
       for(auto const &p : points) {
-        xy.push_back({p[0], p[1]});
+        xy.push_back({narrow16(p[0]), narrow16(p[1])});
       }
     } else {
       xy = clip_project(points, view.centre, true);
@@ -787,7 +787,7 @@ void world_renderer::ground_detail(prepared_model context, view_context const &v
     if(point[3] != 0) {
       continue;
     }
-    command.ground_marks.push_back({narrow16(6 - (approximate_distance({point[0], point[1], point[2]}) >> shift)), narrow16(divide(point[0] * view.centre[0], point[2])), narrow16(divide(point[1] * view.centre[1], point[2]))});
+    command.ground_marks.push_back({narrow16(6 - (approximate_distance({point[0], point[1], point[2]}) >> shift)), narrow16(divide(int64_t{point[0]} * view.centre[0], point[2])), narrow16(divide(int64_t{point[1]} * view.centre[1], point[2]))});
   }
   if(command.ground_marks.empty()) {
     return;

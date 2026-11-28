@@ -9,7 +9,8 @@ namespace flanker {
 struct indexed_image;
 
 using point2s = std::array<int16_t, 2>;
-using clip_point = std::array<int16_t, 4>;
+// A transformed vertex can extend beyond its 16-bit model origin, especially on long trails.
+using clip_point = std::array<int32_t, 4>;
 
 struct model_transform {
   basis3s basis{identity_basis()};
@@ -76,7 +77,7 @@ enum class shadow_layer {
 struct terrain_vertex {
   int32_t x;
   int32_t y;
-  int16_t w;
+  int32_t w;
   uint8_t colour;
 };
 

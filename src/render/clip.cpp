@@ -6,31 +6,31 @@
 namespace flanker {
 namespace {
 
-std::pair<clip_point, int16_t> intersect(clip_point const &a, clip_point const &b, int16_t const mask) {
-  int16_t chosen{0};
+std::pair<clip_point, int32_t> intersect(clip_point const &a, clip_point const &b, int32_t const mask) {
+  int32_t chosen{0};
   int32_t ratio{32767};
-  int32_t numerator{0};
-  int32_t denominator{0};
-  for(int16_t const bit : std::array<int16_t, 5>{16, 2, 1, 8, 4}) {
+  int64_t numerator{0};
+  int64_t denominator{0};
+  for(int const bit : {16, 2, 1, 8, 4}) {
     if(!(mask & bit)) {
       continue;
     }
     auto const distance{[bit](clip_point const &p){
       switch(bit) {
       case 16:
-        return narrow16(p[2] - 1);
+        return int64_t{p[2]} - 1;
       case 2:
-        return narrow16(p[2] - p[0]);
+        return int64_t{p[2]} - p[0];
       case 1:
-        return narrow16(p[2] + p[0]);
+        return int64_t{p[2]} + p[0];
       case 8:
-        return narrow16(p[2] - p[1]);
+        return int64_t{p[2]} - p[1];
       default:
-        return narrow16(p[2] + p[1]);
+        return int64_t{p[2]} + p[1];
       }
     }};
-    int32_t const n{distance(a)};
-    int32_t const d{narrow16(n - distance(b))};
+    int64_t const n{distance(a)};
+    int64_t const d{n - distance(b)};
     int32_t const t{divide(n * 16384, d)};
     if(t < ratio) {
       ratio = t;
@@ -44,19 +44,19 @@ std::pair<clip_point, int16_t> intersect(clip_point const &a, clip_point const &
   }
   auto const &start{numerator < 0 ? b : a};
   auto const &end{numerator < 0 ? a : b};
-  int32_t const n{numerator < 0 ? narrow16(denominator - numerator) : numerator};
+  int64_t const n{numerator < 0 ? denominator - numerator : numerator};
   clip_point result;
   for(size_t i{0}; i < 2; ++i) {
-    result[i] = narrow16(divide(narrow16(end[i] - start[i]) * n, denominator) + start[i]);
+    result[i] = divide((int64_t{end[i]} - start[i]) * n, denominator) + start[i];
   }
-  result[2] = chosen == 16 ? 1 : chosen == 2 ? result[0] : chosen == 1 ? narrow16(-result[0]) : chosen == 8 ? result[1] : narrow16(-result[1]);
-  int16_t code{outcode(result[0], result[1], result[2])};
+  result[2] = chosen == 16 ? 1 : chosen == 2 ? result[0] : chosen == 1 ? -result[0] : chosen == 8 ? result[1] : -result[1];
+  int32_t code{outcode(result[0], result[1], result[2])};
   if(result[2] == 1) {
     code &= ~16;
   }
-  code = static_cast<int16_t>(code & (a[3] | b[3]));
+  code &= a[3] | b[3];
   result[3] = code;
-  return {result, static_cast<int16_t>(mask & (code | chosen))};
+  return {result, mask & (code | chosen)};
 }
 
 } // anonymous namespace
@@ -78,7 +78,7 @@ std::vector<point2s> clip_project(std::span<clip_point const> const points, poin
   clip_point start_clip{};
   clip_point enter_point{};
   clip_point zero{};
-  auto const crossing{[&](clip_point const &first, clip_point const &second, int16_t const mask){
+  auto const crossing{[&](clip_point const &first, clip_point const &second, int32_t const mask){
     auto const result{intersect(first, second, mask)};
     scratch = result.first;
     q = &scratch;
@@ -105,8 +105,8 @@ std::vector<point2s> clip_project(std::span<clip_point const> const points, poin
       }
       border.push_back(code);
     }
-    int32_t const x{(code & 3) ? ((code & 1) ? -scales[0] : scales[0]) : divide(p[0] * scales[0], p[2])};
-    int32_t const y{(code & 12) ? ((code & 8) ? scales[1] : -scales[1]) : divide(p[1] * scales[1], p[2])};
+    int32_t const x{(code & 3) ? ((code & 1) ? -scales[0] : scales[0]) : divide(int64_t{p[0]} * scales[0], p[2])};
+    int32_t const y{(code & 12) ? ((code & 8) ? scales[1] : -scales[1]) : divide(int64_t{p[1]} * scales[1], p[2])};
     output.push_back({narrow16(x), narrow16(y)});
   }};
   if((*a)[3] & 16) {
@@ -118,7 +118,7 @@ std::vector<point2s> clip_project(std::span<clip_point const> const points, poin
     start_clip = intersect(*b, *a, 16).first;
     q = &start_clip;
   }
-  int16_t code{(*q)[3]};
+  int32_t code{(*q)[3]};
   for(size_t step{0}; step < 4096; ++step) {
     bool behind{false};
     if(code == 0) {

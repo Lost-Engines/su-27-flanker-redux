@@ -175,8 +175,8 @@ void clipped_projection(prepared_model &model) {
   model.projected_position = model.position;
 }
 
-int16_t outcode(int16_t const x, int16_t const y, int16_t const z) {
-  return static_cast<int16_t>((z < 2 ? 16 : 0) | (x >= z ? 2 : 0) | (y >= z ? 8 : 0) | (x <= narrow16(-z) ? 1 : 0) | (y <= narrow16(-z) ? 4 : 0));
+int32_t outcode(int32_t const x, int32_t const y, int32_t const z) {
+  return (z < 2 ? 16 : 0) | (x >= z ? 2 : 0) | (y >= z ? 8 : 0) | (x <= -int64_t{z} ? 1 : 0) | (y <= -int64_t{z} ? 4 : 0);
 }
 
 std::vector<clip_point> project_vertices(prepared_model &model, std::span<vector3s const> const points) {
@@ -190,32 +190,32 @@ std::vector<clip_point> project_vertices(prepared_model &model, std::span<vector
     return project_vertices(model, points);
   }};
   for(auto const &point : points) {
-    vector3i dot;
+    std::array<int64_t, 3> dot;
     for(size_t i{0}; i < 3; ++i) {
       int64_t sum{0};
       for(size_t j{0}; j < 3; ++j) {
         sum += int32_t{model.projected[j][i]} * point[j];
       }
-      dot[i] = narrow32(sum);
+      dot[i] = sum;
     }
     clip_point output;
     if(model.fast) {
-      auto const z{narrow16((dot[2] >> 14) + model.projected_position[2])};
+      auto const z{(dot[2] >> 14) + model.projected_position[2]};
       if(z < 2) {
         return retry_clipped();
       }
       for(size_t i{0}; i < 2; ++i) {
-        int32_t const value{divide(narrow32(int64_t{dot[i]} + model.projected_position[i]), z)};
+        int32_t const value{divide(dot[i] + model.projected_position[i], z)};
         if(value < -32767 || value > 32767) {
           return retry_clipped();
         }
-        output[i] = static_cast<int16_t>(value);
+        output[i] = value;
       }
       output[2] = 0;
       output[3] = 0;
     } else {
       for(size_t i{0}; i < 3; ++i) {
-        output[i] = narrow16((dot[i] >> 14) + model.projected_position[i]);
+        output[i] = static_cast<int32_t>((dot[i] >> 14) + model.projected_position[i]);
       }
       output[3] = outcode(output[0], output[1], output[2]);
     }
@@ -224,9 +224,9 @@ std::vector<clip_point> project_vertices(prepared_model &model, std::span<vector
   return result;
 }
 
-int16_t effect_sort_depth(int16_t const z, int const precision_shift, double const detail_distance) {
+int16_t effect_sort_depth(int32_t const z, int const precision_shift, double const detail_distance) {
   int const shift{precision_shift - 5};
-  int const depth{shift > 0 ? shift_left(z, static_cast<unsigned>(shift)) : z >> -shift};
+  double const depth{shift > 0 ? std::ldexp(static_cast<double>(z), shift) : static_cast<double>(z >> -shift)};
   return static_cast<int16_t>(std::clamp(depth / detail_distance, -32768.0, 32767.0));
 }
 

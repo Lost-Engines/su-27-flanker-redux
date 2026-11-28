@@ -160,6 +160,16 @@ void rendering_tests() {
   std::array<flanker::vector3s, 1> const distant{{{10, -10, 100}}};
   auto const projected{flanker::project_vertices(safe, distant)};
   check(safe.fast && projected == std::vector<flanker::clip_point>{{192, -108, 0, 0}}, "safe fast projection keeps native arithmetic");
+  // This mirror-view ribbon is wholly to the right. Its last vertex used to wrap to the left.
+  auto ribbon{flanker::prepare({}, view, 0)};
+  ribbon.projected_position = {12000, -6020, 9984};
+  std::array<flanker::vector3s, 4> const offsets{{{20690, -37, 0}, {20680, -31, 0}, {20767, 6, 12}, {20778, 0, 11}}};
+  auto const offscreen{flanker::project_vertices(ribbon, offsets)};
+  check(offscreen.back()[0] == 32778 && std::ranges::all_of(offscreen, [](auto const &p){ return p[3] == 2; })
+        && flanker::clip_project(offscreen, view.centre, true).empty(), "long smoke ribbon stays outside the mirror");
+  std::array<flanker::clip_point, 2> const crossing{{{-40000, -4000, 10000, 1}, {40000, 4000, 10000, 2}}};
+  std::vector<flanker::point2s> const visible{{-320, -24}, {320, 24}};
+  check(flanker::clip_project(crossing, {320, 240}, false) == visible, "wide edge clips at both viewport boundaries");
   /// Golden near-plane cases include the final bridge after the last source vertex.
   std::array<flanker::clip_point, 3> const first{{{0, 0, -5, 31}, {10, 0, 20, 0}, {0, 10, 20, 0}}};
   std::vector<flanker::point2s> const first_expected{{0, 240}, {320, 240}, {320, 0}, {160, 0}, {0, 120}};

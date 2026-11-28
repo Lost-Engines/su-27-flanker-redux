@@ -54,7 +54,7 @@ std::vector<point2s> coordinates(shape_surface const &surface, std::span<clip_po
     std::vector<point2s> result;
     result.reserve(points.size());
     for(auto const &p : points) {
-      result.push_back({p[0], p[1]});
+      result.push_back({narrow16(p[0]), narrow16(p[1])});
     }
     return result;
   }
