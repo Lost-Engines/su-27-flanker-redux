@@ -144,7 +144,8 @@ file contains trigger presses but omits their outcomes. During recorded
 playback Redux uses the six releases confirmed in the Windows executable to
 reproduce the original pylon inventory and weight. Other aircraft and combat
 effects run in the simulation and can differ. Taking the controls returns
-release decisions to the live simulation.
+release decisions to the live simulation. When the ejected pilot lands, the
+tower camera picks the first remaining viewable actor, as in October’s executable.
 
 `flanker_render_dos_demo ASSETS --demo-win --resolution 1920x1440 --audio-u8 FILE`
 writes four Redux frames per 16 Hz mission tick, using the normal capture

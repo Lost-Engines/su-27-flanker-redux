@@ -549,8 +549,10 @@ void mission_runtime::prepare_frame() {
 }
 
 void mission_runtime::implementation::find_observer_subject() {
-  // 0x44bd8a takes the first viewable actor when the mission has no pilot.
-  if(!e.get<uint32_t>(0x51ae7c)) {
+  // Retail 0x44bd8a selects the first viewable actor for an observer.
+  // October 0x4038ec also repeats that search when the followed actor retires.
+  auto const followed{e.get<uint32_t>(0x51ae7c)};
+  if(!followed || (e.showcase == demo_edition::windows && !(e.get<uint32_t>(followed + 0x87) & 0x8000))) {
     for(auto a{e.get<uint32_t>(0x482450)}; a; a = e.get<uint32_t>(a + 8)) {
       if(e.get<uint32_t>(a + 0x87) & 0x10) {
         e.reference(0x51ae7c, a);

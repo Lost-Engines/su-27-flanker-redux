@@ -44,6 +44,11 @@ int main(int argc, char const *const *argv) {
   check(run.replay_finished() && run.telemetry().speed == 0, "October showcase did not finish parked");
   check(trajectory == flanker::demo_reference::windows_trajectory && attitude_mass == 0x0e857ae3e557d3fcULL,
     "flight differs from the trace of October's SU27.EXE");
+  run.prepare_frame();
+  auto const &world{run.world()};
+  auto const subject{world.get<uint32_t>(0x51ae7c)};
+  check(subject && (world.get<uint32_t>(subject + 0x87) & 0x8010) == 0x8010,
+    "closing tower view stayed on the retired parachutist");
   flanker::simulation::mission_runtime takeover{data, demo, true};
   takeover.step();
   auto const position{takeover.telemetry().position};
