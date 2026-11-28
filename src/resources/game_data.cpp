@@ -6,6 +6,7 @@ namespace flanker {
 game_data::game_data(std::filesystem::path const &directory, bool const legacy_terrain, bool const alternate_terrain)
   : demo_flight_model{read_file(directory / "demo_dos/flight.bin")},
     demo_world_tables{read_file(directory / "demo_dos/world.bin")},
+    windows_world_tables{read_file(directory / "demo_win/world.bin")},
     demo_cockpit_resources{directory / "demo_dos/cockpit"},
     windows_demo_colours{directory / "demo_win/colours"},
     image{directory / "tables/flight.tbl"},

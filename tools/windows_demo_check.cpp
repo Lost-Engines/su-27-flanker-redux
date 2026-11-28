@@ -1,14 +1,52 @@
+#include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
 #include "demo_trajectory.h"
-#include "render/lighting.h"
+#include "render/actor_animation.h"
+#include "render/flight_view.h"
 #include "resources/recording.h"
+
+namespace flanker {
+struct flight_view_probe {
+  static uint32_t subject(flight_view const &view) {
+    auto const controller{view.controller()};
+    return controller ? view.cameras.get<uint32_t>(controller + 8) : 0;
+  }
+};
+} // namespace flanker
 
 namespace {
 void check(bool condition, char const *message) {
   if(!condition) throw std::runtime_error{message};
+}
+// Compare original object coordinates in game units (32 units per metre).
+bool near(flanker::simulation::detail::world_state const &world, uint32_t actor, flanker::vector3i expected, int tolerance) {
+  if(!actor) return false;
+  auto const position{world.vector<int32_t>(actor + 0x25)};
+  for(size_t i{0}; i < 3; ++i) {
+    if(std::abs(int64_t{position[i]} - expected[i]) > tolerance) return false;
+  }
+  return true;
+}
+
+uint32_t launched(flanker::simulation::detail::world_state const &world, uint32_t owner, uint32_t target, uint16_t model, uint32_t skip = 0) {
+  for(auto p{world.get<uint32_t>(0x482450)}; p; p = world.get<uint32_t>(p + 8)) {
+    if(p != skip && flanker::actor_class(world, p) == 0x3007 && world.get<uint16_t>(p + 0x7f) == model
+       && world.get<uint32_t>(p + 0xb4) == owner && world.get<uint32_t>(p + 0xb0) == target) return p;
+  }
+  return 0;
+}
+
+int contact_pixels(flanker::framebuffer const &frame, int x0, int y0, int x1, int y1) {
+  int count{};
+  for(int y{y0}; y < y1; ++y) {
+    auto const row{frame.pixels.begin() + y * frame.width};
+    count += static_cast<int>(std::count(row + x0, row + x1, 10));
+  }
+  return count;
 }
 } // anonymous namespace
 
@@ -29,21 +67,74 @@ int main(int argc, char const *const *argv) {
   check(run.telemetry().mission_time == noon && run.can_take_control() && !run.can_save_recording(),
     "incorrect showcase clock or playback controls");
 
+  flanker::flight_view view{data};
+  flanker::framebuffer frame{640, 480};
+  uint32_t first_shot{}, second_shot{};
+  int health_before{};
+  uint64_t opponent_path{flanker::demo_reference::initial_hash}, head_angles{flanker::demo_reference::initial_hash};
+  auto const player{run.world().find(1)};
   uint64_t trajectory{flanker::demo_reference::initial_hash}, attitude_mass{flanker::demo_reference::initial_hash};
   for(int tick{0}; tick <= 30630; ++tick) {
     check(run.ticks() == tick && !run.player_crashed(), "October flight stopped early");
     flanker::demo_reference::sample_player(run, trajectory);
     auto const &world{run.world()};
+    bool cut{};
+    for(auto const &event : run.take_events()) {
+      view.event(event);
+      if(event.type == flanker::simulation::runtime_event::kind::camera_input) cut = true;
+    }
+    if((cut && tick <= 8896) || tick == 7954 || tick == 8032 || tick == 8784) view.draw(frame, run);
+    if(tick == 6168) {
+      check(world.get<uint32_t>(world.find(17) + 0x24a) == world.find(13), "first F-15 missed its intercept");
+    } else if(tick == 7728) {
+      check(view.selected() == flanker::flight_camera::cockpit && !world.get<int16_t>(0x4631a0)
+        && !world.get<int16_t>(0x4631a4), "08:03 missed the forward cockpit and its radar");
+    } else if(tick == 7762) {
+      first_shot = launched(world, player, world.find(17), 171);
+      check(first_shot && near(world, world.find(17), {389402, 116072, -1853929}, 2048),
+        "08:06 launch lost the original F-15 flight path");
+    } else if(tick == 7954) {
+      second_shot = launched(world, player, world.find(17), 171);
+      check(second_shot && second_shot != first_shot && flanker::flight_view_probe::subject(view) == second_shot,
+        "camera did not hand off to the second R-77");
+    } else if(tick == 8032) {
+      check(view.selected() == flanker::flight_camera::stores_chase && flanker::flight_view_probe::subject(view) == second_shot
+        && near(world, first_shot, {301811, 126040, -1720810}, 1024)
+        && near(world, second_shot, {197476, 198995, -1848354}, 256), "08:22 lost the two recorded R-77s");
+    } else if(tick == 8784) {
+      check(near(world, world.find(16), {212609, 138253, -2060289}, 0)
+        && contact_pixels(frame, 548, 392, 566, 407) >= 10 && contact_pixels(frame, 490, 425, 534, 449) >= 10,
+        "09:09 cockpit display lost its contacts");
+    } else if(tick == 8896) {
+      auto const opponent{world.find(16)};
+      check(world.get<uint32_t>(0x481420) == opponent && world.get<int16_t>(0x4631a0) == 104
+        && world.get<int16_t>(0x4631a4) == 190 && near(world, opponent, {231213, 118554, -1983673}, 96),
+        "09:16 cockpit did not follow the approaching F-15");
+      auto const newest{launched(world, opponent, player, 240)};
+      auto const older{launched(world, opponent, player, 240, newest)};
+      check(near(world, newest, {232567, 112843, -1973207}, 0) && near(world, older, {236299, 102264, -1949383}, 0),
+        "09:16 encounter lost the two inbound AIM-9s");
+      health_before = world.get(0x481dd3);
+    } else if(tick == 8936) {
+      check(health_before - world.get(0x481dd3) == 57, "incoming hits did not register their October damage");
+    }
+    if(tick >= 8784 && tick <= 9984) {
+      auto const opponent{world.find(16)};
+      check(opponent != 0, "lost the tracked F-15 before 10:24");
+      for(auto value : world.vector<int32_t>(opponent + 0x25)) flanker::demo_reference::hash_word(opponent_path, static_cast<uint32_t>(value));
+      for(uint32_t p : {0x4631a0U, 0x4631a4U}) flanker::demo_reference::hash_word(head_angles, static_cast<uint32_t>(world.get<int16_t>(p)));
+    }
     for(auto const &row : world.basis(0x481d63)) {
       for(auto value : row) flanker::demo_reference::hash_word(attitude_mass, static_cast<uint32_t>(value));
     }
     flanker::demo_reference::hash_word(attitude_mass, world.get<uint32_t>(0x482074));
     for(int step{0}; step < 8; ++step) run.step();
-    run.take_events();
   }
   check(run.replay_finished() && run.telemetry().speed == 0, "October showcase did not finish parked");
   check(trajectory == flanker::demo_reference::windows_trajectory && attitude_mass == 0x0e857ae3e557d3fcULL,
     "flight differs from the trace of October's SU27.EXE");
+  check(opponent_path == 0x4b650a267635669fULL, "F-15 path differs from October between 09:09 and 10:24");
+  check(head_angles == 0x596dcc5d6dcbc58cULL, "cockpit tracking differs from October between 09:09 and 10:24");
   run.prepare_frame();
   auto const &world{run.world()};
   auto const subject{world.get<uint32_t>(0x51ae7c)};
@@ -54,5 +145,5 @@ int main(int argc, char const *const *argv) {
   auto const position{takeover.telemetry().position};
   takeover.take_control();
   check(!takeover.replaying() && takeover.telemetry().position == position, "takeover reset the October flight");
-  std::cout << "Windows showcase passed all 30,631 player states and takeover\n";
+  std::cout << "Windows showcase passed all 30,631 player states, the eight- and nine-minute encounters and takeover\n";
 }

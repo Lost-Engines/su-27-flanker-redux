@@ -10,7 +10,7 @@ struct flight_view_probe {
   }
   static void camera(flight_view &view, simulation::mission_runtime &run) {
     run.prepare_frame();
-    view.update_camera(run.telemetry(), run.world().get(0x462b70), run.substep(), &run.world());
+    view.update_camera(run.telemetry(), run.world().get(0x462b70), run.substep(), &run.presentation_state());
   }
 };
 }

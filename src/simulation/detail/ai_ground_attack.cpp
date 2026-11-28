@@ -97,12 +97,12 @@ void ai_aircraft::fire_ground_missile() {
   }
   bool const ready{get(0x1ac) < extent && e.get<int16_t>(weapon + 51) < get(0x1b4) && get(0x1ac) > 250};
   // The DOS routine (0x38289) leaves the formation order flags to the caller.
-  if(!e.dos_demo()) {
+  if(!e.early_aircraft_motion()) {
     put<uint32_t>(0x216, ready ? get<uint32_t>(0x216) | 4U : get<uint32_t>(0x216) & ~4U);
   }
   if(ready) {
     put(0x22a, int64_t{get(0x22a)} + 1);
-    auto const release_delay{int64_t{get(0x18c)} * (e.dos_demo() ? 2 : 1) + e.get<uint8_t>(weapon + 29)};
+    auto const release_delay{int64_t{get(0x18c)} * (e.early_aircraft_motion() ? 2 : 1) + e.get<uint8_t>(weapon + 29)};
     if(!get(0x22e) && release_delay < get(0x22a) && narrow16(std::abs(int{get<int16_t>(0xf3)})) < 102 && get<int16_t>(0x1b) > 10531) {
       put(0x22a, 0);
       auto const target{get<uint32_t>(0x24a)};
@@ -111,7 +111,7 @@ void ai_aircraft::fire_ground_missile() {
       put(0x236, int64_t{get(0x236)} - 1);
       put(0x22e, std::max(112, get(0x1ac) >> 2));
       // DOS keeps this countdown between releases. SCE adjusts it for task 7.
-      if(!e.dos_demo() && get(0x242) == 7) {
+      if(!e.early_aircraft_motion() && get(0x242) == 7) {
         if(e.get<uint32_t>(target + 0x87) & 0x800) {
           target_timeout(target, get(0x22e));
         }
@@ -124,7 +124,7 @@ void ai_aircraft::fire_ground_missile() {
   } else {
     put(0x22a, 0);
   }
-  if(!e.dos_demo() && e.get<uint32_t>(weapon + 1) == 0x489) {
+  if(!e.early_aircraft_motion() && e.get<uint32_t>(weapon + 1) == 0x489) {
     put(0x216, get(0x216) | 4);
     if(!get(0x21a)) {
       put(0x21a, int64_t{get(0x18c)} + 32);
@@ -258,7 +258,7 @@ int32_t ai_aircraft::ground_attack(flight::terrain_queries const &terrain) {
 int32_t ai_aircraft::bombing_run(flight::terrain_queries const &terrain) {
   auto const weapon{get<uint32_t>(0x11f)};
   // The demo starts with target selection; SCE added a level-flight phase.
-  int32_t const phase{e.dos_demo() && get(0x1e4) == 1 ? 2 : get(0x1e4)};
+  int32_t const phase{e.early_aircraft_motion() && get(0x1e4) == 1 ? 2 : get(0x1e4)};
   auto const route{get<uint32_t>(0x103) + static_cast<uint32_t>(get<int16_t>(0xff)) * 18};
   auto const waypoint{e.vector<int32_t>(route)};
   auto const horizontal_delta{[&](vector3i const &point){
@@ -269,7 +269,7 @@ int32_t ai_aircraft::bombing_run(flight::terrain_queries const &terrain) {
     if(level_attitude()) {
       put(0x1e4, 2);
     }
-  } else if(phase == 2 && e.dos_demo()) {
+  } else if(phase == 2 && e.early_aircraft_motion()) {
     if(get(0x198) > 0) {
       return 0;
     }
@@ -351,16 +351,16 @@ int32_t ai_aircraft::bombing_run(flight::terrain_queries const &terrain) {
     if(narrow16(toward_waypoint(point))) {
       put(0x1e4, 4);
       int32_t height{terrain.maximum_along_segment(e.vector<int32_t>(a + 0x25), point)};
-      if(!e.dos_demo() && (get(0x216) & 256)) {
+      if(!e.early_aircraft_motion() && (get(0x216) & 256)) {
         height = 1280;
       } else {
-        if(e.dos_demo() || (e.get<uint32_t>(weapon + 1) & 0x200)) {
+        if(e.early_aircraft_motion() || (e.get<uint32_t>(weapon + 1) & 0x200)) {
           height = std::max(height, terrain.height_bound(point, false));
         }
         height = narrow32(int64_t{height} + 1600);
       }
       if(height <= waypoint[1]) {
-        height = std::min(e.dos_demo() ? 224000 : 320000, waypoint[1]);
+        height = std::min(e.early_aircraft_motion() ? 224000 : 320000, waypoint[1]);
       }
       put(0x202, height);
       put(0x20a, height);
@@ -389,7 +389,7 @@ int32_t ai_aircraft::bombing_run(flight::terrain_queries const &terrain) {
       put(0x1e4, 6);
       if(!(e.get<uint32_t>(weapon + 1) & 0x200)) {
         // The X35's value of 750 takes the ground-attack branch in the DOS demo.
-        if(e.get<int16_t>(weapon + 47) < (e.dos_demo() ? 875 : 750)) {
+        if(e.get<int16_t>(weapon + 47) < (e.early_aircraft_motion() ? 875 : 750)) {
           if((e.get(get<uint32_t>(0xfb) + 4) & 15) < 4) {
             if(result == -1) {
               return -1;
@@ -497,7 +497,7 @@ int32_t ai_aircraft::bombing_run(flight::terrain_queries const &terrain) {
       }
     }
     if(!get(0x22a)) {
-      put(0x198, e.dos_demo() ? 160 : int64_t{get(0x18c)} + (bomb ? 16 : 128));
+      put(0x198, e.early_aircraft_motion() ? 160 : int64_t{get(0x18c)} + (bomb ? 16 : 128));
       auto const current{get<uint32_t>(0x24a)};
       if(bomb && current) {
         target_timeout(current, get(0x22e));
@@ -508,7 +508,7 @@ int32_t ai_aircraft::bombing_run(flight::terrain_queries const &terrain) {
       e.reference(a + 0x24a, 0);
     }
   } else if(phase == 9 && get(0x198) < 0) {
-    put<uint32_t>(0x216, get<uint32_t>(0x216) & ~(e.dos_demo() ? 4U : 6U));
+    put<uint32_t>(0x216, get<uint32_t>(0x216) & ~(e.early_aircraft_motion() ? 4U : 6U));
     send(formation_root(e, a), 15, get<int16_t>(0x10));
     return -1;
   }

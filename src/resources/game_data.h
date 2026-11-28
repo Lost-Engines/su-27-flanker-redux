@@ -39,6 +39,7 @@ public:
   };
   bytes demo_flight_model;
   bytes demo_world_tables;
+  bytes windows_world_tables;
   resource_bank demo_cockpit_resources;
   resource_bank windows_demo_colours;
   std::array<uint8_t, 256 * 3> dos_day_palette{};

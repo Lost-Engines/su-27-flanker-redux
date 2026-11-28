@@ -147,6 +147,14 @@ effects run in the simulation and can differ. Taking the controls returns
 release decisions to the live simulation. When the ejected pilot lands, the
 tower camera picks the first remaining viewable actor, as in October’s executable.
 
+The regression also follows the two F-15s around the eight- and nine-minute
+marks. It checks the forward cockpit at 08:03, both player-launched R-77s and
+the camera’s handoff to the second one. At 09:09 it checks the two visible
+symbols on the cockpit display. The F-15’s position and the cockpit yaw and
+pitch match all 1,201 ticks from 09:09 through 10:24. The check also compares
+the positions of both incoming missiles at 09:16 and the damage they cause.
+These reference values come from the October executable.
+
 `flanker_render_dos_demo ASSETS --demo-win --resolution 1920x1440 --audio-u8 FILE`
 writes four Redux frames per 16 Hz mission tick, using the normal capture
 settings and mission mixer. The original Windows capture has one frame per

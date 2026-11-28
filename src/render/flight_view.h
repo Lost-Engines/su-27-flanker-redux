@@ -58,7 +58,7 @@ private:
   std::vector<std::pair<int, uint32_t>> camera_keys;
   static uint32_t constexpr subject_address{0x481d50};
   uint32_t controller() const;
-  void update_camera(flight::player_telemetry const &player, int32_t tick, unsigned sub_tick, simulation::detail::world_state const *world);
+  void update_camera(flight::player_telemetry const &player, int32_t tick, unsigned sub_tick, simulation::detail::world_state *world);
   view_context projection(point2s size = {640, 480}) const;
   void draw_scene(framebuffer &target, flight::player_telemetry const &player, int32_t tick, unsigned sub_tick, simulation::mission_runtime *mission);
   void camera_world(simulation::detail::world_state const &world);

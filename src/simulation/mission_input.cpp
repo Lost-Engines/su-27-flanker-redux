@@ -57,7 +57,8 @@ void mission_runtime::implementation::connect_input() {
     auto const old{e.get<uint32_t>(0x465970)};
     flanker::detail::leave_special_view(e, old);
     flanker::detail::enter_special_view(e, camera);
-    if(old == 0x51ae94 && camera != old) {
+    // October keeps the tracked aircraft while an external shot is on screen.
+    if(old == 0x51ae94 && camera != old && e.showcase != demo_edition::windows) {
       head.select(1);
     }
     if(camera == 0x51ae94) {

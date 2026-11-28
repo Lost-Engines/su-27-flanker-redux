@@ -139,3 +139,12 @@ The dedicated launcher supplies the demo executable's built-in `l3 t2` options,
 player selection, skill levels, clock and random seed. `--flight-model dos-demo`
 selects only player dynamics; the demo's world and weapon changes belong to
 `--demo-dos`.
+
+## October 1995 Windows showcase
+
+`demo_win/world.bin` contains the original Windows demo’s game object and
+motion data, including the R-77 used in the eight-minute sequence. It uses
+the same entry format as the September table, with the signature `W95WRL01`.
+The converter matches object and model names across the two installations
+and checks the October executable and `SHPLIB.LBB` hashes before extraction.
+`--demo-win` loads these tables alongside the October input recording.

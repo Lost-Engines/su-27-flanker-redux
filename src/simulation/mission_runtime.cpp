@@ -48,7 +48,7 @@ mission_runtime::implementation::implementation(game_data const &data, mission c
     spawner{e, data, weapons},
     appearance{data, e},
     keys{e},
-    head{e, data.trigonometry} {
+    head{e, data.trigonometry, scenario.showcase == demo_edition::windows} {
   if(this->online && (scenario.showcase != demo_edition::none || scenario.flight_model != flight::model::retail)) {
     throw format_error{"multiplayer requires the retail flight model"};
   }
@@ -76,9 +76,9 @@ mission_runtime::implementation::implementation(game_data const &data, mission c
       e.put<int16_t>(std::array<uint32_t, 3>{0x480330, 0x4808e0, 0x480608}[j] + model * 2U, m.extents[j]);
     }
   }
-  if(e.dos_demo()) {
-    binary_view const tables{data.demo_world_tables};
-    tables.require(tables.string(0, 8) == "D95WRL01", "invalid DOS demo world tables");
+  if(e.showcase != demo_edition::none) {
+    binary_view const tables{e.dos_demo() ? data.demo_world_tables : data.windows_world_tables};
+    tables.require(tables.string(0, 8) == (e.dos_demo() ? "D95WRL01" : "W95WRL01"), "invalid demo world tables");
     binary_reader reader{tables};
     reader.take(8);
     auto const count{reader.read<uint32_t>()};
@@ -391,6 +391,10 @@ void mission_runtime::implementation::step() {
     }
     tasks.advance();
     e.main_tick(guard);
+    if(e.showcase == demo_edition::windows && e.get<uint32_t>(0x46596c) == 0x51ae94 &&
+       ((e.get<uint8_t>(0x4631b4) & 7) || e.get<uint32_t>(0x481420))) {
+      head.follow();
+    }
     fragments.advance(terrain);
     if(scenario.flight_model == flight::model::dos_demo && e.get<uint32_t>(0x4643f8) >= 0x35314d46 && (e.get<uint32_t>(player_address + 0x87) & 0x4000)) {
       player.movement_step(false);
@@ -580,7 +584,8 @@ void mission_runtime::prepare_frame(int16_t const elapsed_ms) {
   detail::prepare_presentation(e, milliseconds);
 }
 void mission_runtime::prepare_cockpit() {
-  if(state->e.get<uint8_t>(0x4631b4) & 7 || state->e.get<uint32_t>(0x481420)) {
+  if(state->e.showcase != demo_edition::windows &&
+     ((state->e.get<uint8_t>(0x4631b4) & 7) || state->e.get<uint32_t>(0x481420))) {
     state->head.follow();
   }
 }

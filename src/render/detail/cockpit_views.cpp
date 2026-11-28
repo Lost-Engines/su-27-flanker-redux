@@ -1,4 +1,5 @@
 #include "cockpit_views.h"
+#include "render/actor_animation.h"
 #include <algorithm>
 #include <bit>
 
@@ -28,9 +29,20 @@ vector3s shorten(vector3i const &v, bool const up = true) {
 }
 }
 
-cockpit_views::cockpit_views(address_space &state, sine_table const &sines)
+basis3s cockpit_view_basis(basis3s const &aircraft, int const yaw, int const pitch, sine_table const &sines) {
+  basis3s view{aircraft[2], {}, aircraft[0]};
+  for(size_t i{0}; i < 3; ++i) {
+    view[1][i] = narrow16(-aircraft[1][i]);
+  }
+  rotate(view, 1, yaw, sines);
+  rotate(view, 0, pitch, sines);
+  return view;
+}
+
+cockpit_views::cockpit_views(address_space &state, sine_table const &sines, bool const october)
   : e{state},
-    sines{sines} {
+    sines{sines},
+    october{october} {
   // 0x462658 is the original quarter-circle arctangent table.
   for(uint32_t i{0}; i < atans.size(); ++i) {
     atans[i] = e.get<uint16_t>(0x462658 + i * 2);
@@ -45,6 +57,28 @@ cockpit_views::cockpit_views(address_space &state, sine_table const &sines)
     }
     e.put<uint32_t>(slot, value);
   };
+}
+
+// October SU27.EXE 0x407555 selects the nearest visible aircraft in the
+// pilot's current view. Derive the gaze from the mission pose so seeking and
+// rendering between ticks see the same aircraft.
+uint32_t cockpit_views::nearest_aircraft(uint32_t const actor) const {
+  auto const gaze{cockpit_view_basis(e.basis(actor + 0x13), e.get<int16_t>(0x4631a8), e.get<int16_t>(0x4631ac), sines)[2]};
+  auto const position{e.vector<int32_t>(actor + 0x25)};
+  uint32_t nearest{};
+  int limit{288000};
+  size_t visited{};
+  for(auto p{e.get<uint32_t>(0x482450)}; p; p = e.get<uint32_t>(p + 8)) {
+    if(++visited > 65536) throw format_error{"cyclic cockpit target list"};
+    if(actor_class(e, p) != 0x3006 || !(e.get<uint8_t>(p + 0x87) & 8)) continue;
+    auto const delta{difference(e.vector<int32_t>(p + 0x25), position)};
+    auto const range{approximate_distance(delta)};
+    if(range < limit && dot14(gaze, normalise14(shorten(delta, false)).first) > 14188) {
+      limit = range;
+      nearest = p;
+    }
+  }
+  return nearest;
 }
 
 void cockpit_views::select(int const key) {
@@ -64,15 +98,25 @@ void cockpit_views::select(int const key) {
     if(!actor) {
       return;
     }
-    auto const position{e.vector<int32_t>(actor + 0x43)};
+    auto const position{e.vector<int32_t>(actor + (october ? 0x25 : 0x43))};
     int const mode{e.get(0x481d2c)};
     int const nav{e.get(0x481d28)};
-    if(mode == 0 && (nav == 2 || nav == 3)) {
+    if(october && (flags & 7)) {
+      reference(0x481420, 0);
+      flags &= ~7;
+    } else if(mode == 0 && (nav == 2 || nav == 3)) {
       auto const airport{nearest_airport(position)};
       if(airport && approximate_distance(difference(e.vector<int32_t>(airport + 10), position)) < 480000) {
         e.put<uint32_t>(0x48231c, airport + 10);
         flags |= 2;
       }
+    } else if(october) {
+      auto target{u(0x481420)};
+      if(!target) {
+        target = nearest_aircraft(actor);
+        reference(0x481420, target);
+      }
+      if(target) flags |= 1;
     } else if(mode == 3 && (e.get<int8_t>(0x481c55) == 0 || e.get<int8_t>(0x481c55) == 7 || e.get<int8_t>(0x481c55) == 8)) {
       auto basis{e.basis(0x481d81)};
       rotate(basis, 1, -h(0x481c00), sines);
@@ -123,22 +167,23 @@ void cockpit_views::select(int const key) {
     if(flags & 7) {
       flags &= 248;
       x = 0;
-      y = delta;
+      y = october ? 160 : delta;
     } else {
       y = narrow16(y + delta);
     }
   } else if(key == 0x4c || key == 0x52 || key == 0x53) {
     flags &= 248;
     x = 0;
-    y = key == 0x4c ? 0 : key == 0x52 ? -400 : -240;
-  } else if(key == 0x74) {
+    y = key == 0x4c ? 0 : key == 0x52 && october ? -80 : -240;
+  } else if(key == 0x74 && !october) {
     flags &= 248;
     reference(0x481420, 0);
   } else if(key != 0) {
     return;
   }
   flags = (flags & 207) | 16;
-  x = std::clamp(x, -1280, 1280);
+  int const x_limit{october ? 960 : 1280};
+  x = std::clamp(x, -x_limit, x_limit);
   y = std::clamp(y, -240, 780);
   if(!(flags & 7)) {
     int const index{x / 320};
@@ -161,7 +206,7 @@ void cockpit_views::select(int const key) {
     }
     y = std::max(y, h(p + 2) + divide((std::abs(x) - h(p)) * (h(p + 6) - h(p + 2)), h(p + 4) - h(p)));
   }
-  if(std::abs(x) > 959 && y < -219) {
+  if(!october && std::abs(x) > 959 && y < -219) {
     y = -220;
   }
   e.put<int16_t>(0x4631a0, x);
@@ -170,7 +215,7 @@ void cockpit_views::select(int const key) {
   e.put<int16_t>(0x463192, y);
   height = height + y > 480 || (e.get<uint16_t>(0x463820) & 32768) ? 480 : height + y;
   e.put<int16_t>(0x51aee2, height - 1);
-  int const yaw{x * 5461 / 1280};
+  int const yaw{x * (october ? 4096 : 5461) / x_limit};
   int const pitch{(y - (240 - h(0x48149e))) * 3727 / 780};
   e.put<int16_t>(0x4631a8, yaw);
   e.put<int16_t>(0x4631ac, pitch);
@@ -203,15 +248,16 @@ void cockpit_views::select(int const key) {
 void cockpit_views::follow() {
   int const flags{e.get<uint8_t>(0x4631b4)};
   auto const target{e.get<uint32_t>(0x481420)};
-  auto const pos{target && (e.get<uint8_t>(target + 0x88) & 128) ? target + 0x43 : flags & 6 ? e.get<uint32_t>(0x48231c) : 0};
+  uint32_t const position_offset{october ? 0x25U : 0x43U};
+  auto const pos{target && (e.get<uint8_t>(target + 0x88) & 128) ? target + position_offset : flags & 6 ? e.get<uint32_t>(0x48231c) : 0};
   if(pos) {
-    auto const delta{difference(e.vector<int32_t>(pos), e.vector<int32_t>(e.get<uint32_t>(0x51ae7c) + 0x43))};
+    auto const delta{difference(e.vector<int32_t>(pos), e.vector<int32_t>(e.get<uint32_t>(0x51ae7c) + position_offset))};
     auto const short_vector{shorten(delta)};
     vector3s local;
     for(size_t j{0}; j < 3; ++j) {
       int64_t sum{0};
       for(size_t k{0}; k < 3; ++k) {
-        sum += e.get<int16_t>(0x481d81 + static_cast<uint32_t>(j * 3 + k) * 2) * short_vector[k];
+        sum += e.get<int16_t>((october ? 0x481d63U : 0x481d81U) + static_cast<uint32_t>(j * 3 + k) * 2) * short_vector[k];
       }
       local[j] = narrow16(narrow32(sum) >> 14);
     }
@@ -250,7 +296,8 @@ void cockpit_views::follow() {
         e.put<int16_t>(0x481c04, std::clamp(yaw, -5461, 5461));
         e.put<int16_t>(0x481c06, std::max(-910, pitch));
       }
-      int const x{narrow16(std::clamp(yaw * 1280 / 5461, -1280, 1280) & 65532)};
+      int const x_limit{october ? 960 : 1280};
+      int const x{narrow16(std::clamp(yaw * x_limit / (october ? 4096 : 5461), -x_limit, x_limit) & 65532)};
       int const y{narrow16(std::clamp(pitch * 780 / 3727, -240, 780) & 65534)};
       if(e.get<int16_t>(0x4631a0) == x && e.get<int16_t>(0x4631a4) == y) {
         return;

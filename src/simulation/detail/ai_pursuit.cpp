@@ -54,7 +54,7 @@ int32_t ai_aircraft::steer_tactic(uint32_t const target, flight::terrain_queries
     }
     int32_t const distance{std::max<int32_t>(0, narrow16(get(0x1ac) - 500))};
     int32_t extra{distance * 32};
-    if(!e.dos_demo()) {
+    if(!e.early_aircraft_motion()) {
       int32_t const scale{(e.get<uint32_t>(target + 0x87) & 0x1000) ? 32 : 8};
       extra = std::min(64000, distance * scale);
     }
@@ -285,7 +285,7 @@ void ai_aircraft::select_tactic(uint32_t const target, flight::terrain_queries c
     put(0x1c8, int64_t{e.get(definition + 0x4b)} + narrow16(height >> 12));
     put<uint32_t>(0x216, get<uint32_t>(0x216) & ~512U);
     auto const weapon{get<uint32_t>(0x11f)};
-    if(e.dos_demo()) {
+    if(e.early_aircraft_motion()) {
       // At 0x36d08 the demo checks the height of the current terrain cell.
       if(height < ground() + 9600) {
         put(0x1e0, 12);
@@ -305,7 +305,7 @@ void ai_aircraft::select_tactic(uint32_t const target, flight::terrain_queries c
       return;
     }
     put(0x1e0, 6);
-    if(!e.dos_demo() && ground() && line_of_sight(target, a)) {
+    if(!e.early_aircraft_motion() && ground() && line_of_sight(target, a)) {
       put(0x216, get(0x216) | 512);
     }
     return;

@@ -13,7 +13,7 @@ SOURCE_HASHES = {
 }
 
 
-def collect(source: Path, windows_demo: Path, add, members, retail_models, retail):
+def collect(source: Path, windows_demo: Path, add, members, retail_models, retail, read_address):
     files = {}
     for name, expected in SOURCE_HASHES.items():
         raw = (source / name).read_bytes()
@@ -67,6 +67,19 @@ def collect(source: Path, windows_demo: Path, add, members, retail_models, retai
     add('demo_dos/world.bin', world_tables(image, retail, demo_models, retail_models),
         'demo_dos/SU27.EXE + demo_dos/SHPLIB.LBB', 'convert dynamics tables, model dimensions, flags, hit points and display names',
         source_hashes={name: SOURCE_HASHES[name] for name in ('SU27.EXE', 'SHPLIB.LBB')})
+    windows_sources = {
+        'SU27.EXE': 'a102b290a21b1eb596eb0ba1282db52b97ce6f093ce7d4d2f5efe84f3a83b810',
+        'SHPLIB.LBB': 'e36515c066b88c31a14a275b8417fbc82c03139d95f170d0727a87462475c65f',
+    }
+    windows_files = {name: (windows_demo / name).read_bytes() for name in windows_sources}
+    if any(hashlib.sha256(raw).hexdigest() != windows_sources[name] for name, raw in windows_files.items()):
+        raise ValueError('expected the October 1995 Windows demo executable and model library')
+    def windows(address, size):
+        return read_address(windows_files['SU27.EXE'], address, size)
+    models = dict(members(windows_files['SHPLIB.LBB']))['shplib.bin']
+    add('demo_win/world.bin', windows_world_tables(windows, retail, models, retail_models),
+        'demo_win/SU27.EXE + demo_win/SHPLIB.LBB', 'convert game object records and model dimensions',
+        source_hashes=windows_sources)
     for name, content in members(files['MAP.LBB']):
         add('demo_dos/terrain/' + name, content, 'demo_dos/MAP.LBB',
             'extract member', member=name, source_sha256=SOURCE_HASHES['MAP.LBB'])
@@ -123,6 +136,42 @@ def world_tables(image, retail, demo_models, retail_models):
         motor = b''.join(struct.pack('<ih', age, thrust)
                          for age, thrust in struct.iter_unpack('<hh', demo(profile, end - profile)))
         patch(u32(record, 64), motor)
+    return pack_world_tables(patches, demo_models, retail_models, b'D95WRL01')
+
+
+def windows_world_tables(windows, retail, demo_models, retail_models):
+    """October uses 72-byte store records and the same 6-byte motion keys as retail."""
+    records = range(0x4635c8, 0x463e80, 72)
+    originals = {windows(a + 4, 10): a for a in records}
+    profiles = sorted({struct.unpack('<I', windows(a + 63, 4))[0] for a in records}) + [records.start]
+    profile_ends = dict(zip(profiles, profiles[1:]))
+    patches = {}
+    for index in range(1, 69):
+        address, = struct.unpack('<I', retail(0x467d30 + index * 4, 4))
+        record = retail(address, 71)
+        original = originals.get(record[5:15])
+        if not original or record[2] != 4:
+            continue
+        # Retail prepends a wire ID to this record. Retain its model mapping
+        # and translate the game's motion-table pointer to the bundled layout.
+        for start, length in ((39, 25), (68, 3)):
+            values = windows(original + start - 1, length)
+            if record[start:start + length] != values:
+                patches[address + start] = values
+        source, = struct.unpack('<I', windows(original + 63, 4))
+        dest, = struct.unpack_from('<I', record, 64)
+        # An intermediate key can have zero acceleration. Stop at the next
+        # profile, ignoring any alignment padding after the final timestamp.
+        for key in range(0, profile_ends[source] - source - 5, 6):
+            values = windows(source + key, 6)
+            if key and struct.unpack_from('<I', values)[0] == 0:
+                break
+            if retail(dest + key, 6) != values:
+                patches[dest + key] = values
+    return pack_world_tables(patches, demo_models, retail_models, b'W95WRL01')
+
+
+def pack_world_tables(patches, demo_models, retail_models, signature):
     # Both SHPLIB registries use 29-byte records. Several model IDs were
     # reassigned, so match names before translating the physical fields.
     def models(data):
@@ -138,7 +187,7 @@ def world_tables(image, retail, demo_models, retail_models):
                                 (12, 0x47e9b2 + model * 18), (14, 0x47e9b4 + model * 18)):
             if old[offset:offset + 2] != fields[offset:offset + 2]:
                 patches[address] = old[offset:offset + 2]
-    output = bytearray(b'D95WRL01' + struct.pack('<I', len(patches)))
+    output = bytearray(signature + struct.pack('<I', len(patches)))
     for address, raw in sorted(patches.items()):
         output += struct.pack('<II', address, len(raw)) + raw
     return bytes(output)

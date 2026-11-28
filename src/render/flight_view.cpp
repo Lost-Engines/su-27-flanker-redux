@@ -5,6 +5,7 @@
 #include <set>
 #include "math/attitude.h"
 #include "render/actor_animation.h"
+#include "render/detail/cockpit_views.h"
 #include "render/detail/map_palette.h"
 #include "render/detail/tactical_map.h"
 #include "render/instruments/overlays.h"
@@ -281,7 +282,7 @@ void flight_view::camera_world(simulation::detail::world_state const &e) {
   }
 }
 
-void flight_view::update_camera(flight::player_telemetry const &p, int32_t const tick, unsigned const sub_tick, simulation::detail::world_state const *world) {
+void flight_view::update_camera(flight::player_telemetry const &p, int32_t const tick, unsigned const sub_tick, simulation::detail::world_state *world) {
   auto &c{cameras};
   if(world) {
     camera_world(*world);
@@ -345,6 +346,18 @@ void flight_view::update_camera(flight::player_telemetry const &p, int32_t const
     command(code);
   }
   camera_keys.clear();
+  if(world) {
+    // The simulation holds a release for the camera watching its parent.
+    // Consume it once, after this frame's view selections have been applied.
+    auto const watching{(outside_camera() || chase_camera()) && (c.get<uint16_t>(address + 4) & 0x100)
+      ? c.get<uint32_t>(0x51afdc) : 0};
+    auto const previous{world->get<uint32_t>(0x51afdc)};
+    if(auto const released = world->get<uint32_t>(0x51afd8)) {
+      if(watching && watching == previous) c.reference(0x51afd8, released);
+      world->reference(0x51afd8, 0);
+    }
+    if(watching != previous) world->reference(0x51afdc, watching);
+  }
   c.put(0x462da0, 0);
   camera_changed = false;
   cycle_subject = false;
@@ -522,7 +535,7 @@ void flight_view::status_strip(framebuffer &target, int32_t const tick, simulati
 
 void flight_view::draw_scene(framebuffer &target, flight::player_telemetry const &p, int32_t const tick, unsigned const sub_tick, simulation::mission_runtime *mission) {
   cameras.tower_position = mission ? std::function<std::optional<vector3i>(vector3i const &)>{[mission](vector3i const &p){return mission->tower_position(p);}} : nullptr;
-  update_camera(p, tick, sub_tick, mission ? &mission->world() : nullptr);
+  update_camera(p, tick, sub_tick, mission ? &mission->presentation_state() : nullptr);
   auto scene{mission ? mission->scene() : world_scene{}};
   // The DOS showcase uses elapsed time from zero and fixed daylight.
   bool const demo{mission ? mission->world().dos_demo() : data.uses_dos_demo_assets()};
@@ -558,10 +571,6 @@ void flight_view::draw_scene(framebuffer &target, flight::player_telemetry const
     }
   }
   auto const aircraft_basis{mission ? mission->world().basis(subject_address + 0x31) : p.basis};
-  basis3s basis{aircraft_basis[2], {}, aircraft_basis[0]};
-  for(size_t i{0}; i < 3; ++i) {
-    basis[1][i] = narrow16(-aircraft_basis[1][i]);
-  }
   vector3i position{mission ? mission->world().vector<int32_t>(subject_address + 0x43) : p.position};
   auto const eye{data.image.read(0x4638b0, 6)};
   bool const unobstructed{mission && (mission->world().get<uint16_t>(0x463820) & 32768)};
@@ -572,8 +581,9 @@ void flight_view::draw_scene(framebuffer &target, flight::player_telemetry const
     }
     position[k] = narrow32(int64_t{position[k]} + narrow16(narrow32(sum) >> 14));
   }
-  rotate(basis, 1, mission ? mission->world().get<int16_t>(0x4631a8) : divide(head_x * 5461, 1280), data.trigonometry);
-  rotate(basis, 0, mission ? mission->world().get<int16_t>(0x4631ac) : divide((head_y - 64) * 3727, 780), data.trigonometry);
+  auto basis{detail::cockpit_view_basis(aircraft_basis,
+    mission ? mission->world().get<int16_t>(0x4631a8) : divide(head_x * 5461, 1280),
+    mission ? mission->world().get<int16_t>(0x4631ac) : divide((head_y - 64) * 3727, 780), data.trigonometry)};
   if(mission && camera_mode == flight_camera::cockpit) {
     mission->presentation_state().set_basis(0x51af71, basis);
     mission->presentation_state().set_vector(0x51af83, position);

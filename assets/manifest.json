@@ -2226,6 +2226,17 @@
       "source_sha256": "cbaf12816f17252f1c821595c2470ad0c816ffbb79980c4f12b1b1bb9d187ef4"
     },
     {
+      "path": "demo_win/world.bin",
+      "bytes": 1242,
+      "sha256": "f238667a81dc65a1c82944163bee3f8dea08e3e5281af4003c5a018a8a7c4fad",
+      "source": "demo_win/SU27.EXE + demo_win/SHPLIB.LBB",
+      "operation": "convert game object records and model dimensions",
+      "source_hashes": {
+        "SU27.EXE": "a102b290a21b1eb596eb0ba1282db52b97ce6f093ce7d4d2f5efe84f3a83b810",
+        "SHPLIB.LBB": "e36515c066b88c31a14a275b8417fbc82c03139d95f170d0727a87462475c65f"
+      }
+    },
+    {
       "path": "editor/tech.dat",
       "bytes": 43409,
       "sha256": "4ca68590d0b42512f2c727844d63a18a8c8d5332c5dc0b076804e7df77e8d14a",
