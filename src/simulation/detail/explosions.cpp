@@ -56,7 +56,7 @@ void explosion_system::explode(uint32_t const source, vector3i &position, uint32
         e.set_vector(position_address, position);
       }
     }
-    if(e.dos_demo) {
+    if(e.dos_demo()) {
       // DOS 0x14fa5 uses EXPL_06 for the flash and sizes it from the effect radius.
       stationary(0x10c, position, 224, radius < 75 ? divide(radius * 16384, 75) : 0);
     } else {
@@ -84,7 +84,7 @@ void explosion_system::explode(uint32_t const source, vector3i &position, uint32
     {
     sample = 14;
     auto const extent{e.get<int16_t>(0x480330 + e.get<uint32_t>(source + 0x7f) * 2)};
-    auto const scale{e.dos_demo ? extent * 8 : (extent < 1921 ? extent * 4 : 0)};
+    auto const scale{e.dos_demo() ? extent * 8 : (extent < 1921 ? extent * 4 : 0)};
     stationary(0x10a, e.vector<int32_t>(source + 0x25), 304);
     if(e.get(source + 0x83) < 1) {
       moving(0x112, source, e.vector(source + 0x95), 24, -1, scale);
@@ -140,13 +140,13 @@ void explosion_system::explode(uint32_t const source, vector3i &position, uint32
   }
   // September schedules damage from the impact coordinates before placing
   // the ground flash. Its immediate sweep uses each aircraft's model radius.
-  auto const &centre{e.dos_demo ? impact : position};
+  auto const &centre{e.dos_demo() ? impact : position};
   area_damage(centre, power, radius, kind, identifier);
   record_blast(position, power, radius, e.get(0x462b70));
   auto cursor{e.get<uint32_t>(0x482450)};
-  while(auto const target{e.next_actor(cursor, e.dos_demo ? 0x1000 : 0x11000)}) {
+  while(auto const target{e.next_actor(cursor, e.dos_demo() ? 0x1000 : 0x11000)}) {
     int extent{10};
-    if(e.dos_demo) {
+    if(e.dos_demo()) {
       auto const type{actor_class(e, target)};
       if(type != 0x3005 && type != 0x3006) continue;
       extent = e.get<int16_t>(0x47e9ac + (e.get<uint32_t>(target + 0x7f) & 511) * 18);

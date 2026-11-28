@@ -68,7 +68,7 @@ int32_t destruction_system::aircraft_step(uint32_t const task) {
   auto const position{e.vector<int32_t>(actor + 0x25)};
   auto const velocity{e.vector(actor + 0x95)};
   if(phase == 0) {
-    effect({effect_motion::moving, 0x112, position, velocity, 24, 0, radius * (e.dos_demo ? 4 : 2), 0});
+    effect({effect_motion::moving, 0x112, position, velocity, 24, 0, radius * (e.dos_demo() ? 4 : 2), 0});
     attached_blast(actor, radius);
     return 48;
   }
@@ -79,7 +79,7 @@ int32_t destruction_system::aircraft_step(uint32_t const task) {
   }
   if(phase == 2) {
     explosion(actor, 0x4663c8);
-    auto const scale{e.dos_demo ? radius * 16 : (radius < 1921 ? radius * 8 : 0)};
+    auto const scale{e.dos_demo() ? radius * 16 : (radius < 1921 ? radius * 8 : 0)};
     effect({effect_motion::moving, 0x112, e.vector<int32_t>(actor + 0x25), e.vector(actor + 0x95), 24, -1, scale, 0});
     return 20;
   }
@@ -87,13 +87,13 @@ int32_t destruction_system::aircraft_step(uint32_t const task) {
     auto const parts{e.get<uint32_t>(e.get<uint32_t>(actor + 0xfb) + 0x5f)};
     auto const basis{e.basis(actor + 0x13)};
     // The DOS breakup (0x145ce) sends the third fragment up and spreads the four pieces faster.
-    auto directions{std::array{basis[2], basis[0], e.dos_demo ? basis[1] : basis[2], basis[0]}};
-    for(size_t i{e.dos_demo ? 3U : 2U}; i < directions.size(); ++i) {
+    auto directions{std::array{basis[2], basis[0], e.dos_demo() ? basis[1] : basis[2], basis[0]}};
+    for(size_t i{e.dos_demo() ? 3U : 2U}; i < directions.size(); ++i) {
       for(auto &v : directions[i]) {
         v = narrow16(-v);
       }
     }
-    int const shift{e.dos_demo ? 7 : 8};
+    int const shift{e.dos_demo() ? 7 : 8};
     for(uint32_t i{0}; i < directions.size(); ++i) {
       vector3s scattered;
       for(size_t j{0}; j < 3; ++j) {

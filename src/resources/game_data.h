@@ -8,6 +8,7 @@
 #include "math/fixed.h"
 #include "gui/resources.h"
 #include "resources/data_tables.h"
+#include "resources/demo_edition.h"
 #include "resources/image.h"
 #include "resources/resource_bank.h"
 #include "resources/shape.h"
@@ -18,12 +19,15 @@ namespace flanker {
 class game_data {
 public:
   explicit game_data(std::filesystem::path const &directory, bool legacy_terrain = false, bool alternate_terrain = false);
-  void select_terrain(bool legacy, bool alternate = false, bool dos_demo = false);
+  void select_terrain(bool legacy, bool alternate = false, demo_edition edition = demo_edition::none);
   bool uses_legacy_terrain() const {
     return legacy_terrain;
   }
   bool uses_dos_demo_assets() const {
-    return demo_terrain;
+    return showcase == demo_edition::dos;
+  }
+  demo_edition selected_demo() const {
+    return showcase;
   }
   struct model_metadata {
     vector3s extents{};
@@ -59,7 +63,7 @@ private:
   std::filesystem::path asset_root;
   bool legacy_terrain{false};
   bool alternate_terrain{false};
-  bool demo_terrain{false};
+  demo_edition showcase{demo_edition::none};
 };
 
 } // namespace flanker

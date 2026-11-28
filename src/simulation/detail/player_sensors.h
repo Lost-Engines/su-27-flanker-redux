@@ -9,6 +9,13 @@ bool sight_ground_intersection(vector3i &result, vector3i const &origin, vector3
 
 class weapon_deployment;
 
+/// Pylon and lock outcome observed in the original showcase.
+struct confirmed_release {
+  int station{-1};
+  uint32_t target{};
+  uint32_t selected_store{};
+};
+
 class player_sensors {
 public:
   explicit player_sensors(world_state &world, uint32_t state = 0x481b80);
@@ -21,7 +28,7 @@ public:
   std::function<void(uint32_t, uint32_t)> camera_key = [](uint32_t, uint32_t){throw format_error{"sensor camera command is not connected"};};
   void initialise();
   void clear_weapon_cues();
-  void tick(weapon_deployment &deployment);
+  void tick(weapon_deployment &deployment, confirmed_release const *recorded = nullptr);
   void ground_distance();
   void ground_geometry();
   void ground_initialise();

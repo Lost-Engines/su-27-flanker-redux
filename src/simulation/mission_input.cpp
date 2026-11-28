@@ -74,7 +74,7 @@ void mission_runtime::implementation::connect_input() {
     if(camera == 0x51ae94) {
       // The demo's recorded vertical keypad directions predate the SCE layout.
       // Manual camera input and flight takeover keep the current controls.
-      if(scenario.dos_demo && playback && !playback->manual_camera) {
+      if(scenario.showcase != demo_edition::none && playback && !playback->manual_camera) {
         if(code >= 0x47 && code <= 0x49) {
           code += 8;
         } else if(code >= 0x4f && code <= 0x51) {

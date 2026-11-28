@@ -331,13 +331,13 @@ void player_sensors::track() {
       if(!candidate) {
         put<uint16_t>(0, get<uint16_t>(0) & ~4);
       } else {
-        bool accept{e.dos_demo || !(get<uint16_t>(0) & 32)};
+        bool accept{e.dos_demo() || !(get<uint16_t>(0) & 32)};
         if(!accept) {
           random_sequence rng{e.get<uint32_t>(0x465768)};
           accept = !rng.next(3);
           e.put<uint32_t>(0x465768, rng.state());
         }
-        if(e.dos_demo) {
+        if(e.dos_demo()) {
           // The demo notifies the current contact before replacing the reference (0x3cc86).
           emit(target, 1, e.get<uint16_t>(0x4638f8) & 15);
         }
@@ -346,7 +346,7 @@ void player_sensors::track() {
           put<uint16_t>(0, get<uint16_t>(0) | 4);
         }
         target = get<uint32_t>(0x56);
-        if(!e.dos_demo) {
+        if(!e.dos_demo()) {
           emit(target, 1, e.get<uint16_t>(0x4638f8) & 15);
         }
       }
@@ -396,7 +396,7 @@ void player_sensors::air_launch_solution() {
     put<int16_t>(0xd0, 0);
   } else if(code == 0x411 || code == 0x412) {
     // The demo uses target aspect alone for infrared launch clearance.
-    bool const in_range{e.dos_demo
+    bool const in_range{e.dos_demo()
       ? displayed < ((8192 + std::abs(int{get<int16_t>(0x72)})) * 3125 >> 14)
       : get(0x68) < divide(int64_t{infrared(target)} * 2, 3)};
     if(in_range) {

@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include "dos_demo_trajectory.h"
+#include "demo_trajectory.h"
 #include "render/flight_view.h"
 #include "resources/recording.h"
 #include "simulation/mission_runtime.h"
@@ -25,8 +25,8 @@ struct flight_view_probe {
 } // namespace flanker
 
 namespace {
-using flanker::dos_demo_reference::hash_word;
-using flanker::dos_demo_reference::sample_player;
+using flanker::demo_reference::hash_word;
+using flanker::demo_reference::sample_player;
 
 void check(bool const condition, std::string const &message) {
   if(!condition) {
@@ -192,7 +192,7 @@ int main(int const argc, char const *const *const argv) {
   std::filesystem::path const assets{argv[1]};
   auto demo{load_dos_demo(assets)};
   game_data data{assets};
-  data.select_terrain(true, false, true);
+  data.select_terrain(true, false, flanker::demo_edition::dos);
   check(decode_recording(demo.recording).end_tick == 11424, "demo duration changed");
   simulation::mission_runtime run{data, demo, true};
   flight_view view{data};
@@ -220,7 +220,7 @@ int main(int const argc, char const *const *const argv) {
   uint64_t shot_hash{14695981039346656037ULL};
   flanker::bitmap_font const hdd_font{data.cockpit_resources.at("font8x8.fnt")};
   size_t camera_events{0};
-  uint64_t trajectory{flanker::dos_demo_reference::initial_hash};
+  uint64_t trajectory{flanker::demo_reference::initial_hash};
   sample_player(run, trajectory);
   for(auto const &expected : original) {
     while(run.ticks() < expected.tick) {
@@ -427,7 +427,7 @@ int main(int const argc, char const *const *const argv) {
   tick(run); // Consume the end marker after the final mission tick.
   check(run.replay_finished() && run.ticks() == 11424 && run.telemetry().speed == 0 && !run.player_crashed(),
     "demo did not finish parked");
-  check(trajectory == flanker::dos_demo_reference::complete_trajectory, "player trajectory differs from the DOS recording");
+  check(trajectory == flanker::demo_reference::dos_trajectory, "player trajectory differs from the DOS recording");
   check(shots == player_shots.end(), "showcase ended before all ten player missile paths were checked");
   check(next_launch == x35_launches.end(), "DOS showcase finished before the fourth X35 launch");
   auto const ship{run.world().find(4)};
@@ -463,11 +463,11 @@ int main(int const argc, char const *const *const argv) {
   data.select_terrain(false);
   check_palettes(data, false);
   auto mission{decode_mission(read_file(assets / "mission/t_freef.mis"))};
-  check(mission.flight_model == flight::model::retail && !mission.dos_demo, "retail default changed");
+  check(mission.flight_model == flight::model::retail && mission.showcase == flanker::demo_edition::none, "retail default changed");
   simulation::mission_runtime retail{data, mission};
   mission.flight_model = flight::model::dos_demo;
   simulation::mission_runtime earlier{data, mission};
-  check(!earlier.world().dos_demo, "flight-model option changed world rules");
+  check(!earlier.world().dos_demo(), "flight-model option changed world rules");
   check(!(earlier.world().get<uint32_t>(0x481dd7) & 0x20000), "demo player retained retail fine movement");
   auto const start{earlier.world().vector<int32_t>(0x481d75)};
   for(int i{0}; i < 160; ++i) {

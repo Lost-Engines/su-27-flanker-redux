@@ -239,7 +239,8 @@ int32_t normal_flight(player_state &p, environment &e) {
     int32_t const amount{std::min(4751, sign_aoa * 2 - 11206)};
     int32_t const cross_roll{scaled(roll, amount, 12)};
     coupling = cross_roll - scaled(amount, side, 16);
-    side -= cross_roll * 2;
+    // October's 0x420fe1 halves the roll term during high-angle flight.
+    side -= e.motion.flight_model == model::windows_demo ? cross_roll >> 1 : cross_roll * 2;
   }
   int32_t const slip_rate{authority * 17 >> 14};
   int32_t target_slip{scaled(scaled(scaled(side, 1137, 12), qfade, 14), e.get(0x463cb0), 12)};

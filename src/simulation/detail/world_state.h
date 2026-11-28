@@ -2,6 +2,7 @@
 #include <functional>
 #include <optional>
 #include "io/address_space.h"
+#include "resources/demo_edition.h"
 
 namespace flanker::simulation::detail {
 
@@ -16,7 +17,9 @@ struct actor_event {
 class world_state : public address_space {
 public:
   explicit world_state(data_tables const &image);
-  bool dos_demo{false};
+  demo_edition showcase{demo_edition::none};
+  bool dos_demo() const { return showcase == demo_edition::dos; }
+  bool early_aircraft_motion() const { return showcase != demo_edition::none; }
   std::function<uint32_t(size_t)> allocate;
   std::function<uint32_t(size_t)> allocate_temporary;
   std::function<void(uint32_t)> destroy_actor;

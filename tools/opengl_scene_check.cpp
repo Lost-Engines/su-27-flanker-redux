@@ -201,7 +201,7 @@ void check_tarantul_railings(flanker::game_data const &data, flanker::opengl_sce
 }
 
 void check_demo_terrain(flanker::game_data &data, std::filesystem::path const &directory, flanker::opengl_scene &renderer) {
-  data.select_terrain(true, true, true);
+  data.select_terrain(true, true, flanker::demo_edition::dos);
   flanker::simulation::mission_runtime demo{data, flanker::load_dos_demo(directory), true};
   flanker::flight_view view{data};
   flanker::framebuffer frame{960, 527};

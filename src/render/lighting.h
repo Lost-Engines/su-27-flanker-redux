@@ -41,7 +41,7 @@ public:
   explicit time_lighting(game_data const &data, palette_source palette = palette_source::automatic);
   int update(lighting_state &state, int32_t time, std::function<void()> refresh_cockpit = {}) const;
   int32_t panel_brightness(uint32_t time) const;
-  bool uses_dos_palette() const {return palette == palette_source::dos_demo;}
+  bool uses_demo_inks() const {return palette == palette_source::dos_demo || palette == palette_source::windows_demo;}
 
 private:
   game_data const &data;

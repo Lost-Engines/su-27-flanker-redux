@@ -129,6 +129,28 @@ is still flying in Redux. Aircraft 13 is alive in both games. It releases
 its next store 89 ticks later in Redux and survives to appear after the four
 F-15s in the later camera cycle.
 
+## October 1995 Windows showcase
+
+The Windows release ships the same `DEMO.MIS` and terrain as September and a
+different `DEMO.TRK`. `--demo-win` plays its 30,630 input ticks from noon.
+`flanker_windows_demo_check` compares the player's position, orientation, speed
+and mass across all 30,631 states against a trace of the original `SU27.EXE`,
+including the parked aircraft at the end.
+
+The demo compares the mission's aircraft start times to its absolute clock.
+All seven flights are due at startup. Its flight tables match retail, with
+earlier rules for terrain height, aircraft mass and fast rolls. The input
+file contains trigger presses but omits their outcomes. During recorded
+playback Redux uses the six releases confirmed in the Windows executable to
+reproduce the original pylon inventory and weight. Other aircraft and combat
+effects run in the simulation and can differ. Taking the controls returns
+release decisions to the live simulation.
+
+`flanker_render_dos_demo ASSETS --demo-win --resolution 1920x1440 --audio-u8 FILE`
+writes four Redux frames per 16 Hz mission tick, using the normal capture
+settings and mission mixer. The original Windows capture has one frame per
+tick. Both recordings include the initial and final states.
+
 ## Actual window presentation
 
 The original launch tests exercised X11 with software OpenGL and checked internal

@@ -31,7 +31,7 @@ environment::environment(data_tables const &image, std::map<uint32_t, bytes> &sh
 
 void environment::select_model(model const variant, std::span<uint8_t const> raw) {
   motion.flight_model = variant;
-  if(variant == model::retail) {
+  if(variant != model::dos_demo) {
     return;
   }
   binary_view const data{raw};

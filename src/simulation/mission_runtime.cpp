@@ -49,10 +49,10 @@ mission_runtime::implementation::implementation(game_data const &data, mission c
     appearance{data, e},
     keys{e},
     head{e, data.trigonometry} {
-  if(this->online && (scenario.dos_demo || scenario.flight_model != flight::model::retail)) {
+  if(this->online && (scenario.showcase != demo_edition::none || scenario.flight_model != flight::model::retail)) {
     throw format_error{"multiplayer requires the retail flight model"};
   }
-  e.dos_demo = scenario.dos_demo;
+  e.showcase = scenario.showcase;
   ground_detail = detail & 3;
   auto const raw{data.image.read(0x462658, angles.size() * 2)};
   for(size_t i{0}; i < angles.size(); ++i) {
@@ -76,7 +76,7 @@ mission_runtime::implementation::implementation(game_data const &data, mission c
       e.put<int16_t>(std::array<uint32_t, 3>{0x480330, 0x4808e0, 0x480608}[j] + model * 2U, m.extents[j]);
     }
   }
-  if(scenario.dos_demo) {
+  if(e.dos_demo()) {
     binary_view const tables{data.demo_world_tables};
     tables.require(tables.string(0, 8) == "D95WRL01", "invalid DOS demo world tables");
     binary_reader reader{tables};
@@ -114,7 +114,7 @@ mission_runtime::implementation::implementation(game_data const &data, mission c
     }
     playback.emplace(decode_recording(scenario.recording));
   }
-  if(scenario.flight_model == flight::model::dos_demo) {
+  if(scenario.flight_model != flight::model::retail) {
     player.environment.select_model(scenario.flight_model, data.demo_flight_model);
   }
   connect();
@@ -475,7 +475,7 @@ void mission_runtime::take_control() {
 }
 
 bool mission_runtime::can_save_recording() const {
-  return !state->recording_interrupted && !state->scenario.dos_demo;
+  return !state->recording_interrupted && state->scenario.showcase == demo_edition::none;
 }
 mission mission_runtime::recorded_mission() const {
   if(!can_save_recording()) {
@@ -564,7 +564,7 @@ void mission_runtime::prepare_frame(int16_t const elapsed_ms) {
   auto &e{state->e};
   // The DOS object renderer (0x2cba8) composes the current mission tick's
   // pose directly. Retail display poses can extrapolate between ticks.
-  int16_t const milliseconds{e.dos_demo ? int16_t{0} : elapsed_ms};
+  int16_t const milliseconds{e.dos_demo() ? int16_t{0} : elapsed_ms};
   state->find_observer_subject();
   auto const followed{e.get<uint32_t>(0x51ae7c)};
   if(followed && !(e.get<uint32_t>(followed + 0x87) & 0x8000)) {

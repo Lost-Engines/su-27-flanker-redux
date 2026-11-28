@@ -240,8 +240,8 @@ int32_t player_aircraft::systems_tick() {
   if(previous < 1) {
     auto const x{narrow32(int64_t{e.get<int16_t>(0x481f70) >> 5} + e.get(0x481d7d))};
     auto const y{narrow32(int64_t{e.get<int16_t>(0x481f6c) >> 5} + e.get(0x481d75))};
-    // The September demo overwrites the sampled height with sea level (0x19668).
-    auto const height{environment.motion.flight_model == flight::model::dos_demo ? 0 : call(operation::terrain, {x, y}) >> 5};
+    // Both showcases reset sampled ground height to sea level (DOS 0x19668, Windows 0x41daca).
+    auto const height{environment.motion.flight_model != flight::model::retail ? 0 : call(operation::terrain, {x, y}) >> 5};
     e.put(address + 0x1be, std::max(0, height));
     e.put(address + 0x1cc, height < 1 ? 16 : 2);
   }

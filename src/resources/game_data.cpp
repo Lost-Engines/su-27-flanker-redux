@@ -116,16 +116,16 @@ void game_data::load_terrain(resource_bank const &bank, bool const alternate) {
   terrain_roots = std::move(roots);
 }
 
-void game_data::select_terrain(bool const legacy, bool const alternate, bool const dos_demo) {
-  if(legacy == legacy_terrain && alternate == alternate_terrain && dos_demo == demo_terrain) {
+void game_data::select_terrain(bool const legacy, bool const alternate, demo_edition const edition) {
+  if(legacy == legacy_terrain && alternate == alternate_terrain && edition == showcase) {
     return;
   }
-  resource_bank replacement{asset_root / (dos_demo ? "demo_dos/terrain" : legacy ? "terrain_legacy" : "terrain")};
+  resource_bank replacement{asset_root / (edition != demo_edition::none ? "demo_dos/terrain" : legacy ? "terrain_legacy" : "terrain")};
   load_terrain(replacement, alternate);
   terrain_resources = std::move(replacement);
   legacy_terrain = legacy;
   alternate_terrain = alternate;
-  demo_terrain = dos_demo;
+  showcase = edition;
 }
 
 } // namespace flanker

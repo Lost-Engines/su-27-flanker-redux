@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <array>
 #include "flight/detail/approach.h"
 #include "mission_runtime_state.h"
 #include "simulation/detail/formation.h"
@@ -17,6 +19,22 @@ using flanker::simulation::detail::leave_formation;
 using flanker::simulation::detail::player_request;
 using flanker::simulation::detail::request_follower;
 using flanker::simulation::detail::surface_shot;
+
+namespace {
+struct showcase_release {
+  uint32_t input_tick;
+  int station;
+  int16_t target_id;
+  uint16_t selected_store;
+};
+
+// Pylon and panel selection immediately before each release in October's SU27.EXE.
+// The original input stream records the trigger, but does not store lock outcomes.
+constexpr std::array<showcase_release, 6> windows_releases{{
+  {4058, 7, 11, 3}, {4847, 8, 12, 9}, {5233, 1, 15, 9},
+  {7761, 2, 17, 9}, {7953, 3, 17, 9}, {11130, 9, 16, 9},
+}};
+} // anonymous namespace
 
 void mission_runtime::implementation::connect() {
   e.actor_tick = [this](uint32_t a){return tick_actor(a);};
@@ -231,9 +249,19 @@ int32_t mission_runtime::implementation::player_call(player_request const kind, 
   case navigation:
     player.navigation_tick();
     break;
-  case sensors:
-    this->sensors.tick(deployment);
+  case sensors: {
+    if(playback && scenario.showcase == demo_edition::windows && scenario.flight_model == flight::model::windows_demo) {
+      auto const tick{e.get<uint32_t>(0x462b70) - start_tick};
+      detail::confirmed_release result;
+      if(auto it = std::ranges::find(windows_releases, tick, &showcase_release::input_tick); it != windows_releases.end()) {
+        result = {it->station, e.find(it->target_id), weapons.at(it->selected_store).address};
+      }
+      this->sensors.tick(deployment, &result);
+    } else {
+      this->sensors.tick(deployment);
+    }
     break;
+  }
   case autopilot:
     player.automatic_control();
     break;

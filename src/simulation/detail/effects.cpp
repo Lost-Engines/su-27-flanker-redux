@@ -199,8 +199,8 @@ void trail_actor::initialise(uint32_t const parent, uint8_t const colour, uint8_
     }
     e.set_vector(a + 0xa5, p);
   }
-  put<int16_t>(0xbb, trail_history_size(e.dos_demo) - 1);
-  put<int16_t>(0xbd, trail_history_size(e.dos_demo) - 1);
+  put<int16_t>(0xbb, trail_history_size(e.dos_demo()) - 1);
+  put<int16_t>(0xbd, trail_history_size(e.dos_demo()) - 1);
   put<uint32_t>(0x87, 0xa000);
   put(0xab, 65534);
   put(0xaf, 0);
@@ -225,7 +225,7 @@ void trail_actor::rebase() {
   }
   auto const first{get<int16_t>(0xbb)};
   auto const end{get<int16_t>(0xbd)};
-  int const count{trail_history_size(e.dos_demo)};
+  int const count{trail_history_size(e.dos_demo())};
   if(first < 0 || first >= count || end < 0 || end >= count) {
     throw format_error{"trail history index outside ring"};
   }
@@ -256,9 +256,9 @@ int32_t trail_actor::tick() {
   // September increments a word at 0x268dc. The initial 0xfffe counts
   // through zero and the motor trail subsequently reaches its 112-tick limit.
   int64_t const next{int64_t{get(0xab)} + 1};
-  int64_t const active{e.dos_demo ? static_cast<uint16_t>(next) : next};
+  int64_t const active{e.dos_demo() ? static_cast<uint16_t>(next) : next};
   if((get<uint8_t>(0xa2) & 1) && e.get<uint32_t>(parent) == 0x45e4b0) {
-    if(e.get<int16_t>(e.get<uint32_t>(parent + 0xca) + 4) < (e.dos_demo ? 0 : 1)) {
+    if(e.get<int16_t>(e.get<uint32_t>(parent + 0xca) + 4) < (e.dos_demo() ? 0 : 1)) {
       if(get(0xab) == 65534) {
         rebase();
         return 0;
@@ -274,7 +274,7 @@ int32_t trail_actor::tick() {
     }
   }
   put(0xab, active);
-  int const last_slot{trail_history_size(e.dos_demo) - 1};
+  int const last_slot{trail_history_size(e.dos_demo()) - 1};
   if(!(get(0xab) & 3)) {
     if(!get<int16_t>(0xbb)) {
       rebase();
@@ -311,7 +311,7 @@ int32_t trail_actor::tick() {
     }
     e.set_vector(p, point);
     auto const speed{e.get(parent + 0x91)};
-    if(speed < 10 || (!e.dos_demo && speed > 660)) {
+    if(speed < 10 || (!e.dos_demo() && speed > 660)) {
       e.reference(a + 0xb7, 0);
       for(auto address : {0x4621a0U, 0x4621a4U}) {
         if(e.get<uint32_t>(address) == a) {

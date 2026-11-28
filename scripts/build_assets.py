@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build SCE 1.5 resources and the DOS showcase; no original executables run.
+"""Extract SCE 1.5 resources and both 1995 showcases from their original installations.
 
 This is a development tool. The generated assets are checked in and included in
 normal builds, so neither Python nor an original installation is needed to play.

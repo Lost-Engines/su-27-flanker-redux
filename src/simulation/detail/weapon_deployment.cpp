@@ -19,7 +19,7 @@ void weapon_deployment::remove_mass(uint32_t const actor, uint32_t const definit
   e.put(0x482078, e.get(0x482074) >> 12);
   e.put(0x463ce0, int64_t{e.get(0x463ce0)} - e.get<uint8_t>(definition + 34));
 }
-void weapon_deployment::launch(uint32_t const payload, uint32_t const parent, uint32_t const target, int32_t const slot) {
+void weapon_deployment::launch(uint32_t const payload, uint32_t const parent, uint32_t const target, int32_t const slot, uint32_t const selected_store) {
   auto const p{slot_address(payload, slot)};
   auto const definition{e.get<uint32_t>(p + 2)};
   if(!definition || !e.get<uint16_t>(p) || (e.get<uint32_t>(definition + 1) & 0xffffff00U) != 0x400) {
@@ -28,7 +28,9 @@ void weapon_deployment::launch(uint32_t const payload, uint32_t const parent, ui
   auto const offset{e.vector(e.get<uint32_t>(payload + 8) + 2 + static_cast<uint32_t>(slot) * 6)};
   auto const missile{projectile({projectile_kind::missile, parent, target, definition, offset, e.vector(parent + 0x13)})};
   trail(missile, 15, 0, 0, 3);
-  remove_mass(parent, definition);
+  // October 0x4419b0 charges the store selected on the panel, even if
+  // switching stores during a lock left the old pylon mask active.
+  remove_mass(parent, selected_store ? selected_store : definition);
   e.put<uint16_t>(p, e.get<uint16_t>(p) - 1);
   if(!e.get<uint16_t>(p)) {
     e.put<uint32_t>(p + 2, 0);
@@ -105,7 +107,9 @@ std::pair<uint16_t, int16_t> weapon_deployment::jettison(uint32_t const payload,
       velocity[i] = narrow16(velocity[i] - (basis[1][i] >> 10));
     }
     effect({effect_motion::moving, e.get<int16_t>(definition + 35), position, velocity, 320, 573, 0, 0, true});
-    remove_mass(parent, definition);
+    if(e.showcase != demo_edition::windows) {
+      remove_mass(parent, definition);
+    }
     e.put<uint32_t>(p + 2, 0);
     changed(payload, slot);
     if(!(slot & 1)) {

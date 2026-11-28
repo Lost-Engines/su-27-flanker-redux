@@ -12,7 +12,11 @@ lighting_state::lighting_state(game_data const &data) {
 
 time_lighting::time_lighting(game_data const &data, palette_source const source) : data{data}, palette{source} {
   if(palette == palette_source::automatic) {
-    palette = data.uses_dos_demo_assets() ? palette_source::dos_demo : palette_source::retail;
+    switch(data.selected_demo()) {
+    case demo_edition::dos: palette = palette_source::dos_demo; break;
+    case demo_edition::windows: palette = palette_source::windows_demo; break;
+    case demo_edition::none: palette = palette_source::retail; break;
+    }
   }
   auto const raw{data.image.read(0x463d30, times.size() * 16)};
   binary_view const table{raw};
@@ -50,20 +54,16 @@ int time_lighting::update(lighting_state &s, int32_t time, std::function<void()>
       throw format_error{"clock outside original lighting table"};
     }
     for(auto const &[destination, entry] : std::array<std::pair<colour_keyframe *, endpoint const *>, 2>{{{&s.first, &times[index - 1]}, {&s.last, &times[index]}}}) {
-      auto const &raw{data.cockpit_resources.at(entry->name)};
-      if(raw.size() != destination->record.size()) {
+      auto const &scene_bank{data.selected_demo() == demo_edition::windows ? data.windows_demo_colours : data.cockpit_resources};
+      auto const &colour_bank{palette == palette_source::windows_demo ? data.windows_demo_colours : data.cockpit_resources};
+      auto const &light{scene_bank.at(entry->name)};
+      auto const &colours{colour_bank.at(entry->name)};
+      if(light.size() != destination->record.size() || colours.size() != light.size()) {
         throw format_error{"invalid time-of-day colour record"};
       }
-      std::copy(raw.begin(), raw.end(), destination->record.begin());
-      if(palette == palette_source::windows_demo) {
-        auto const &demo{data.windows_demo_colours.at(entry->name)};
-        if(demo.size() != raw.size()) {
-          throw format_error{"invalid Windows demo colour record"};
-        }
-        // The first ten bytes set light direction and intensity. A palette
-        // override changes the RGB ramp while the mission keeps its own light.
-        std::copy(demo.begin() + 10, demo.end(), destination->record.begin() + 10);
-      }
+      // The scene supplies the first ten lighting bytes even with a palette override.
+      std::copy_n(light.begin(), 10, destination->record.begin());
+      std::copy(colours.begin() + 10, colours.end(), destination->record.begin() + 10);
       destination->tick = entry->tick;
     }
   }

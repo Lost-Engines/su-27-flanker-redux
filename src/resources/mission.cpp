@@ -5,20 +5,41 @@
 namespace flanker {
 
 mission load_dos_demo(std::filesystem::path const &directory) {
+  return load_demo(directory, demo_edition::dos);
+}
+
+mission load_demo(std::filesystem::path const &directory, demo_edition const edition) {
+  if(edition == demo_edition::none) {
+    throw format_error{"a showcase edition is required"};
+  }
+  bool const windows{edition == demo_edition::windows};
+  // Both releases shipped the same DEMO.MIS and MAP.LBB.
   auto result{decode_mission(read_file(directory / "demo_dos/mission.mis"))};
   result.format = "FM10";
-  result.dos_demo = true;
-  result.flight_model = flight::model::dos_demo;
-  result.title = "September 1995 DOS demo";
+  result.showcase = edition;
+  result.flight_model = windows ? flight::model::windows_demo : flight::model::dos_demo;
+  result.title = windows ? "October 1995 Windows demo" : "September 1995 DOS demo";
   result.briefing = "The original demo showcase: takeoff, aerobatics, combat and landing. Esc opens the playback menu.";
+  constexpr uint32_t noon{12 * 60 * 60 * 16};
+  if(windows) {
+    // SU27.EXE starts its 16 Hz clock at 12:00. FM10 stores it at header + 2.
+    for(unsigned i{0}; i < 4; ++i) {
+      result.header[2 + i] = static_cast<uint8_t>(noon >> (i * 8));
+    }
+  }
   result.header[10] = 1;
   result.header[13] = 3;
   result.header[38] = 3; // The demo's built-in l3 option multiplies durability by eight.
   bool player{false};
   for(auto &aircraft : result.aircraft) {
-    aircraft.skills.fill(1); // FM10 stores 3 - skill; the demo uses internal skill 2.
+    if(windows) {
+      // October compares the authored clock to noon. All seven flights in
+      // DEMO.MIS are already due when its scheduler first runs.
+      aircraft.start_tick -= std::min(aircraft.start_tick, noon);
+    }
+    aircraft.skills.fill(windows ? 2 : 1); // FM10 stores 3 - skill; the demos request t1 and t2.
     if(!player && aircraft.side == 1 && aircraft.type == 0) {
-      aircraft.skills[0] = 4; // Only the player spawns before t2; its wingman follows later.
+      aircraft.skills[0] = 4; // Mark the first aircraft in the player flight.
       player = true;
     }
   }
@@ -29,7 +50,7 @@ mission load_dos_demo(std::filesystem::path const &directory) {
     }
   }
   result.recording = {13, 0};
-  auto const inputs{read_file(directory / "demo_dos/inputs.bin")};
+  auto const inputs{read_file(directory / (windows ? "demo_win/inputs.bin" : "demo_dos/inputs.bin"))};
   result.recording.insert(result.recording.end(), inputs.begin(), inputs.end());
   return result;
 }

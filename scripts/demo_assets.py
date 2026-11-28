@@ -1,4 +1,4 @@
-"""Extract the September 1995 showcase assets and the Windows demo colours."""
+"""Extract the September DOS and October Windows showcase resources."""
 import hashlib
 import struct
 from pathlib import Path
@@ -27,6 +27,14 @@ def collect(source: Path, windows_demo: Path, add, members, retail_models, retai
         if name == 'day.pal':
             add('demo_dos/cockpit/' + name, content, 'demo_dos/FS.LBB',
                 'extract member', member=name, source_sha256=SOURCE_HASHES['FS.LBB'])
+    for name in ('DEMO.MIS', 'MAP.LBB'):
+        if (windows_demo / name).read_bytes() != files[name]:
+            raise ValueError(f'the two showcases must share {name}')
+    windows_inputs = (windows_demo / 'DEMO.TRK').read_bytes()
+    inputs_hash = 'cbaf12816f17252f1c821595c2470ad0c816ffbb79980c4f12b1b1bb9d187ef4'
+    if hashlib.sha256(windows_inputs).hexdigest() != inputs_hash:
+        raise ValueError('expected the October 1995 Windows DEMO.TRK')
+    add('demo_win/inputs.bin', windows_inputs, 'demo_win/DEMO.TRK', 'copy', source_sha256=inputs_hash)
     windows_hash = '2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089'
     library = (windows_demo / 'FS.LBB').read_bytes()
     if hashlib.sha256(library).hexdigest() != windows_hash:

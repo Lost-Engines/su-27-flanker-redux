@@ -34,18 +34,18 @@ point2s short_point(point const p) {
 }
 
 // SCE reserves these seven colours for instruments and backlit panel artwork.
-// DAY.PAL uses the same slots for hillside shading.
-uint8_t cockpit_ink(uint8_t index, bool dos_palette) {
-  constexpr std::array<uint8_t, 7> dos_inks{10, 10, 15, 14, 28, 22, 7};
-  return dos_palette && index >= 213 && index <= 219 ? dos_inks[index - 213] : index;
+// Both 1995 showcases use the same slots for hillside shading.
+uint8_t cockpit_ink(uint8_t index, bool demo_palette) {
+  constexpr std::array<uint8_t, 7> demo_inks{10, 10, 15, 14, 28, 22, 7};
+  return demo_palette && index >= 213 && index <= 219 ? demo_inks[index - 213] : index;
 }
 
-indexed_image panel(bytes const &raw, game_data const &data, int32_t brightness, size_t protected_count, bool dos_palette) {
+indexed_image panel(bytes const &raw, game_data const &data, int32_t brightness, size_t protected_count, bool demo_palette) {
   auto const raw_markers{data.image.read(0x4632a0, 112)};
   binary_view const table{raw_markers};
   std::array<palette_marker, 7> markers;
   for(size_t i{0}; i < markers.size(); ++i) {
-    markers[i] = {{table.read<uint8_t>(i * 16), table.read<uint8_t>(i * 16 + 4), table.read<uint8_t>(i * 16 + 8)}, cockpit_ink(table.read<uint8_t>(i * 16 + 12), dos_palette)};
+    markers[i] = {{table.read<uint8_t>(i * 16), table.read<uint8_t>(i * 16 + 4), table.read<uint8_t>(i * 16 + 8)}, cockpit_ink(table.read<uint8_t>(i * 16 + 12), demo_palette)};
   }
   return remap_image(raw, data.palette, std::span{markers}.first(protected_count), brightness);
 }
@@ -71,14 +71,14 @@ private:
 };
 } // anonymous namespace
 
-cockpit_renderer::cockpit_renderer(game_data const &data, bool const dos_palette)
+cockpit_renderer::cockpit_renderer(game_data const &data, bool const demo_palette)
   : mirrors{{
       {0x481078, {data.cockpit_resources.at("mirror1.bin"), data.trigonometry}},
       {0x480f10, {data.cockpit_resources.at("mirror2.bin"), data.trigonometry}},
       {0x4811e0, {data.cockpit_resources.at("mirror3.bin"), data.trigonometry}},
     }},
     data{data},
-    dos_palette{dos_palette},
+    demo_palette{demo_palette},
     values{data.image},
     scenery{data},
     small_font{data.cockpit_resources.at("font8x8.fnt")},
@@ -117,7 +117,7 @@ void cockpit_renderer::brightness(int32_t value) {
     return;
   }
   for(auto const &[name, raw] : original_images) {
-    images.insert_or_assign(name, panel(raw, data, value, name == "htan.img" ? 1 : 7, dos_palette));
+    images.insert_or_assign(name, panel(raw, data, value, name == "htan.img" ? 1 : 7, demo_palette));
   }
   panel_brightness = value;
 }
@@ -157,7 +157,7 @@ void cockpit_renderer::commands(framebuffer &target, std::span<command const> co
       }
       auto &scratch{cropped ? *cropped : target};
       for(auto const &c : list.subspan(begin, end - begin)) {
-        auto const ink{cockpit_ink(c.colour, dos_palette)};
+        auto const ink{cockpit_ink(c.colour, demo_palette)};
         switch(c.kind) {
         case command_kind::line:
           {
@@ -187,7 +187,7 @@ void cockpit_renderer::commands(framebuffer &target, std::span<command const> co
           {
           draw_command polygon;
           polygon.colour = ink;
-          polygon.background = cockpit_ink(c.background, dos_palette);
+          polygon.background = cockpit_ink(c.background, demo_palette);
           polygon.mode = c.mode;
           for(auto const &p : c.points) {
             polygon.points.push_back(short_point(p));
@@ -388,7 +388,7 @@ void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const 
       commands(target, list, at);
       return;
     }
-    for(auto &c : list) c.colour = cockpit_ink(c.colour, dos_palette);
+    for(auto &c : list) c.colour = cockpit_ink(c.colour, demo_palette);
     hud_commands(*display, scale, {at[0] - target.width / 2, at[1] - target.height / 2}, list);
   }};
   flush_panel();

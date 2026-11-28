@@ -123,7 +123,7 @@ void movement(player_state &p, motion_environment const &e, bool const fine) {
     p.put(0x1f4, 0);
   }
   auto rates{p.vector(0xf3)};
-  int32_t const count{e.flight_model == model::dos_demo || old_roll <= 512 ? 0 : (old_roll - 1) >> 9};
+  int32_t const count{e.flight_model != model::retail || old_roll <= 512 ? 0 : (old_roll - 1) >> 9};
   int32_t const sign{rates[0] < 0 ? -1 : 1};
   if(count != 0) {
     rates[0] = narrow16(sign * (old_roll - count * 512));

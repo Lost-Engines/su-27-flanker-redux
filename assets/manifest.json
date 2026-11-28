@@ -2218,6 +2218,14 @@
       "source_sha256": "2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089"
     },
     {
+      "path": "demo_win/inputs.bin",
+      "bytes": 181551,
+      "sha256": "cbaf12816f17252f1c821595c2470ad0c816ffbb79980c4f12b1b1bb9d187ef4",
+      "source": "demo_win/DEMO.TRK",
+      "operation": "copy",
+      "source_sha256": "cbaf12816f17252f1c821595c2470ad0c816ffbb79980c4f12b1b1bb9d187ef4"
+    },
+    {
       "path": "editor/tech.dat",
       "bytes": 43409,
       "sha256": "4ca68590d0b42512f2c727844d63a18a8c8d5332c5dc0b076804e7df77e8d14a",

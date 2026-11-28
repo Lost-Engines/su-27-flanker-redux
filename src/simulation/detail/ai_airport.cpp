@@ -103,8 +103,8 @@ int32_t ai_aircraft::takeoff() {
     actuate(false, 32);
     put<uint32_t>(0x216, get<uint32_t>(0x216) & ~8U);
     actuate(false, 32);
-    if(e.dos_demo) {
-      // 0x32eac. The DOS spawner already linked every member on the runway.
+    if(e.early_aircraft_motion()) {
+      // Both demo spawners already linked every formation member on the runway (DOS 0x32eac).
       if(!get<uint32_t>(0x171)) {
         return -1;
       }

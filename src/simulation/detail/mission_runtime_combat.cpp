@@ -67,7 +67,7 @@ void mission_runtime::implementation::connect_combat() {
   };
   explosions.direct_damage = [this](uint32_t a, int16_t power, int16_t source){damage.direct(a, power, static_cast<uint16_t>(source));};
   explosions.area_damage = [this](auto const &p, int16_t power, int16_t radius, int16_t kind, int16_t source){
-    if(!e.dos_demo) {
+    if(!e.dos_demo()) {
       damage.area(p, power, radius, kind, static_cast<uint16_t>(source));
       return;
     }

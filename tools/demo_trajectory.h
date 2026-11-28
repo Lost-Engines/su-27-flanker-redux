@@ -4,9 +4,10 @@
 #include <stdexcept>
 #include "simulation/mission_runtime.h"
 
-namespace flanker::dos_demo_reference {
+namespace flanker::demo_reference {
 inline constexpr uint64_t initial_hash{14695981039346656037ULL};
-inline constexpr uint64_t complete_trajectory{0x67a600da4f510162ULL};
+inline constexpr uint64_t dos_trajectory{0x67a600da4f510162ULL};
+inline constexpr uint64_t windows_trajectory{0x73a42e4c7ce3d6ceULL};
 
 inline void hash_word(uint64_t &hash, uint32_t word) {
   for(int byte{0}; byte < 4; ++byte) {
@@ -21,8 +22,8 @@ inline void sample_player(simulation::mission_runtime const &run, uint64_t &traj
     hash_word(trajectory, w.get<uint32_t>(address));
   }
   int const health{run.ticks() < 3845 ? 640 : run.ticks() < 3928 ? 627 : 607};
-  if(w.get(0x481dd3) != health) {
+  if(w.dos_demo() && w.get(0x481dd3) != health) {
     throw std::runtime_error{std::format("DOS player damage differs at tick {}", run.ticks())};
   }
 }
-} // namespace flanker::dos_demo_reference
+} // namespace flanker::demo_reference

@@ -9,7 +9,7 @@ uint32_t select_seeker_candidate(world_state const &e, uint32_t const mask, int3
   auto const position{e.vector<int32_t>(observer + 0x25)};
   // DOS 0x44fbc starts each scan with no match. Retail keeps the previous
   // contact when the search comes up empty. This also feeds the cockpit display.
-  if(e.dos_demo) {
+  if(e.dos_demo()) {
     current = 0;
   }
   int32_t nearest{narrow32(int64_t{range} + 22400)};
@@ -34,7 +34,9 @@ uint32_t select_seeker_candidate(world_state const &e, uint32_t const mask, int3
 }
 
 void missile_actor::launch(uint32_t const parent, vector3s const &offset, vector3s const &direction, uint32_t const target, uint32_t const definition, uint32_t const owner) {
-  if(!parent || !target) {
+  // A replay can release an airborne store after its recorded target has
+  // already left the live actor list. It enters the usual lost-lock phase.
+  if(!parent || (!target && (e.showcase != demo_edition::windows || !(e.get<uint32_t>(parent + 0x87) & 0x1000)))) {
     throw format_error{"missile launch requires a parent and target"};
   }
   construct_actor(e, a, e.get<uint32_t>(definition + 35), true);
@@ -50,7 +52,7 @@ void missile_actor::launch(uint32_t const parent, vector3s const &offset, vector
   put<uint8_t>(0xa1, 255);
   put(0xa6, 0);
   put(0xaa, 0);
-  put<uint16_t>(0xae, 4);
+  put<uint16_t>(0xae, target ? 4 : 6);
   put<uint16_t>(0xce, e.get<uint16_t>(parent + 0x10));
   if(e.get(0x4643f8) > 0x32314d46 && (definition == 0x467070 || definition == 0x4670b8)) {
     e.put<uint32_t>(definition + 64, 0x466ab0);
@@ -97,12 +99,16 @@ void missile_actor::launch(uint32_t const parent, vector3s const &offset, vector
   e.reference(a + 0xb0, target);
   e.reference(a + 0xb4, owner ? owner : parent);
   put<uint32_t>(0xca, e.get<uint32_t>(definition + 64));
-  put(0xb8, approximate_distance(ai_difference(e.vector<int32_t>(target + 0x25), position)));
+  if(target) {
+    put(0xb8, approximate_distance(ai_difference(e.vector<int32_t>(target + 0x25), position)));
+  } else {
+    put(0xa6, int64_t{e.get(definition + 58)} - 48);
+  }
   put<uint8_t>(0x12, e.get<uint8_t>(parent + 0x12));
   if(e.get<uint32_t>(0x51afdc) == parent) {
     e.reference(0x51afd8, a);
   }
-  if(!e.get<uint16_t>(target + 0x10)) {
+  if(target && !e.get<uint16_t>(target + 0x10)) {
     put<uint16_t>(0xae, get<uint16_t>(0xae) | 16);
   }
   basis3i fine;
@@ -134,7 +140,7 @@ void missile_actor::request_explosion(uint32_t const position_actor, uint32_t co
 void missile_actor::set_mode(uint16_t mode) {
   // September writes a new mode (0x4613d, 0x4681b, 0x468bb, 0x46926).
   // Retail sets bits in the existing mode and can retain its expiry flag.
-  put<uint16_t>(0xae, e.dos_demo ? mode : (get<uint16_t>(0xae) | mode));
+  put<uint16_t>(0xae, e.dos_demo() ? mode : (get<uint16_t>(0xae) | mode));
 }
 
 void missile_actor::mark_changed() {
@@ -149,7 +155,7 @@ void missile_actor::event(int16_t const code) {
     return;
   }
   set_mode(6);
-  if(!e.dos_demo) {
+  if(!e.dos_demo()) {
     mark_changed();
     auto const motor{get<uint32_t>(0xca)};
     if(get(0xa6) < 32 && e.get<int16_t>(motor + 4) <= 0) {
@@ -368,7 +374,7 @@ int32_t missile_actor::tick() {
       auto lead{divide(distance, std::max(closing, 200)) >> 2};
       // The September update at 0x46403 uses the result directly. The target
       // equipment byte read by the retail update was added later.
-      if(!e.dos_demo && !(flags & 128)) {
+      if(!e.dos_demo() && !(flags & 128)) {
         lead >>= e.get<uint8_t>(target + 0x8c) & 31;
       }
       auto const velocity{e.vector(target + 0x95)};

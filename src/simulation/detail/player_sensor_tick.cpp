@@ -20,7 +20,7 @@ void player_sensors::clear_weapon_cues() {
   put(0x90, 0);
   put<uint8_t>(0xd5, 0);
 }
-void player_sensors::tick(weapon_deployment &deployment) {
+void player_sensors::tick(weapon_deployment &deployment, confirmed_release const *const recorded) {
   e.put<uint32_t>(0x481d30, 0);
   put<int16_t>(0x94, 0);
   switch(get<uint8_t>(0xd4)) {
@@ -93,17 +93,20 @@ void player_sensors::tick(weapon_deployment &deployment) {
       camera_key(camera, 55);
     }
   }
-  if(!(e.get<uint16_t>(0x462a30) & 1) || !get<int16_t>(0x94) || !get<uint16_t>(0xd0)) {
+  if(!(e.get<uint16_t>(0x462a30) & 1)) {
     return;
   }
-  auto const definition{e.get<uint32_t>(0x481e6f)};
+  if(recorded ? recorded->station < 0 : (!get<int16_t>(0x94) || !get<uint16_t>(0xd0))) {
+    return;
+  }
+  auto const definition{recorded ? recorded->selected_store : e.get<uint32_t>(0x481e6f)};
   auto const delay{e.get<uint8_t>(definition + 29)};
   auto const now{e.get(0x462b70)};
-  if(narrow16(int64_t{now} - delay - get<int16_t>(0x96)) <= 0) {
+  if(!recorded && narrow16(int64_t{now} - delay - get<int16_t>(0x96)) <= 0) {
     return;
   }
   put(0x96, now);
-  int const slot{std::countr_zero(get<uint16_t>(0xd0))};
+  int const slot{recorded ? recorded->station : std::countr_zero(get<uint16_t>(0xd0))};
   if(slot >= 12) {
     throw format_error{"firing mask outside pylons"};
   }
@@ -152,7 +155,7 @@ void player_sensors::tick(weapon_deployment &deployment) {
     if(!target) {
       target = get<uint32_t>(0x5a);
     }
-    deployment.launch(0x481e6d, 0x481d50, target, slot);
+    deployment.launch(0x481e6d, 0x481d50, recorded ? recorded->target : target, slot, recorded ? definition : 0);
     sound(11, 0);
   }
   if(get<int16_t>(0xce) <= 0) {

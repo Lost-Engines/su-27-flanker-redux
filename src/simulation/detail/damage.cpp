@@ -71,7 +71,7 @@ void damage_system::area(vector3i const &position, int16_t const power, int16_t 
         code = 0x22;
         if(e.get<uint32_t>(actor + 0x87) & 0x6000) {
           code = 0x26;
-          if(e.dos_demo) {
+          if(e.dos_demo()) {
             // 0x149f4 queues this unit for removal in the same main tick.
             e.put<uint32_t>(actor + 0x87, e.get<uint32_t>(actor + 0x87) & ~0x8000U);
             e.put(0x4645f8, int64_t{e.get(0x4645f8)} + 1);

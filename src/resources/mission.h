@@ -8,6 +8,7 @@
 #include <vector>
 #include "io/binary.h"
 #include "flight/model.h"
+#include "resources/demo_edition.h"
 
 namespace flanker {
 
@@ -39,7 +40,7 @@ struct mission_record {
 
 struct mission {
   flight::model flight_model{flight::model::retail};
-  bool dos_demo{false};
+  demo_edition showcase{demo_edition::none};
   std::string format;
   std::string recording_source;
   std::optional<uint8_t> network_slot;                                         // F=12 network recording wrapper.
@@ -51,6 +52,7 @@ struct mission {
   bytes recording;
 };
 
+mission load_demo(std::filesystem::path const &directory, demo_edition edition);
 mission load_dos_demo(std::filesystem::path const &directory);
 mission decode_mission(std::span<uint8_t const> data);
 bytes encode_mission(mission const &value);

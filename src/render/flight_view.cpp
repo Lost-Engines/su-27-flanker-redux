@@ -22,7 +22,7 @@ flight_view::flight_view(game_data const &data, palette_source const source)
     catalogue{data.editor_image},
     status_font{data.cockpit_resources.at("font8x16.fnt")},
     time_of_day{data, source},
-    cockpit{data, time_of_day.uses_dos_palette()},
+    cockpit{data, time_of_day.uses_demo_inks()},
     lighting{data},
     colours{data.palette} {
   world.sun_enabled = true;
@@ -411,7 +411,7 @@ view_context flight_view::projection(point2s const size) const {
 
 void flight_view::status_strip(framebuffer &target, int32_t const tick, simulation::detail::world_state const *state) const {
   // FSIM 0x44b744: one 8x16 line below the external view, in palette 7/0.
-  bool const demo{state && state->dos_demo};
+  bool const demo{state && state->dos_demo()};
   auto const mode{camera_mode};
   if(mode == flight_camera::cockpit || mode == flight_camera::tactical_map || mode == flight_camera::launch_clock) {
     return;
@@ -525,7 +525,7 @@ void flight_view::draw_scene(framebuffer &target, flight::player_telemetry const
   update_camera(p, tick, sub_tick, mission ? &mission->world() : nullptr);
   auto scene{mission ? mission->scene() : world_scene{}};
   // The DOS showcase uses elapsed time from zero and fixed daylight.
-  bool const demo{mission ? mission->world().dos_demo : data.uses_dos_demo_assets()};
+  bool const demo{mission ? mission->world().dos_demo() : data.uses_dos_demo_assets()};
   int32_t const lighting_time{demo ? day_ticks / 2 : p.mission_time};
   auto const update_light{[&]{
     bool const changed{time_of_day.update(lighting, lighting_time, [&]{cockpit.brightness(time_of_day.panel_brightness(static_cast<uint32_t>(lighting_time)));}) != 0};

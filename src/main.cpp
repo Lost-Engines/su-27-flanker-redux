@@ -43,7 +43,14 @@ int main(int const argc, char const *const *const argv) try {
   bool direct_mission{false};
   bool mirrors{false};
   bool replay{false};
-  bool dos_demo{false};
+  auto showcase{flanker::demo_edition::none};
+  auto const select_demo{[&](flanker::demo_edition edition){
+    if(showcase != flanker::demo_edition::none && showcase != edition) {
+      throw std::invalid_argument{"choose either --demo-dos or --demo-win"};
+    }
+    showcase = edition;
+    direct_mission = flight_mode = replay = true;
+  }};
   bool mission_option{false};
   bool inspector_option{false};
   std::optional<flanker::flight::model> flight_model;
@@ -90,12 +97,14 @@ int main(int const argc, char const *const *const argv) try {
       select_mission(file);
       flight_mode = replay = true;
     }), "Play a supplied .trk demo or a saved recording")
-    ("demo-dos", boost::program_options::bool_switch()->notifier([&](bool){dos_demo = direct_mission = flight_mode = replay = true;}),
+    ("demo-dos", boost::program_options::bool_switch()->notifier([&](bool){select_demo(flanker::demo_edition::dos);}),
       "Play the September 1995 DOS demo showcase")
+    ("demo-win", boost::program_options::bool_switch()->notifier([&](bool){select_demo(flanker::demo_edition::windows);}),
+      "Play the October 1995 Windows demo showcase")
     ("flight-model", boost::program_options::value<std::string>()->value_name("MODEL")->notifier([&](std::string const &name){
       if(name != "retail" && name != "dos-demo") throw std::invalid_argument{"flight model must be retail or dos-demo"};
       flight_model = name == "dos-demo" ? flanker::flight::model::dos_demo : flanker::flight::model::retail;
-    }), "Use retail flight dynamics (default) or dos-demo (--demo-dos selects dos-demo)")
+    }), "Override the mission flight model with retail or dos-demo")
     ("flight", boost::program_options::bool_switch(&flight_mode), "Fly the selected mission with live cockpit instruments")
     ("inspect", boost::program_options::bool_switch()->notifier([&](bool){inspector_option = true; flight_mode = false;}),
       "Browse the scenery without simulation")
@@ -139,8 +148,9 @@ int main(int const argc, char const *const *const argv) try {
       << "WASD/QE move camera, drag/arrows look, M switches model/scene, PgUp/PgDn change model, Esc exits\n";
     return EXIT_SUCCESS;
   }
-  if(dos_demo && (mission_option || inspector_option)) {
-    throw std::invalid_argument{"--demo-dos cannot be combined with another mission or inspector"};
+  bool const bundled_demo{showcase != flanker::demo_edition::none};
+  if(bundled_demo && (mission_option || inspector_option)) {
+    throw std::invalid_argument{"a bundled demo cannot be combined with another mission or inspector"};
   }
   if(command_network && flight_model == flanker::flight::model::dos_demo) {
     throw std::invalid_argument{"multiplayer requires the retail flight model"};
@@ -183,7 +193,7 @@ int main(int const argc, char const *const *const argv) try {
   std::unique_ptr<flanker::opengl_scene> smooth_scene;
   flanker::framebuffer frame;
   flanker::framebuffer scene_frame;
-  auto const configure_rendering{[&](bool legacy, bool demo = false){
+  auto const configure_rendering{[&](bool legacy, flanker::demo_edition demo = flanker::demo_edition::none){
     if(settings.smooth && !smooth_scene) {
       try {
         smooth_scene = std::make_unique<flanker::opengl_scene>();
@@ -208,12 +218,12 @@ int main(int const argc, char const *const *const argv) try {
   flanker::world_renderer world{data};
   flanker::bitmap_font const font{data.cockpit_resources.at("fint8x8.fnt")};
   std::filesystem::path mission_path{mission_name};
-  if(!dos_demo && !std::filesystem::is_regular_file(mission_path)) {
+  if(!bundled_demo && !std::filesystem::is_regular_file(mission_path)) {
     mission_path = flanker::find_file(directory / "mission" / mission_path.parent_path(), mission_path.filename().string());
   }
-  auto mission{dos_demo ? flanker::load_dos_demo(directory) : flanker::decode_mission(flanker::read_file(mission_path))};
+  auto mission{bundled_demo ? flanker::load_demo(directory, showcase) : flanker::decode_mission(flanker::read_file(mission_path))};
   if(replay) {
-    configure_rendering(mission.format == "FM10", mission.dos_demo);
+    configure_rendering(mission.format == "FM10", mission.showcase);
   }
   std::unique_ptr<flanker::debrief_menu> debrief;
   std::unique_ptr<flanker::settings_menu> options;
@@ -227,7 +237,7 @@ int main(int const argc, char const *const *const argv) try {
   if(flight_mode) {
     editor = std::make_unique<flanker::mission_editor>(data, mission, !direct_mission, directory);
     editor->configure(&settings);
-    if(direct_mission && !dos_demo) {
+    if(direct_mission && !bundled_demo) {
       editor->open(mission_path);
     } else if(!direct_mission) {
       editor->command(57601);
@@ -291,7 +301,7 @@ int main(int const argc, char const *const *const argv) try {
     network_audio_attempted = false;
   }};
   auto const launch_network{[&](flanker::peer_options const &o){
-    if(mission.dos_demo || flight_model == flanker::flight::model::dos_demo) {
+    if(mission.showcase != flanker::demo_edition::none || flight_model == flanker::flight::model::dos_demo) {
       throw std::invalid_argument{"Multiplayer requires a retail mission and flight model."};
     }
     auto connection{std::make_unique<flanker::network_peer>(o)};
@@ -326,7 +336,7 @@ int main(int const argc, char const *const *const argv) try {
     runtime.reset();
     network_ended = false;
     browsing = false;
-    configure_rendering((replaying && mission.format == "FM10") || mission.dos_demo, mission.dos_demo);
+    configure_rendering((replaying && mission.format == "FM10") || mission.showcase != flanker::demo_edition::none, mission.showcase);
     runtime = std::make_unique<flanker::simulation::mission_runtime>(data, launch_mission(replaying), replaying, static_cast<uint8_t>(settings.detail), std::nullopt, fragment_multiplier);
     runtime->presentation_state().put<uint8_t>(0x4645d0, settings.mirrors ? 3 : 0);
     flight = std::make_unique<flanker::flight_view>(data, palette);
