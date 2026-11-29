@@ -2,6 +2,7 @@
 #include <algorithm>
 #include "flight/detail/approach.h"
 #include "render/detail/tactical_map.h"
+#include "render/lighting.h"
 #include "simulation/detail/mission_rules.h"
 #include "simulation/detail/mission_runtime_state.h"
 #include "simulation/detail/presentation.h"
@@ -412,6 +413,15 @@ void mission_runtime::implementation::step() {
   }
   if(e.get<uint32_t>(0x46596c) != e.get<uint32_t>(0x465970)) {
     keys.switch_camera();
+  }
+  // October's damage flash and G effects share this accumulator. Its observed
+  // decay takes four filter steps every three mission ticks. Keep that rate
+  // when interpolating the demo at a higher display refresh.
+  if(e.showcase == demo_edition::windows && ((int64_t{e.get(0x462b70)} - start_tick - 1) * 8 + fine) % 6 == 2) {
+    auto const load{e.get<int16_t>(0x482046)};
+    auto const cockpit_load{load ? load : int16_t{1}};
+    auto const input_load{e.get<uint32_t>(0x465970) == 0x51ae94 ? cockpit_load : int16_t{2}};
+    e.put(0x463d08, palette_effects::filter_load(e.get(0x463d08), input_load));
   }
   fine = static_cast<uint8_t>((fine + 1) & 7);
   if(online && !network_driven) {

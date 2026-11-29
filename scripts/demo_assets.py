@@ -76,6 +76,8 @@ def collect(source: Path, windows_demo: Path, add, members, retail_models, retai
         raise ValueError('expected the October 1995 Windows demo executable and model library')
     def windows(address, size):
         return read_address(windows_files['SU27.EXE'], address, size)
+    add('demo_win/palette.rgb', windows(0x460bc8, 236 * 3), 'demo_win/SU27.EXE',
+        'extract 236 display palette RGB triplets', source_sha256=windows_sources['SU27.EXE'])
     models = dict(members(windows_files['SHPLIB.LBB']))['shplib.bin']
     add('demo_win/world.bin', windows_world_tables(windows, retail, models, retail_models),
         'demo_win/SU27.EXE + demo_win/SHPLIB.LBB', 'convert game object records and model dimensions',
@@ -168,6 +170,23 @@ def windows_world_tables(windows, retail, demo_models, retail_models):
                 break
             if retail(dest + key, 6) != values:
                 patches[dest + key] = values
+
+    # The 14 surface search/tracker descriptors have identical layouts in
+    # October and retail. Each occupies 58 data bytes in a 64-byte slot.
+    for index in range(14):
+        dest = 0x467e48 + index * 64
+        values = windows(0x464690 + index * 64, 58)
+        if values != retail(dest, 58):
+            patches[dest] = values
+    # The 19 mount records retain their retail object pointers at offset 4.
+    # Copy the original timing and magazine fields around those pointers.
+    for index in range(19):
+        source = 0x464a10 + index * 40
+        dest = 0x4681c8 + index * 40
+        for start, length in ((0, 4), (8, 28)):
+            values = windows(source + start, length)
+            if values != retail(dest + start, length):
+                patches[dest + start] = values
     return pack_world_tables(patches, demo_models, retail_models, b'W95WRL01')
 
 

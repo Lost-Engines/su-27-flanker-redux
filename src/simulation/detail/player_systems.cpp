@@ -406,7 +406,8 @@ int32_t player_aircraft::systems_tick() {
     }
   }
   e.put<uint32_t>(0x481d38, status);
-  if(!(tick & 127)) {
+  // The October event table ends at 17. Retail additionally broadcasts proximity event 18.
+  if(e.showcase != demo_edition::windows && !(tick & 127)) {
     auto actor{e.get<uint32_t>(0x482450)};
     for(size_t n{0}; actor; ++n, actor = e.get<uint32_t>(actor + 8)) {
       if(n > 65536) {

@@ -104,6 +104,8 @@ void mission_runtime::implementation::connect() {
 }
 
 bool mission_runtime::implementation::visible(uint32_t const a, uint32_t const b) const {
+  // October only samples the terrain when the player is one of the two actors (0x4440f0).
+  if(e.showcase == demo_edition::windows && a != player_address && b != player_address) return true;
   return terrain.visible(e.vector<int32_t>(a + 0x25), e.vector<int32_t>(b + 0x25));
 }
 actor_reference mission_runtime::implementation::ground_target(vector3i const &position, int32_t const radius, uint16_t const include, uint16_t const exclude) {

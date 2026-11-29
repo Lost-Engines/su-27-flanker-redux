@@ -243,6 +243,12 @@ int32_t mission_runtime::implementation::tick_actor(uint32_t const a) {
     return v.tick();
   }
   case 0x45e2f8:
+    if(e.showcase == demo_edition::windows && e.get(a + 0x83) < 1) {
+      // October 0x428012 retires a destroyed unit on its own tick.
+      explode(a, a, 0x4663d0);
+      e.put<uint32_t>(a + 0x87, e.get<uint32_t>(a + 0x87) & ~15U);
+      return 1;
+    }
     return surface_unit{e, a, data.trigonometry, scenery, surface_sensors, surface_weapons}.tick();
   case 0x45eaa0:
     return surface_battery{e, a, scenery, surface_sensors, surface_weapons}.tick();

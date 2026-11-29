@@ -131,11 +131,11 @@ void enter_aircraft_waypoint(world_state &e, uint32_t const a, int32_t command, 
     break;
   }
   case 4:
-    if(leader) {
-      e.put(a + 0x21e, 256);
-    }
+    // October 0x42464a enters this waypoint immediately for every member.
     e.put(a + 0x242, 6);
     select(10);
+    if(e.showcase == demo_edition::windows) break;
+    if(leader) e.put(a + 0x21e, 256);
     if(e.get<uint32_t>(a + 0x23e) & 256) {
       e.put(a + 0x23a, 256);
     }

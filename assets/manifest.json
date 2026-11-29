@@ -2226,9 +2226,17 @@
       "source_sha256": "cbaf12816f17252f1c821595c2470ad0c816ffbb79980c4f12b1b1bb9d187ef4"
     },
     {
+      "path": "demo_win/palette.rgb",
+      "bytes": 708,
+      "sha256": "e6db5670256bac249c0ef93990698f8a34024ae0310302f01bdf134c60fefbb7",
+      "source": "demo_win/SU27.EXE",
+      "operation": "extract 236 display palette RGB triplets",
+      "source_sha256": "a102b290a21b1eb596eb0ba1282db52b97ce6f093ce7d4d2f5efe84f3a83b810"
+    },
+    {
       "path": "demo_win/world.bin",
-      "bytes": 1242,
-      "sha256": "f238667a81dc65a1c82944163bee3f8dea08e3e5281af4003c5a018a8a7c4fad",
+      "bytes": 1776,
+      "sha256": "23277aa9224e1b291526f00d55803af32af23b778c1066b43fbda28981068361",
       "source": "demo_win/SU27.EXE + demo_win/SHPLIB.LBB",
       "operation": "convert game object records and model dimensions",
       "source_hashes": {

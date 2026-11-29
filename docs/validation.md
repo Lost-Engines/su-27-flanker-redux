@@ -147,6 +147,15 @@ effects run in the simulation and can differ. Taking the controls returns
 release decisions to the live simulation. When the ejected pilot lands, the
 tower camera picks the first remaining viewable actor, as in October’s executable.
 
+The October trace contains 95,352 AI aircraft positions through 08:13. The
+regression checks their identities and positions at every tick. At 08:13 the
+display shows a friendly Su-27 and Su-25, a selected F-15 and the friendly
+Su-27’s Kh-35. The test checks all four symbols. The October archive’s
+`FONT8X8.FNT` has thinner digits than the retail font Redux uses for the
+numeric readouts. Earlier checks cover the six lit pylons at 02:49,
+the MiG-29 tracked at 04:58, the steady helmet cue
+at 05:48, the 06:04 damage flash and the Su-25 camera cut at 06:51.
+
 The regression also follows the two F-15s around the eight- and nine-minute
 marks. It checks the forward cockpit at 08:03, both player-launched R-77s and
 the camera’s handoff to the second one. At 09:09 it checks the two visible

@@ -359,6 +359,13 @@ void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const 
   for(int i{0}; i < 5; ++i) {
     image(target, images.at(std::format("sw{:02}.img", i)), origin);
   }
+  // The lamps recolour matching pixels in the indexed panel artwork.
+  if(!(values.get<uint8_t>(0x4631b4) & 7)) {
+    std::array<std::array<uint32_t, 3>, 8> const lamps{{{0x481d38, 0x7fff, 0x462e00}, {0x481c52, 0x7ff, 0x462f38}, {0x481c50, 0x7ff, 0x462fa8}, {0x481d10, 15, 0x462dc0}, {0x481d10, 3, 0x462de8}, {0x481cc8, 0xffff, 0x462e98}, {0x463820, 15, 0x463018}, {0x463820, 1, 0x463040}}};
+    for(auto const &lamp : lamps) {
+      commands(target, indicators(lamp[0], static_cast<uint16_t>(lamp[1]), lamp[2], values), origin);
+    }
+  }
   auto const widget{[&](std::vector<command> list, point const position, rectangle const bounds, bool const clipped = false){
     point const at{origin[0] + position[0], origin[1] + position[1]};
     if(at[0] + bounds[2] < 0 || at[1] + bounds[3] < 0 || at[0] + bounds[0] >= target.width || at[1] + bounds[1] >= target.height) {
@@ -446,10 +453,6 @@ void cockpit_renderer::draw(framebuffer &target, flight::player_telemetry const 
     widget(compass(data.cockpit_resources.at("hkurs.dat"), values, data.trigonometry, atans), {273, 541}, {-50, -52, 42, 42});
     widget(attitude(values, data.trigonometry), {262, 420}, {-39, -39, 30, 58});
     widget(turn_slip(values, data.trigonometry), {349, 418}, {-24, -17, 24, 17});
-    std::array<std::array<uint32_t, 3>, 8> const lamps{{{0x481d38, 0x7fff, 0x462e00}, {0x481c52, 0x7ff, 0x462f38}, {0x481c50, 0x7ff, 0x462fa8}, {0x481d10, 15, 0x462dc0}, {0x481d10, 3, 0x462de8}, {0x481cc8, 0xffff, 0x462e98}, {0x463820, 15, 0x463018}, {0x463820, 1, 0x463040}}};
-    for(auto const &lamp : lamps) {
-      commands(target, indicators(lamp[0], static_cast<uint16_t>(lamp[1]), lamp[2], values), origin);
-    }
     for(auto const &field : std::array<text_definition, 3>{{{{151, 434}, 0x41bd50, 3}, {{557, 497}, 0x41bcf0, 2}, {{508, 516}, 0x41be90, 5}}}) {
       commands(target, text_field(values, field).first, origin);
     }

@@ -146,9 +146,14 @@ selects only player dynamics; the demo's world and weapon changes belong to
 
 ## October 1995 Windows showcase
 
+`demo_win/palette.rgb` holds the 236 RGB entries installed in Windows palette
+slots 10 through 245. The October game uploads this table from `SU27.EXE` at
+0x460bc8. The clock still drives the scene lighting and palette effects.
+
 `demo_win/world.bin` contains the original Windows demo’s game object and
-motion data, including the R-77 used in the eight-minute sequence. It uses
-the same entry format as the September table, with the signature `W95WRL01`.
+motion data, including the surface search intervals, mount reload times and
+the R-77 used in the eight-minute sequence. It uses the same entry format
+as the September table, with the signature `W95WRL01`.
 The converter matches object and model names across the two installations
 and checks the October executable and `SHPLIB.LBB` hashes before extraction.
 `--demo-win` loads these tables alongside the October input recording.

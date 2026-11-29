@@ -44,10 +44,12 @@ bool surface_sensors::detect(uint32_t const d, uint32_t const owner, uint32_t co
   }
   auto const altitude{e.get(target + 0x29)};
   auto const speed{e.get(target + 0x91)};
-  if(altitude < 32000) {
+  // October compares the unscaled height to 125 at 0x43ce7f.
+  bool const october{e.showcase == demo_edition::windows};
+  if(altitude < (october ? 125 : 32000)) {
     maximum = std::min(maximum, shift_left(narrow32(int64_t{altitude} + 2500), 7));
   }
-  if(distance > maximum || distance < minimum || speed < e.get(d + 34) || (acquisition && speed > e.get(d + 30))) {
+  if(distance > maximum || distance < minimum || speed < e.get(d + 34) || ((acquisition || october) && speed > e.get(d + 30))) {
     return false;
   }
   auto minimum_altitude{e.get(d + 18)};

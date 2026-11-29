@@ -379,7 +379,7 @@ std::vector<command> hud(std::span<uint8_t const> const data, std::span<uint8_t 
     d.text(-114, 22, "\x91");
   }
   if(flags & 4096) {
-    if(!(bits & 8) && g(0x481c14) && (g(0x462b70) & 4)) {
+    if(!(bits & 8) && e.get<int16_t>(0x481c14) && (g(0x462b70) & 4)) {
       d.text(-8, 52, "\x8f\x90");
     }
   } else {

@@ -12,7 +12,7 @@ uint16_t actor_type(world_state const &e, uint32_t const p) {
   auto const v{e.get<uint32_t>(p)};
   return v == 0x45e710 ? 0x3006 : v == 0x45e0e8 ? 0x3005 : 0;
 }
-constexpr uint32_t dos_ground_order_store{0x467d30 + 11 * 4};
+constexpr uint32_t demo_ground_order_store{0x467d30 + 11 * 4};
 void check_chain(size_t const count) {
   if(count > 65536) {
     throw format_error{"cyclic aircraft order chain"};
@@ -29,9 +29,9 @@ void ai_aircraft::assign_ground_target(uint32_t const target) {
     return;
   }
   auto const previous{get<uint32_t>(0x11f)};
-  if(!(e.dos_demo() ? select_definition(e.get<uint32_t>(dos_ground_order_store)) : select_payload(0x480))) {
+  if(!(e.showcase != demo_edition::none ? select_definition(e.get<uint32_t>(demo_ground_order_store)) : select_payload(0x480))) {
     put<uint32_t>(0x216, get<uint32_t>(0x216) & ~1U);
-    if(e.dos_demo() && previous) {
+    if(e.showcase != demo_edition::none && previous) {
       select_definition(previous);
     }
     return;
@@ -65,10 +65,8 @@ void ai_aircraft::direct_threat(actor_event const &event, uint32_t const target)
     }
   }};
   if(!(e.get<uint32_t>(target + 0x87) & 0x1000)) {
-    if(get(0x216) & 1) {
-      if(!e.dos_demo() || !e.get<int16_t>(target + 0xa2) || (get(0x23e) & 1)) {
-        assign_ground_target(target);
-      }
+    if((get(0x216) & 1) && (e.showcase == demo_edition::none || !e.get<int16_t>(target + 0xa2) || (get(0x23e) & 1))) {
+      assign_ground_target(target);
     } else if(!e.dos_demo() && !assigned_member(e.get<int16_t>(target + 0x10))) {
       relay(target);
     }
@@ -195,7 +193,8 @@ void ai_aircraft::reassign_wingman(int16_t const identifier) {
       auto const old_a{get<uint32_t>(0x11f)};
       auto const selected{old ? a : b};
       if(select_payload(0x410, selected) || nearest < 128000) {
-        if(old && old_a) {
+        // October 0x4239ba keeps the selected store when the wingman accepts the order.
+        if(old && e.showcase != demo_edition::windows && old_a) {
           select_definition(old_a);
         }
         send(b, 14, e.get<int16_t>(target + 0x10));
@@ -218,7 +217,7 @@ void ai_aircraft::delegated_threat(actor_event const &event, uint32_t const targ
     return;
   }
   bool const air{(e.get<uint32_t>(target + 0x87) & 0x1000) != 0};
-  if(e.dos_demo()) {
+  if(e.dos_demo() || (e.showcase == demo_edition::windows && !air)) {
     // The demo forwards the order from the addressed member along the formation.
     auto member{start};
     auto chosen{target};
@@ -236,8 +235,9 @@ void ai_aircraft::delegated_threat(actor_event const &event, uint32_t const targ
       for(size_t n{0}; member; ++n) {
         check_chain(n);
         ai_aircraft candidate{e, member, angles};
-        if(candidate.select_definition(e.get<uint32_t>(dos_ground_order_store))) {
-          break;
+        if(e.dos_demo() || (e.get(member + 0x216) & 1)) {
+          if(candidate.select_definition(e.get<uint32_t>(demo_ground_order_store))) break;
+          if(e.showcase == demo_edition::windows) e.put<uint32_t>(member + 0x216, e.get<uint32_t>(member + 0x216) & ~1U);
         }
         member = formation_follower(e, member);
       }
@@ -322,7 +322,7 @@ void ai_aircraft::handle_event(actor_event const &event) {
       }
       return;
     }
-    if(code == 7 && head && actor_type(e, head) == 0x3005) {
+    if(code == 7 && e.showcase == demo_edition::none && head && actor_type(e, head) == 0x3005) {
       e.dispatch_event(head, event);
     }
   }
@@ -359,7 +359,7 @@ void ai_aircraft::handle_event(actor_event const &event) {
     if((code == 18 && (get(0x23e) & 0x2000)) || !source) {
       return;
     }
-    if(event.recipient != get<int16_t>(0x10) || code == 17) {
+    if(event.recipient != get<int16_t>(0x10) || (e.showcase == demo_edition::windows ? event.value : code) == 17) {
       delegated_threat(event, source);
     } else if(!(get(0x216) & 4)) {
       direct_threat(event, source);
@@ -368,7 +368,8 @@ void ai_aircraft::handle_event(actor_event const &event) {
   case 7:
     if(get(0x87) & 8) {
       if(e.get<uint32_t>(0x4643f8) <= 0x31314d46) {
-        put(0x21a, (random(narrow16(int64_t{get(0x18c)} + (e.dos_demo() ? 64 : 48))) & 65535) + (e.dos_demo() ? 64 : 32));
+        bool const early{e.showcase != demo_edition::none};
+        put(0x21a, (random(narrow16(int64_t{get(0x18c)} + (early ? 64 : 48))) & 65535) + (early ? 64 : 32));
       } else {
         incoming_missile(e.find(event.value));
       }
@@ -467,8 +468,8 @@ void ai_aircraft::handle_event(actor_event const &event) {
     put(0x1e4, 4);
     if(!(e.get<uint32_t>(target + 0x87) & 0x1000)) {
       e.reference(a + 0x24a, target);
-      put(0x216, get(0x216) | (e.dos_demo() ? 2 : 6));
-      if(!e.dos_demo()) {
+      put(0x216, get(0x216) | (e.showcase != demo_edition::none ? 2 : 6));
+      if(e.showcase == demo_edition::none) {
         put<int16_t>(0x179, e.get<int16_t>(target + 0x10));
       }
     } else {

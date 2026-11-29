@@ -17,8 +17,8 @@ int32_t radar_range(detail::world_state const &world, uint32_t const target, vec
   int32_t const category{size <= 10 ? 10 : size < 25 ? 20 : size < 35 ? 25 : 45};
   // The upper two bits belong to the retail actor state used by Redux.
   int const reduction{ignore_ecm ? 0 : 2 * (world.get<uint8_t>(target + 0x8c) & 63)};
-  if(world.dos_demo()) {
-    // September 1995, 0x44ec8. The model size alone sets the base factor.
+  if(world.showcase != demo_edition::none) {
+    // Both 1995 showcases use model size here (September 0x44ec8, October 0x444150).
     return divide(narrow32(int64_t{category - reduction} * base_range), 45);
   }
   auto const forward{world.vector(target + 0x13)};

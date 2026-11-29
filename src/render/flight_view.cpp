@@ -662,7 +662,10 @@ void flight_view::draw_scene(framebuffer &target, flight::player_telemetry const
   }
   // DOS 0x15972 calculates the tint in a scratch palette without uploading it.
   int16_t const g_load{camera_mode == flight_camera::cockpit ? (p.g_load ? p.g_load : int16_t{1}) : int16_t{2}};
-  effects.frame(lighting, demo ? 0 : g_load, world.glare, update_light, [&](game_palette const &palette){colours = display_palette(palette);}, []{});
+  if(mission) effects.filtered_g = mission->world().get(0x463d08);
+  bool const advance_load{!mission || mission->world().showcase != demo_edition::windows};
+  effects.frame(lighting, demo ? 0 : g_load, world.glare, update_light, [&](game_palette const &palette){colours = display_palette(palette);}, []{}, advance_load);
+  if(mission && advance_load) mission->presentation_state().put(0x463d08, effects.filtered_g);
   target.tint_colours(std::max(0, int{effects.previous_glare}), {255, 255, 0});
   if(effects.previous_g) {
     target.tint_colours(std::abs(int{effects.previous_g}), effects.previous_g > 0 ? std::array<int32_t, 3>{0, 0, 0} : std::array<int32_t, 3>{255, 0, 0});

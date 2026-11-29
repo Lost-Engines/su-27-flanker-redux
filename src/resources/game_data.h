@@ -43,6 +43,7 @@ public:
   resource_bank demo_cockpit_resources;
   resource_bank windows_demo_colours;
   std::array<uint8_t, 256 * 3> dos_day_palette{};
+  std::array<uint8_t, 256 * 3> windows_display_palette{};
   data_tables image;
   data_tables editor_image;
   gui::resources editor_ui;

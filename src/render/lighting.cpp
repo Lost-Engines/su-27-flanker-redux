@@ -55,9 +55,8 @@ int time_lighting::update(lighting_state &s, int32_t time, std::function<void()>
     }
     for(auto const &[destination, entry] : std::array<std::pair<colour_keyframe *, endpoint const *>, 2>{{{&s.first, &times[index - 1]}, {&s.last, &times[index]}}}) {
       auto const &scene_bank{data.selected_demo() == demo_edition::windows ? data.windows_demo_colours : data.cockpit_resources};
-      auto const &colour_bank{palette == palette_source::windows_demo ? data.windows_demo_colours : data.cockpit_resources};
       auto const &light{scene_bank.at(entry->name)};
-      auto const &colours{colour_bank.at(entry->name)};
+      auto const &colours{data.cockpit_resources.at(entry->name)};
       if(light.size() != destination->record.size() || colours.size() != light.size()) {
         throw format_error{"invalid time-of-day colour record"};
       }
@@ -105,9 +104,10 @@ int time_lighting::update(lighting_state &s, int32_t time, std::function<void()>
     s.second_glow = flags & 128 ? 31 : 0;
   }
   s.night_colour = 0x46500 < time && time < 0x127500 ? 0 : 7;
-  if(palette == palette_source::dos_demo) {
-    bool const changed{s.palette != data.dos_day_palette};
-    s.palette = data.dos_day_palette;
+  if(palette == palette_source::dos_demo || palette == palette_source::windows_demo) {
+    auto const &original{palette == palette_source::dos_demo ? data.dos_day_palette : data.windows_display_palette};
+    bool const changed{s.palette != original};
+    s.palette = original;
     return changed;
   }
   int changed{0};
@@ -144,10 +144,16 @@ game_palette tint_palette(game_palette const &palette, int32_t strength, std::ar
   return out;
 }
 
+int32_t palette_effects::filter_load(int32_t const previous, int16_t const load) {
+  if(!load) return 0;
+  auto const delta{narrow16(int64_t{load} - previous)};
+  int const shift{previous < 1 ? (delta < 0 ? 2 : 4) : (delta < 1 ? 3 : 1)};
+  return narrow32(int64_t{previous} + (delta >> shift));
+}
+
 void palette_effects::frame(lighting_state &lighting, int16_t g_load, int32_t glare,
-  std::function<bool()> refresh, std::function<void(game_palette const &)> upload, std::function<void()> special) {
+  std::function<bool()> refresh, std::function<void(game_palette const &)> upload, std::function<void()> special, bool const advance_load) {
   bool changed{false};
-  int16_t delta{narrow16(int64_t{g_load} - filtered_g)};
   lighting.refresh_countdown = narrow32(int64_t{lighting.refresh_countdown} - 1);
   if(lighting.refresh_countdown < 0 && refresh()) {
     changed = true;
@@ -165,16 +171,7 @@ void palette_effects::frame(lighting_state &lighting, int16_t g_load, int32_t gl
       upload(lighting.palette);
     }
   }
-  if(g_load == 0) {
-    filtered_g = 0;
-  } else {
-    if(filtered_g < 1) {
-      delta = narrow16(delta >> (delta < 0 ? 2 : 4));
-    } else {
-      delta = narrow16(delta >> (delta < 1 ? 3 : 1));
-    }
-    filtered_g = narrow32(int64_t{filtered_g} + delta);
-  }
+  if(advance_load) filtered_g = filter_load(filtered_g, g_load);
   int16_t amount{0};
   if(filtered_g > 896) {
     amount = filtered_g < 1153 ? narrow16(divide(narrow16(filtered_g - 896) * 16384, 426)) : 9830;

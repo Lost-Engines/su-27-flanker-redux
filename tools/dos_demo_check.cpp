@@ -151,14 +151,14 @@ void check_palettes(flanker::game_data const &data, bool const demo) {
   }};
   check(colour(dos, 162) == std::array{36, 146, 199} && colour(dos, 211) == std::array{48, 117, 60}
     && colour(dos, 254) == std::array{255, 255, 85}, "DOS sky, hill or VGA tail colour changed");
-  check(colour(windows, 193) == std::array{66, 119, 79}
+  check(colour(windows, 193) == std::array{72, 131, 99}
     && colour(retail, 193) == std::array{24, 116, 85}, "wrong Windows demo or retail colour record");
   check(windows.direction == retail.direction && dos.direction == retail.direction
     && windows.ambient == retail.ambient && windows.diffuse == retail.diffuse, "palette override changed scene lighting");
   auto const day{dos.palette};
   dos_colours.update(dos, 0);
   windows_colours.update(windows, 0);
-  check(dos.palette == day && colour(windows, 196) == std::array{3, 9, 8}, "incorrect night palette");
+  check(dos.palette == day && colour(windows, 196) == std::array{65, 135, 97}, "incorrect night palette");
 }
 void check_display_range(flanker::framebuffer const &frame, flanker::bitmap_font const &font, std::string const &label) {
   int const width{static_cast<int>(label.size()) * font.width};

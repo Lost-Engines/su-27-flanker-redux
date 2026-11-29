@@ -161,7 +161,7 @@ std::vector<command> helmet_cue(state const &e, bool const wide_strokes) {
   int const x{e.get<int16_t>(0x481c04) * 1280 / 5461 + 320};
   int const y{e.get<int16_t>(0x48149e) - e.get<int16_t>(0x481c06) * 780 / 3727};
   bool const blink{(e.get(0x462b70) & 4) != 0};
-  if(!e.get(0x481c14) || !blink) {
+  if(!e.get<int16_t>(0x481c14) || !blink) {
     d.bitmap("hhelmet.dat", {x, y});
   }
   if((e.get<uint16_t>(0x481b80) & 0x24) && (!(e.get<uint16_t>(0x481d30) & 4096) || !blink)) {

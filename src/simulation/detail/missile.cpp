@@ -7,9 +7,8 @@ namespace flanker::simulation::detail {
 
 uint32_t select_seeker_candidate(world_state const &e, uint32_t const mask, int32_t const threshold, int32_t const range, uint32_t const observer, uint32_t current, vector3s const &direction) {
   auto const position{e.vector<int32_t>(observer + 0x25)};
-  // DOS 0x44fbc starts each scan with no match. Retail keeps the previous
-  // contact when the search comes up empty. This also feeds the cockpit display.
-  if(e.dos_demo()) {
+  // Both showcases start each scan empty (DOS 0x44fbc, Windows 0x444301).
+  if(e.showcase != demo_edition::none) {
     current = 0;
   }
   int32_t nearest{narrow32(int64_t{range} + 22400)};

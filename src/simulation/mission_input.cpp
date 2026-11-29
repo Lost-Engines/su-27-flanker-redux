@@ -64,6 +64,8 @@ void mission_runtime::implementation::connect_input() {
     if(camera == 0x51ae94) {
       head.select(0);
     }
+    auto const flags{e.get<uint8_t>(0x465960)};
+    e.put<uint8_t>(0x465960, camera == 0x51ae94 ? flags | 2 : flags & ~2);
     e.put<uint32_t>(0x465970, camera);
     record(runtime_event::kind::camera_input, {0, narrow32(camera), 0, e.get(0x462da0)});
   };

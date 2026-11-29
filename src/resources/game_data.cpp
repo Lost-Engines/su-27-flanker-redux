@@ -85,6 +85,11 @@ game_data::game_data(std::filesystem::path const &directory, bool const legacy_t
     uint8_t const v{day[18 + i]};
     dos_day_palette[i] = static_cast<uint8_t>((v & 252) | (v >> 6));
   }
+  auto const windows{read_file(directory / "demo_win/palette.rgb")};
+  if(windows.size() != 236 * 3) {
+    throw format_error{"incorrect Windows demo display palette size"};
+  }
+  std::copy(windows.begin(), windows.end(), windows_display_palette.begin());
   map_colours = palette;
   auto const map_rgb{read_file(directory / "tables/map_palette.rgb")};
   if(map_rgb.size() != 76 * 3) {

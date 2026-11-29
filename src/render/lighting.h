@@ -66,9 +66,10 @@ struct palette_effects {
   int16_t previous_g{0};
   bool special_active{false};
 
+  static int32_t filter_load(int32_t previous, int16_t load);
   void frame(lighting_state &lighting, int16_t g_load, int32_t glare,
     std::function<bool()> refresh, std::function<void(game_palette const &)> upload,
-    std::function<void()> special);
+    std::function<void()> special, bool advance_load = true);
 };
 
 game_palette tint_palette(game_palette const &palette, int32_t strength, std::array<int32_t, 3> const &colour);

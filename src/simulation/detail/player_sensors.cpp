@@ -191,6 +191,7 @@ void player_sensors::search() {
       if(!(f & 2) || std::abs(int{dx}) > half || std::abs(int64_t{get<int16_t>(0x7a)} - narrow16(elevation) - e.get(0x481f06)) > e.get<int16_t>(0x463906)) {
         continue;
       }
+      if(e.showcase == demo_edition::windows && std::abs(int64_t{e.get(0x481d79)} - e.get(actor + 0x29)) > 192000) continue;
       if(get(0x68) > radar(actor, e.get(0x4638fa), false) || get(0x68) < 9600 || e.get(actor + 0x91) < 40 || e.get(actor + 0x91) > 1300 || e.get(actor + 0x29) <= 480 || !visible(actor)) {
         continue;
       }
@@ -323,7 +324,9 @@ void player_sensors::track() {
     if(e.get(0x4643f8) > 0x31314d46 && aspect > 3500 && aspect < 5000) {
       put<uint16_t>(0, get<uint16_t>(0) & ~4);
     }
-    if(get(0x68) > radar(target, e.get(0x4638fe), true) || get<int16_t>(0x7a) < -vertical_limit || get(0x68) < 4800 || e.get(target + 0x91) < 40 || e.get(target + 0x91) > 1300 || e.get(target + 0x29) < 480) {
+    auto const speed{e.get(target + 0x91)};
+    bool const valid_speed{e.showcase == demo_edition::windows ? speed >= 2 : speed >= 40 && speed <= 1300};
+    if(get(0x68) > radar(target, e.get(0x4638fe), true) || get<int16_t>(0x7a) < -vertical_limit || get(0x68) < 4800 || !valid_speed || e.get(target + 0x29) < 480) {
       put<uint16_t>(0, get<uint16_t>(0) & ~4);
     } else if(narrow16(int64_t{tick} - get(0x5e)) > 0) {
       put(0x5e, int64_t{tick} + 32);
@@ -331,14 +334,15 @@ void player_sensors::track() {
       if(!candidate) {
         put<uint16_t>(0, get<uint16_t>(0) & ~4);
       } else {
-        bool accept{e.dos_demo() || !(get<uint16_t>(0) & 32)};
+        bool const original_track{e.showcase != demo_edition::none};
+        bool accept{original_track || !(get<uint16_t>(0) & 32)};
         if(!accept) {
           random_sequence rng{e.get<uint32_t>(0x465768)};
           accept = !rng.next(3);
           e.put<uint32_t>(0x465768, rng.state());
         }
-        if(e.dos_demo()) {
-          // The demo notifies the current contact before replacing the reference (0x3cc86).
+        if(original_track) {
+          // Both showcases notify the old contact before replacing it (October 0x43e878).
           emit(target, 1, e.get<uint16_t>(0x4638f8) & 15);
         }
         if(accept) {
@@ -346,7 +350,7 @@ void player_sensors::track() {
           put<uint16_t>(0, get<uint16_t>(0) | 4);
         }
         target = get<uint32_t>(0x56);
-        if(!e.dos_demo()) {
+        if(!original_track) {
           emit(target, 1, e.get<uint16_t>(0x4638f8) & 15);
         }
       }
