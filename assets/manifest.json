@@ -5556,11 +5556,12 @@
     },
     {
       "path": "models/f15.ssh",
-      "bytes": 17147,
-      "sha256": "f874622d4fb4ef0615b044bceb1e9082e3ad0f511c3ec516f390151969580d18",
+      "bytes": 17539,
+      "sha256": "3c5ba3d73c7586fee30fdd7941bb89811a931f68ec0b1b1d7387039765c12ac8",
       "source": "SHPLIB.LBB",
-      "operation": "extract member",
-      "member": "f15.ssh"
+      "operation": "include far-side fuselage stores in the upper view orders",
+      "member": "f15.ssh",
+      "source_sha256": "f874622d4fb4ef0615b044bceb1e9082e3ad0f511c3ec516f390151969580d18"
     },
     {
       "path": "models/f16.ssh",

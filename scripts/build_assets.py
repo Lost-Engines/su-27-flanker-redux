@@ -80,6 +80,32 @@ def restore_tarantul_railings(content):
     paint(0x553a, range(22, 25), 0x4000, 0, 7)    # Mast crossbars
     return bytes(result)
 
+def complete_f15_store_orders(content):
+    # The upper octants list the two near fuselage stores and skip their twins.
+    # SSH surface indices 37/38 are the forward pair, 39/40 the aft pair.
+    result = bytearray(content)
+    word = struct.Struct('<H')
+    table = word.unpack_from(content, 21)[0] - 4
+    for i in range(word.unpack_from(content, table)[0]):
+        entry = table + 2 + 8 * i
+        _, above, side, pointer = struct.unpack_from('<3hH', content, entry)
+        if above <= 0:
+            continue
+        far_half, twins = (16, {38: 37, 40: 39}) if side > 0 else (15, {37: 38, 39: 40})
+        offset = pointer - 4
+        count, = word.unpack_from(content, offset)
+        order = list(struct.unpack_from(f'<{count}H', content, offset + 2))
+        far_stores = [twins[index] for index in order if index in twins]
+        if sorted(far_stores) != sorted(twins.values()) or any(index in order for index in far_stores):
+            raise ValueError('unexpected F-15 fuselage store order')
+        # Mirror the near pair's fore/aft order, then let the far body cover it.
+        insert = order.index(far_half)
+        order[insert:insert] = far_stores
+        # Append the longer list so every other SSH pointer keeps its address.
+        word.pack_into(result, entry + 6, len(result) + 4)
+        result.extend(struct.pack(f'<{len(order) + 1}H', len(order), *order))
+    return bytes(result)
+
 # RGB immediates in FSIM.LBB's map-palette constructor at 0x434e50.
 MAP_COLOUR_OFFSETS = (
     0xcf6,0xcfb,0xd00,0xcf6,0xcfb,0xd00,0xcf6,0xcfb,0xd00,0xcf6,0xcfb,0xd00,
@@ -233,6 +259,9 @@ def collect(source: Path, dos_demo: Path, windows_demo: Path) -> dict[str, bytes
             if directory == 'models' and member in MODEL_CLOCKS:
                 add(f'{directory}/{member}', restore_model_clocks(content, MODEL_CLOCKS[member]), name,
                     'restore DOS dish or propeller animation commands', member=member, source_sha256=sha(content))
+            elif directory == 'models' and member == 'f15.ssh':
+                add(f'{directory}/{member}', complete_f15_store_orders(content), name,
+                    'include far-side fuselage stores in the upper view orders', member=member, source_sha256=sha(content))
             elif directory == 'models' and member == 'katersm4.ssh':
                 add(f'{directory}/{member}', restore_tarantul_railings(content), name,
                     'restore DOS Tarantul-2 railing and mast materials', member=member, source_sha256=sha(content))

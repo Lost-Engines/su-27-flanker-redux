@@ -48,6 +48,10 @@ The Tarantul-2 (`katersm4.ssh`) has the same railing and mast geometry in DOS
 1.1 and SCE 1.5. SCE painted those panels solid. Redux restores the DOS outlines,
 colours and transparent fill patterns on 14 railing panels and 23 mast panels.
 
+The SCE F-15 lists only the near-side fuselage stores in its four views
+from above. Redux adds the opposite pair to each of those draw lists,
+before the far half of the fuselage so the airframe can occlude them.
+
 Four supplied HMASP bonus missions had accidental LF-to-CRLF conversion applied
 to their binary data. Conversion reverses that damage for the four known source
 hashes, checks the exact inverse, and records both hashes. The original media is
