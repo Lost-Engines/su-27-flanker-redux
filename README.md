@@ -42,7 +42,8 @@ with an empty mission-planning workspace. The folder selector includes the SCE
 bonus missions, your own missions, saved situations, recordings and debriefings.
 Reopen the dialog with **File → Open Mission** (Ctrl+O).
 
-`--mission FILE` launches directly; `--no-sound` disables audio output.
+`--mission FILE` launches directly; `--replay FILE` plays a supplied demo or saved
+recording. `--no-sound` disables audio output.
 
 ## Graphics settings
 

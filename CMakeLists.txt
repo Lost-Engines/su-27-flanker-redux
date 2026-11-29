@@ -351,6 +351,12 @@ if(BUILD_TESTING)
   configure_first_party(flanker_video_check)
   target_link_libraries(flanker_video_check PRIVATE flanker_core)
   add_test(NAME redux_video COMMAND flanker_video_check "${PROJECT_SOURCE_DIR}/assets")
+
+  add_executable(flanker_near_projection_check tools/near_projection_check.cpp)
+  configure_first_party(flanker_near_projection_check)
+  target_link_libraries(flanker_near_projection_check PRIVATE flanker_core)
+  add_test(NAME near_projection COMMAND flanker_near_projection_check "${PROJECT_SOURCE_DIR}/assets")
+
   add_executable(flanker_user_files_check tools/user_files_check.cpp src/platform/user_files.cpp)
   configure_first_party(flanker_user_files_check)
   target_link_libraries(flanker_user_files_check PRIVATE flanker_core)
