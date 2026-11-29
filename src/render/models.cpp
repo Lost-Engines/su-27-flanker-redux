@@ -1,5 +1,6 @@
 #include "models.h"
 #include <algorithm>
+#include <format>
 #include <numeric>
 #include <stdexcept>
 #include <utility>
@@ -10,9 +11,13 @@
 namespace flanker {
 namespace {
 
+struct parameter_error : format_error {
+  using format_error::format_error;
+};
+
 int16_t parameter(std::span<int16_t const> const values, size_t const index) {
   if(index >= values.size()) {
-    throw format_error{"shape parameter outside active argument window"};
+    throw parameter_error{std::format("read parameter {} from a window of {} words", index, values.size())};
   }
   return values[index];
 }
@@ -158,7 +163,8 @@ void model_renderer::child(std::string const &name, model_transform const &trans
       break;
     case 0x400:
       if((argument & 63U) > parameters.size()) {
-        throw format_error{"invalid shape parameter window"};
+        throw parameter_error{std::format("surface {} advances the parameter window by {} words with {} remaining",
+          &surface - node.surfaces.data(), argument & 63U, parameters.size())};
       }
       parameters = parameters.subspan(argument & 63);
       break;
@@ -275,16 +281,24 @@ void model_renderer::shadow(std::string const &name, model_transform const &tran
   }
 }
 
-void model_renderer::draw(std::string const &name, model_transform transform, std::span<int16_t const> parameters, size_t const node_offset, bool const force, size_t const depth) {
+void model_renderer::draw(std::string const &name, model_transform transform, std::span<int16_t const> parameters, size_t const node_offset, bool const force, size_t const depth) try {
   if(depth > 48) {
     throw format_error{"shape reference recursion"};
   }
   auto const &node{data.models.at(name).nodes.at(node_offset)};
   auto const saved{flags};
-  std::array<int16_t, 256> defaults{};
-  if(parameters.empty()) {
-    std::copy_n(node.parameters.begin(), std::min(node.parameters.size(), defaults.size()), defaults.begin());
-    parameters = defaults;
+  std::array<int16_t, 256> local_parameters;
+  if(depth == 0 || parameters.data() == nullptr) {
+    // A fresh pose can be shorter than its model's animation inputs. For example,
+    // bpk supplies 55 words and reads angles 58 and 59. Unwritten inputs are neutral.
+    if(parameters.empty()) {
+      parameters = node.parameters;
+    }
+    if(parameters.size() < local_parameters.size()) {
+      auto const end{std::ranges::copy(parameters, local_parameters.begin()).out};
+      std::fill(end, local_parameters.end(), int16_t{0});
+      parameters = local_parameters;
+    }
   }
   if(flags == 1) {
     light_distance = node.radius >> 1;
@@ -502,6 +516,9 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
     }
   }
   flags = saved;
+} catch(parameter_error const &error) {
+  auto const &node{data.models.at(name).nodes.at(node_offset)};
+  throw format_error{std::format("{}.ssh, part '{}' at {:#x}: {}", name, node.name, node_offset, error.what())};
 }
 
 } // namespace flanker
