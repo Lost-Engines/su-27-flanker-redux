@@ -5,7 +5,10 @@
 
 namespace flanker::simulation::detail {
 
-std::pair<int32_t, int32_t> ai_aircraft::terrain_following(flight::terrain_queries const &world, int32_t const climb_limit, int32_t const held_altitude, int32_t const minimum) const {
+std::pair<int32_t, int32_t> ai_aircraft::terrain_following(flight::terrain_queries const &world, int32_t const climb_limit, int32_t const held_altitude, int32_t const minimum_altitude, int32_t const terrain_clearance) const {
+  auto const flight_floor{[=](int32_t ground_height) {
+    return std::max(minimum_altitude, ground_height + terrain_clearance);
+  }};
   auto const start{e.vector<int32_t>(a + 0x25)};
   vector3i step{get<int16_t>(0x13) * 32, 0, get<int16_t>(0x17) * 32};
   vector3i end;
@@ -14,7 +17,7 @@ std::pair<int32_t, int32_t> ai_aircraft::terrain_following(flight::terrain_queri
   }
   end[1] = 0;
   int32_t ticks{0};
-  int32_t target{std::max(world.maximum_along_segment(start, end), minimum)};
+  int32_t target{flight_floor(world.maximum_along_segment(start, end))};
   if(target < held_altitude) {
     if(held_altitude < start[1]) {
       target = held_altitude;
@@ -34,7 +37,7 @@ std::pair<int32_t, int32_t> ai_aircraft::terrain_following(flight::terrain_queri
       for(size_t i{0}; i < 3; ++i) {
         point[i] = narrow32(int64_t{point[i]} + step[i]);
       }
-      heights[j] = std::max({world.height_bound(point, true), minimum, held_altitude});
+      heights[j] = std::max(flight_floor(world.height_bound(point, true)), held_altitude);
       slopes[j] = narrow16(divide(narrow32(int64_t{heights[j]} - start[1]), 4 + 8 * static_cast<int>(j)));
       if(slopes[j] > maximum) {
         maximum = slopes[j];
@@ -47,7 +50,7 @@ std::pair<int32_t, int32_t> ai_aircraft::terrain_following(flight::terrain_queri
         end[i] = narrow32(int64_t{start[i]} + step[i]);
       }
       end[1] = 0;
-      target = std::max(world.maximum_along_segment(start, end), minimum);
+      target = flight_floor(world.maximum_along_segment(start, end));
       if(target < held_altitude) {
         ticks = 80;
         target = start[1];
@@ -175,7 +178,9 @@ ai_aircraft::preparation ai_aircraft::prepare(flight::terrain_queries const &wor
     if(!(get(0x216) & 256) && (get(0x216) & 64)) {
       put(0x1a0, int64_t{get(0x1a0)} - 16);
       if(get(0x1a0) < 1) {
-        auto const [ticks, target]{terrain_following(world, e.get(definition + 0x1b), get(0x202), 1440)};
+        constexpr int32_t minimum_height{45 * 32};
+        int32_t const clearance{e.terrain_relative_routes ? minimum_height : 0};
+        auto const [ticks, target]{terrain_following(world, e.get(definition + 0x1b), get(0x202), minimum_height, clearance)};
         put(0x1a0, ticks);
         put(0x1a4, target);
         if(!ticks) {

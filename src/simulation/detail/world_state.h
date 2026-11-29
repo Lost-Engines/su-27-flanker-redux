@@ -18,6 +18,7 @@ class world_state : public address_space {
 public:
   explicit world_state(data_tables const &image);
   demo_edition showcase{demo_edition::none};
+  bool terrain_relative_routes{false};
   bool dos_demo() const { return showcase == demo_edition::dos; }
   bool early_aircraft_motion() const { return showcase != demo_edition::none; }
   std::function<uint32_t(size_t)> allocate;

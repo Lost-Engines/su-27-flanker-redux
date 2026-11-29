@@ -358,6 +358,11 @@ if(BUILD_TESTING)
   target_link_libraries(flanker_video_check PRIVATE flanker_core)
   add_test(NAME redux_video COMMAND flanker_video_check "${PROJECT_SOURCE_DIR}/assets")
 
+  add_executable(flanker_route_clearance_check tools/route_clearance_check.cpp)
+  configure_first_party(flanker_route_clearance_check)
+  target_link_libraries(flanker_route_clearance_check PRIVATE flanker_core)
+  add_test(NAME route_clearance COMMAND flanker_route_clearance_check "${PROJECT_SOURCE_DIR}/assets")
+
   add_executable(flanker_near_projection_check tools/near_projection_check.cpp)
   configure_first_party(flanker_near_projection_check)
   target_link_libraries(flanker_near_projection_check PRIVATE flanker_core)
@@ -398,7 +403,7 @@ if(BUILD_TESTING)
   # comparison tools whose fixtures live in the analysis repository.
   add_custom_target(flanker_test_binaries DEPENDS
     flanker_video_check flanker_core_tests flanker_user_files_check flanker_editor_ui_check
-    flanker_editor_workflow_check flanker_input_integration_check flanker_view_flow_check flanker_near_projection_check
+    flanker_editor_workflow_check flanker_input_integration_check flanker_view_flow_check flanker_near_projection_check flanker_route_clearance_check
     flanker_network_socket_check flanker_data_check flanker_run_mission flanker_replay_check flanker_dos_demo_check flanker_windows_demo_check flanker_render_dos_demo flanker)
   if(FLANKER_TEST_OPENGL)
     add_dependencies(flanker_test_binaries flanker_opengl_scene_check)

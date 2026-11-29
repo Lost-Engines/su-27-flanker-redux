@@ -16,6 +16,17 @@ using flanker::simulation::detail::initialise_mission_rules;
 using flanker::simulation::detail::place_surface;
 using flanker::simulation::detail::surface_unit;
 
+namespace {
+// FM mission records are length-prefixed. An empty 'AC' record marks tracks
+// recorded with terrain-relative aircraft clearance. Original tracks omit it.
+constexpr uint16_t aircraft_clearance_record{0x4341};
+bool records_aircraft_clearance(mission const &source) {
+  return std::ranges::any_of(source.records, [](mission_record const &r) {
+    return r.kind == aircraft_clearance_record && r.payload.empty();
+  });
+}
+}
+
 mission_runtime::implementation::implementation(game_data const &data, mission const &scenario, flight::controls &input, bool const replay, uint8_t const detail, std::optional<mission_network> online, int const fragment_multiplier)
   : data{data},
     scenario{replay ? scenario : prepare_live_mission(scenario, data.trigonometry)},
@@ -54,6 +65,7 @@ mission_runtime::implementation::implementation(game_data const &data, mission c
     throw format_error{"multiplayer requires the retail flight model"};
   }
   e.showcase = scenario.showcase;
+  e.terrain_relative_routes = scenario.showcase == demo_edition::none && (!replay || records_aircraft_clearance(scenario));
   ground_detail = detail & 3;
   auto const raw{data.image.read(0x462658, angles.size() * 2)};
   for(size_t i{0}; i < angles.size(); ++i) {
@@ -500,6 +512,9 @@ mission mission_runtime::recorded_mission() const {
     result.format = "FM15";
     result.recording_source.clear();
     result.recording = state->recorder.finish();
+    if(state->e.terrain_relative_routes && !records_aircraft_clearance(result)) {
+      result.records.push_back({aircraft_clearance_record, {}});
+    }
     if(state->online) {
       result.network_slot = state->online->slot;
     }
