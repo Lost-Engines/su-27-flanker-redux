@@ -85,7 +85,9 @@ uint32_t ai_aircraft::acquire_air_target(uint32_t const requested, int32_t const
     }
     if(e.early_aircraft_motion()) {
       int32_t const task{get(0x23e)};
-      limit = event == 6 ? 160000 : (task & 0x18) ? 2240000 : (task & 0x64) ? 800000 : (task & 2) ? 480000 : 384000;
+      int32_t const search_tasks{e.dos_demo() ? 0x64 : 0x44};
+      limit = (task & 0x18) ? 2240000 : (task & search_tasks) ? 800000 : (task & 2) ? 480000 : 384000;
+      if(event == 6) limit = e.dos_demo() ? 160000 : 320000;
     }
     auto cursor{e.get<uint32_t>(0x482450)};
     for(size_t count{0}; cursor; ++count) {
@@ -112,13 +114,13 @@ uint32_t ai_aircraft::acquire_air_target(uint32_t const requested, int32_t const
     chosen = requested;
     auto const [direction, length]{ai_unit(ai_difference(e.vector<int32_t>(requested + 0x25), e.vector<int32_t>(a + 0x25)))};
     limit = length;
-    if(e.early_aircraft_motion()) {
-      if(event == 14) {
-        limit = 96000;
-      } else if(limit > (event == 8 ? 96000 : 320000)) {
-        return 0;
-      }
+    if(event == 14 && e.early_aircraft_motion()) {
+      limit = 96000;
+    } else if(e.dos_demo()) {
+      if(limit > (event == 8 ? 96000 : 320000)) return 0;
     } else if(event != 14) {
+      // October writes the contact direction before testing its bearing-weighted range (0x4396c2).
+      if(e.showcase == demo_edition::windows) set_vector(0x1bc, direction);
       int32_t maximum{event == 8 ? 128000 : event == 17 ? 448000 : 384000};
       if(e.get<uint32_t>(requested + 0x87) & 0x20000) {
         maximum += 160000;

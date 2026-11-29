@@ -372,9 +372,8 @@ int32_t missile_actor::tick() {
       }
     } else if(flags & 16) {
       auto lead{divide(distance, std::max(closing, 200)) >> 2};
-      // The September update at 0x46403 uses the result directly. The target
-      // equipment byte read by the retail update was added later.
-      if(!e.dos_demo() && !(flags & 128)) {
+      // Both 1995 demos use this value directly (DOS 0x46403, Windows 0x442658).
+      if(e.showcase == demo_edition::none && !(flags & 128)) {
         lead >>= e.get<uint8_t>(target + 0x8c) & 31;
       }
       auto const velocity{e.vector(target + 0x95)};

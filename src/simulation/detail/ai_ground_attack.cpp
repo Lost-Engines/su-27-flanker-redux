@@ -257,19 +257,39 @@ int32_t ai_aircraft::ground_attack(flight::terrain_queries const &terrain) {
 
 int32_t ai_aircraft::bombing_run(flight::terrain_queries const &terrain) {
   auto const weapon{get<uint32_t>(0x11f)};
-  // The demo starts with target selection; SCE added a level-flight phase.
-  int32_t const phase{e.early_aircraft_motion() && get(0x1e4) == 1 ? 2 : get(0x1e4)};
+  // September starts with target selection. October first levels the aircraft (0x436371).
+  bool const october{e.showcase == demo_edition::windows};
+  int32_t const phase{e.dos_demo() && get(0x1e4) == 1 ? 2 : get(0x1e4)};
   auto const route{get<uint32_t>(0x103) + static_cast<uint32_t>(get<int16_t>(0xff)) * 18};
   auto const waypoint{e.vector<int32_t>(route)};
   auto const horizontal_delta{[&](vector3i const &point){
     return vector3i{narrow32(int64_t{get(0x206)} - point[0]), 0, narrow32(int64_t{get(0x20e)} - point[2])};
+  }};
+  auto const find_target{[&]{
+    auto const flags{e.get<uint32_t>(weapon + 1)};
+    uint16_t include{static_cast<uint16_t>(get<uint16_t>(0x23a) | 8)};
+    if(e.early_aircraft_motion()) {
+      return find_ground_target(waypoint, 320000, include | 0x800, (flags & 0x200) ? 0x100 : 0);
+    }
+    uint16_t exclude{};
+    if(flags & 0x200) {
+      if(e.get<int16_t>(weapon + 39) == 7) {
+        exclude |= 4;
+      } else {
+        include |= 4;
+      }
+      if(flags != 0x222) exclude |= 0x100;
+    }
+    auto target{find_ground_target(waypoint, 320000, include | 0x800, exclude)};
+    if(!target) target = find_ground_target(waypoint, 320000, include, exclude);
+    return target;
   }};
   auto const predict{[&]{return predict_bomb(e.vector<int32_t>(a + 0x25), vector(0x95), e.get<uint32_t>(weapon + 1));}};
   if(phase == 1) {
     if(level_attitude()) {
       put(0x1e4, 2);
     }
-  } else if(phase == 2 && e.early_aircraft_motion()) {
+  } else if(phase == 2 && e.dos_demo()) {
     if(get(0x198) > 0) {
       return 0;
     }
@@ -280,8 +300,7 @@ int32_t ai_aircraft::bombing_run(flight::terrain_queries const &terrain) {
       e.set_vector(a + 0x206, waypoint);
       put(0x1e4, 3);
     } else {
-      auto const flags{e.get<uint32_t>(weapon + 1)};
-      auto const target{find_ground_target(waypoint, 320000, get<uint16_t>(0x23a) | 0x808, (flags & 0x200) ? 0x100 : 0)};
+      auto const target{find_target()};
       if(!target) {
         reset_task();
         put(0x242, 0);
@@ -300,12 +319,13 @@ int32_t ai_aircraft::bombing_run(flight::terrain_queries const &terrain) {
     put(0x21e, int64_t{get(0x21e)} - 1);
     if(get(0x21e) < 1) {
       if((get<uint16_t>(0x17b) & 1) && !(get<uint16_t>(0x17b) & 2) && !get<uint32_t>(0x171) && request_follower(e, a, 10, 0, emit_event)) {
-        put(0x21e, 112);
+        put(0x21e, october ? 128 : 112);
       } else {
         auto const unavailable{[&]{
-          if(!get<uint32_t>(0x171)) {
+          if(october || !get<uint32_t>(0x171)) {
             reset_task();
             put(0x242, 0);
+            if(october) send(formation_root(e, a), 15, get<int16_t>(0x10));
           } else {
             put(0x198, 256);
             put(0x1e4, 9);
@@ -317,23 +337,7 @@ int32_t ai_aircraft::bombing_run(flight::terrain_queries const &terrain) {
           e.set_vector(a + 0x206, waypoint);
           put(0x1e4, 3);
         } else {
-          auto const flags{e.get<uint32_t>(weapon + 1)};
-          uint16_t include{static_cast<uint16_t>(get<uint16_t>(0x23a) | 8)};
-          uint16_t exclude{0};
-          if(flags & 0x200) {
-            if(e.get<int16_t>(weapon + 39) == 7) {
-              exclude |= 4;
-            } else {
-              include |= 4;
-            }
-            if(flags != 0x222) {
-              exclude |= 0x100;
-            }
-          }
-          auto target{find_ground_target(waypoint, 320000, include | 0x800, exclude)};
-          if(!target) {
-            target = find_ground_target(waypoint, 320000, include, exclude);
-          }
+          auto const target{find_target()};
           if(!target) {
             unavailable();
           } else {

@@ -71,6 +71,7 @@ int main(int argc, char const *const *argv) {
   flanker::framebuffer frame{640, 480};
   uint32_t first_shot{}, second_shot{};
   int health_before{};
+  uint64_t friendly_path{flanker::demo_reference::initial_hash};
   uint64_t opponent_path{flanker::demo_reference::initial_hash}, head_angles{flanker::demo_reference::initial_hash};
   auto const player{run.world().find(1)};
   uint64_t trajectory{flanker::demo_reference::initial_hash}, attitude_mass{flanker::demo_reference::initial_hash};
@@ -91,7 +92,7 @@ int main(int argc, char const *const *argv) {
         && !world.get<int16_t>(0x4631a4), "08:03 missed the forward cockpit and its radar");
     } else if(tick == 7762) {
       first_shot = launched(world, player, world.find(17), 171);
-      check(first_shot && near(world, world.find(17), {389402, 116072, -1853929}, 2048),
+      check(first_shot && near(world, world.find(17), {389215, 116042, -1853255}, 0),
         "08:06 launch lost the original F-15 flight path");
     } else if(tick == 7954) {
       second_shot = launched(world, player, world.find(17), 171);
@@ -100,11 +101,12 @@ int main(int argc, char const *const *argv) {
     } else if(tick == 8032) {
       check(view.selected() == flanker::flight_camera::stores_chase && flanker::flight_view_probe::subject(view) == second_shot
         && near(world, first_shot, {301811, 126040, -1720810}, 1024)
-        && near(world, second_shot, {197476, 198995, -1848354}, 256), "08:22 lost the two recorded R-77s");
+        && near(world, second_shot, {197476, 198995, -1848354}, 0), "08:22 lost the two recorded R-77s");
     } else if(tick == 8784) {
-      check(near(world, world.find(16), {212609, 138253, -2060289}, 0)
-        && contact_pixels(frame, 548, 392, 566, 407) >= 10 && contact_pixels(frame, 490, 425, 534, 449) >= 10,
-        "09:09 cockpit display lost its contacts");
+      check(near(world, world.find(13), {-79628, 64317, -1705749}, 0)
+        && near(world, world.find(16), {212609, 138253, -2060289}, 0), "09:09 aircraft positions differ from October");
+      check(contact_pixels(frame, 495, 433, 504, 440) == 16 && contact_pixels(frame, 548, 392, 566, 407) == 23,
+        "09:09 radar contacts moved from their original screen positions");
     } else if(tick == 8896) {
       auto const opponent{world.find(16)};
       check(world.get<uint32_t>(0x481420) == opponent && world.get<int16_t>(0x4631a0) == 104
@@ -117,6 +119,11 @@ int main(int argc, char const *const *argv) {
       health_before = world.get(0x481dd3);
     } else if(tick == 8936) {
       check(health_before - world.get(0x481dd3) == 57, "incoming hits did not register their October damage");
+    }
+    if(tick >= 2657 && tick <= 8896) {
+      auto const friendly{world.find(13)};
+      check(friendly != 0, "lost the friendly Su-27 before 09:16");
+      for(auto value : world.vector<int32_t>(friendly + 0x25)) flanker::demo_reference::hash_word(friendly_path, static_cast<uint32_t>(value));
     }
     if(tick >= 8784 && tick <= 9984) {
       auto const opponent{world.find(16)};
@@ -133,6 +140,7 @@ int main(int argc, char const *const *argv) {
   check(run.replay_finished() && run.telemetry().speed == 0, "October showcase did not finish parked");
   check(trajectory == flanker::demo_reference::windows_trajectory && attitude_mass == 0x0e857ae3e557d3fcULL,
     "flight differs from the trace of October's SU27.EXE");
+  check(friendly_path == 0x3679177fdf4079b1ULL, "friendly Su-27 path differs from October between 02:46 and 09:16");
   check(opponent_path == 0x4b650a267635669fULL, "F-15 path differs from October between 09:09 and 10:24");
   check(head_angles == 0x596dcc5d6dcbc58cULL, "cockpit tracking differs from October between 09:09 and 10:24");
   run.prepare_frame();
