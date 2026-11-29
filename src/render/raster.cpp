@@ -176,16 +176,33 @@ void framebuffer::fit(framebuffer const &source) {
 }
 
 void framebuffer::tint_colours(int32_t strength, std::array<int32_t, 3> const &colour) {
-  if(!strength) {
+  if(!strength || colour_coverage.empty()) {
     return;
   }
+  // Each channel has only 256 possible inputs, even on a 4K surface.
+  std::array<std::array<uint8_t, 256>, 3> channels;
+  for(size_t channel{0}; channel < channels.size(); ++channel) {
+    for(int value{0}; value < 256; ++value) {
+      channels[channel][value] = static_cast<uint8_t>(value - (narrow32((int64_t{value} - colour[channel]) * strength) >> 14));
+    }
+  }
+  auto const tint{[&](uint32_t input) {
+    auto pixel{std::bit_cast<std::array<uint8_t, 4>>(input)};
+    for(size_t channel{0}; channel < channels.size(); ++channel) {
+      pixel[channel] = channels[channel][pixel[channel]];
+    }
+    return std::bit_cast<uint32_t>(pixel);
+  }};
+  // Long horizontal runs in the sky and terrain also share the packed result.
+  uint32_t previous{colour_pixels.front()};
+  uint32_t tinted{tint(previous)};
   for(size_t i{0}; i < colour_coverage.size(); ++i) {
     if(colour_coverage[i]) {
-      auto pixel{std::bit_cast<std::array<uint8_t, 4>>(colour_pixels[i])};
-      for(size_t j{0}; j < 3; ++j) {
-        pixel[j] = static_cast<uint8_t>(pixel[j] - (narrow32(int64_t{pixel[j] - colour[j]} * strength) >> 14));
+      if(colour_pixels[i] != previous) {
+        previous = colour_pixels[i];
+        tinted = tint(previous);
       }
-      colour_pixels[i] = std::bit_cast<uint32_t>(pixel);
+      colour_pixels[i] = tinted;
     }
   }
 }

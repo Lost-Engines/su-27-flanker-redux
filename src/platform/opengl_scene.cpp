@@ -62,6 +62,7 @@ struct opengl_scene::implementation {
   bind use_mask{load<bind>("glBindRenderbuffer", "glBindRenderbufferEXT")};
   storage mask_storage{load<storage>("glRenderbufferStorage", "glRenderbufferStorageEXT")};
   attach_buffer attach_mask{load<attach_buffer>("glFramebufferRenderbuffer", "glFramebufferRenderbufferEXT")};
+  std::vector<uint32_t> transfer_pixels;
   GLuint buffer{0};
   GLuint image{0};
   GLuint mask{0};
@@ -138,9 +139,17 @@ struct opengl_scene::implementation {
     glPixelZoom(1, -1);
     opaque();
     projection(target, false);
-    auto const initial{target.rgba(target.scene_palette)};
-    glRasterPos2i(0, 0);
-    glDrawPixels(width, height, GL_RGBA, GL_UNSIGNED_BYTE, initial.data());
+    // A newly cleared scene needs just its background colour. Other batches
+    // can start with an indexed or true-colour image already on the surface.
+    if(target.colour_coverage.empty() && std::equal(target.pixels.begin() + 1, target.pixels.end(), target.pixels.begin())) {
+      auto const &c{target.scene_palette[target.pixels.front()]};
+      glClearColor(c.red / 255.f, c.green / 255.f, c.blue / 255.f, 1.f);
+      glClear(GL_COLOR_BUFFER_BIT);
+    } else {
+      target.rgba(target.scene_palette, transfer_pixels);
+      glRasterPos2i(0, 0);
+      glDrawPixels(width, height, GL_RGBA, GL_UNSIGNED_BYTE, transfer_pixels.data());
+    }
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glLineWidth(1);
     glPointSize(1);
@@ -376,7 +385,8 @@ void opengl_scene::draw(framebuffer &target, std::span<draw_command const> comma
       }
     }
   }
-  std::vector<uint32_t> raw(target.pixels.size());
+  auto &raw{s.transfer_pixels};
+  raw.resize(target.pixels.size());
   glReadPixels(0, 0, target.width, target.height, GL_RGBA, GL_UNSIGNED_BYTE, raw.data());
   if(glGetError() != GL_NO_ERROR) {
     throw format_error{"OpenGL scene rendering failed"};

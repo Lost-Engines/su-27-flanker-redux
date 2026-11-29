@@ -15,6 +15,7 @@
 #include "network/transport.h"
 #include "render/clip.h"
 #include "render/geometry.h"
+#include "render/lighting.h"
 #include "render/raster.h"
 #include "resources/data_tables.h"
 #include "resources/detail/terrain_partition.h"
@@ -448,6 +449,29 @@ void colour_layer_tests() {
   mirror.tint_colours(8192, {0, 0, 0});
   pixels = mirror.rgba(scene.scene_palette);
   check(pixels[2] == rgba(100, 50, 25) && pixels[1] == rgba(80, 90, 100), "G effects tint interpolated colours without tinting indexed overlays twice");
+  // Compare every input byte against the indexed lighting calculation, including
+  // its signed rounding at small glare strengths. Alpha belongs to the source.
+  flanker::game_palette palette{};
+  framebuffer ramp{256, 1};
+  ramp.colour_coverage.assign(ramp.pixels.size(), 255);
+  for(size_t i{0}; i < ramp.pixels.size(); ++i) {
+    palette[3 * i] = static_cast<uint8_t>(i);
+    palette[3 * i + 1] = static_cast<uint8_t>(255 - i);
+    palette[3 * i + 2] = static_cast<uint8_t>(i * 73);
+    ramp.colour_pixels.push_back(std::bit_cast<uint32_t>(std::array<uint8_t, 4>{
+      palette[3 * i], palette[3 * i + 1], palette[3 * i + 2], static_cast<uint8_t>(i)}));
+  }
+  auto const original{ramp.colour_pixels};
+  std::array<int32_t, 3> const tint{255, 113, 0};
+  for(int strength : {0, 169, 8192, 16384}) {
+    ramp.colour_pixels = original;
+    ramp.tint_colours(strength, tint);
+    auto const expected{flanker::tint_palette(palette, strength, tint)};
+    for(size_t i{0}; i < ramp.pixels.size(); ++i) {
+      auto const pixel{std::bit_cast<std::array<uint8_t, 4>>(ramp.colour_pixels[i])};
+      check(pixel == std::array<uint8_t, 4>{expected[3 * i], expected[3 * i + 1], expected[3 * i + 2], static_cast<uint8_t>(i)}, "true-colour tint differs from the palette or changes alpha");
+    }
+  }
   framebuffer map{4, 4};
   map.clear(2);
   mirror.copy_span(0, map, 0, 16);
