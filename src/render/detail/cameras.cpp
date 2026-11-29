@@ -63,16 +63,19 @@ vector3s camera_state::transform(uint32_t const address, vector3s const &v, bool
   return result;
 }
 
+bool camera_state::accepts_subject(uint32_t const c, uint32_t const flags) const {
+  uint32_t const required{0x8000U | (get<uint16_t>(c + 4) & 0xfeffU)};
+  return (flags & required) == required && !(flags & static_cast<uint32_t>(h(c + 6)));
+}
+
 void camera_state::next(uint32_t const c, std::function<void(int)> const &command) {
   put(0x4643e0, 0);
   auto const head{u(0x482450)};
   if(!head) {
     return;
   }
-  uint32_t const required{get<uint16_t>(c + 4) & 0xfeffU};
-  uint32_t const excluded{static_cast<uint32_t>(h(c + 6))};
   auto const live{[&](uint32_t p){return p && (u(p + 0x87) & 0x8000);}};
-  auto const eligible{[&](uint32_t p){return live(p) && (u(p + 0x87) & required) == required && !(u(p + 0x87) & excluded);}};
+  auto const eligible{[&](uint32_t p){return p && accepts_subject(c, u(p + 0x87));}};
   if(get<uint16_t>(c + 4) & 0x100) {
     reference(0x51afd8, 0);
     auto const old{u(c + 8)};
@@ -135,13 +138,14 @@ void camera_state::next(uint32_t const c, std::function<void(int)> const &comman
   command(0);
 }
 
-int camera_state::initialise(uint32_t const c, std::function<void(int)> const &command) {
+int camera_state::initialise(uint32_t const c, std::function<void(int)> const &command, uint32_t const subject) {
   put(0x4643e0, 0);
   reference(0x482344, 0);
-  if(!data.uses_dos_demo_assets()) {
+  if(subject) {
+    reference(c + 8, subject);
+  } else if(!data.uses_dos_demo_assets()) {
     auto const target{lookup(get<uint8_t>(0x4cfe4b) & 4 ? h(0x4cfe5c) : 0)};
-    uint32_t const required{get<uint16_t>(c + 4) & 0xfeffU};
-    if(target && (u(target + 0x87) & 0x8000) && (u(target + 0x87) & required) == required && !(u(target + 0x87) & static_cast<uint32_t>(h(c + 6)))) {
+    if(target && accepts_subject(c, u(target + 0x87))) {
       reference(c + 8, target);
     }
   }

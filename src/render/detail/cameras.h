@@ -18,8 +18,9 @@ public:
   std::function<void()> draw_world = []{};
 
   void reference(uint32_t address, uint32_t value);
+  bool accepts_subject(uint32_t controller, uint32_t actor_flags) const;
   void next(uint32_t controller, std::function<void(int)> const &command);
-  int initialise(uint32_t controller, std::function<void(int)> const &command);
+  int initialise(uint32_t controller, std::function<void(int)> const &command, uint32_t subject = 0);
   void outside_key(uint32_t controller, int key);
   void chase_key(uint32_t controller, int key);
   void outside_frame(uint32_t controller);

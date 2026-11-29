@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <iostream>
 #include <memory>
 #include <optional>
@@ -56,6 +57,8 @@ int main(int const argc, char const *const *const argv) try {
   std::optional<flanker::flight::model> flight_model;
   auto palette{flanker::palette_source::automatic};
   std::string mission_name{"t_freef.mis"};
+  std::optional<flanker::follow_selector> follow;
+  bool list_follow{false};
   std::optional<bool> smooth;
   std::optional<flanker::peer_options> command_network;
   uint16_t network_port{10325};
@@ -84,6 +87,11 @@ int main(int const argc, char const *const *const argv) try {
     ("check-data", boost::program_options::bool_switch(&check_data), "Validate bundled resources and exit")
     ("mission", boost::program_options::value<std::string>()->value_name("FILE")->notifier(select_mission),
       "Launch a mission directly")
+    ("follow", boost::program_options::value<std::string>()->value_name("[VIEW:]N")->notifier([&](std::string const &s){
+      follow = flanker::parse_follow_selector(s);
+      direct_mission = true;
+    }), "Start on object N from --list-follow, or a view subject such as F6:3 (one-based)")
+    ("list-follow", boost::program_options::bool_switch(&list_follow), "List the mission's opening camera subjects and exit")
     ("host", boost::program_options::bool_switch()->notifier([&](bool){select_network(true, {});}),
       "Host the selected mission over IPv4 UDP")
     ("join", boost::program_options::value<std::string>()->value_name("ADDRESS")->notifier([&](std::string const &server){select_network(false, server);}),
@@ -180,6 +188,60 @@ int main(int const argc, char const *const *const argv) try {
     std::cout << flanker::validate_resources(data, directory) << '\n';
     return EXIT_SUCCESS;
   }
+  std::filesystem::path mission_path{mission_name};
+  if(!bundled_demo && !std::filesystem::is_regular_file(mission_path)) {
+    mission_path = flanker::find_file(directory / "mission" / mission_path.parent_path(), mission_path.filename().string());
+  }
+  auto mission{bundled_demo ? flanker::load_demo(directory, showcase) : flanker::decode_mission(flanker::read_file(mission_path))};
+  // The native live loader takes its seed from GetTickCount.
+  // A numbered observer launch uses the file seed so the listed units
+  // spawn in the same order when the user follows one in a separate run.
+  auto const launch_mission{[&](bool playback, bool use_file_seed = false){
+    auto result{mission};
+    if(flight_model) {
+      result.flight_model = *flight_model;
+    }
+    if(!playback && !use_file_seed) {
+      auto const seed{static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count())};
+      for(size_t j{0}; j < 4; ++j) {
+        result.header[6 + j] = static_cast<uint8_t>(seed >> (j * 8));
+      }
+    }
+    return result;
+  }};
+  auto const configure_observer{[&](flanker::flight_view &view, flanker::simulation::mission_runtime &run){
+    if(!(run.world().get<uint8_t>(0x464404) & 1)) {
+      std::cerr << "This mission disables external views.\n";
+      return false;
+    }
+    auto const subjects{view.opening_subjects(run, list_follow ? 0U : follow->function_key)};
+    if(list_follow) {
+      std::cout << "Number  View  Side    Unit (mission ID)\n";
+      for(size_t i{0}; i < subjects.size(); ++i) {
+        auto const &unit{subjects[i]};
+        std::cout << std::format("{:>6}  F{:<3}  {:<6}  {} ({})\n", i + 1, unit.function_key, unit.side, unit.name, static_cast<uint16_t>(unit.id));
+      }
+      std::cout << subjects.size() << " camera subjects at mission start.\n";
+    } else {
+      if(follow->number > subjects.size()) {
+        std::cerr << "--follow " << (follow->function_key ? std::format("F{}:", follow->function_key) : "") << follow->number
+          << " is out of range (" << subjects.size() << " available at mission start). Use --list-follow to see the units.\n";
+        return false;
+      }
+      view.follow(run, subjects[follow->number - 1]);
+    }
+    return true;
+  }};
+  if((follow || list_follow) && (!flight_mode || command_network)) {
+    std::cerr << "--follow and --list-follow use the local mission flight view.\n";
+    return EXIT_FAILURE;
+  }
+  if(list_follow) {
+    data.select_terrain(replay && mission.format == "FM10", settings.smooth, mission.showcase);
+    flanker::simulation::mission_runtime run{data, launch_mission(replay, true), replay, static_cast<uint8_t>(settings.detail), std::nullopt, fragment_multiplier};
+    flanker::flight_view view{data, palette};
+    return configure_observer(view, run) ? EXIT_SUCCESS : EXIT_FAILURE;
+  }
   if(!data.models.contains(selected)) {
     throw std::invalid_argument{"unknown model: " + selected};
   }
@@ -217,11 +279,6 @@ int main(int const argc, char const *const *const argv) try {
   }
   flanker::world_renderer world{data};
   flanker::bitmap_font const font{data.cockpit_resources.at("fint8x8.fnt")};
-  std::filesystem::path mission_path{mission_name};
-  if(!bundled_demo && !std::filesystem::is_regular_file(mission_path)) {
-    mission_path = flanker::find_file(directory / "mission" / mission_path.parent_path(), mission_path.filename().string());
-  }
-  auto mission{bundled_demo ? flanker::load_demo(directory, showcase) : flanker::decode_mission(flanker::read_file(mission_path))};
   if(replay) {
     configure_rendering(mission.format == "FM10", mission.showcase);
   }
@@ -253,28 +310,14 @@ int main(int const argc, char const *const *const argv) try {
       break;
     }
   }
-  // The native live loader takes its seed from GetTickCount. Keep the core
-  // deterministic for tools, while fresh interactive launches vary the mission.
-  auto const launch_mission{[&](bool playback){
-    auto result{mission};
-    if(flight_model) {
-      result.flight_model = *flight_model;
-    }
-    if(!playback) {
-      auto const seed{static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count())};
-      for(size_t j{0}; j < 4; ++j) {
-        result.header[6 + j] = static_cast<uint8_t>(seed >> (j * 8));
-      }
-    }
-    return result;
-  }};
   std::unique_ptr<flanker::simulation::mission_runtime> runtime;
   std::unique_ptr<flanker::flight_view> flight;
   if(flight_mode) {
-    runtime = std::make_unique<flanker::simulation::mission_runtime>(data, launch_mission(replay), replay, static_cast<uint8_t>(settings.detail), std::nullopt, fragment_multiplier);
+    runtime = std::make_unique<flanker::simulation::mission_runtime>(data, launch_mission(replay, follow.has_value()), replay, static_cast<uint8_t>(settings.detail), std::nullopt, fragment_multiplier);
     flight = std::make_unique<flanker::flight_view>(data, palette);
     flight->horizontal_fov = video.horizontal_fov;
     runtime->presentation_state().put<uint8_t>(0x4645d0, mirrors ? 3 : 0);
+    if(follow && !configure_observer(*flight, *runtime)) return EXIT_FAILURE;
   }
   std::unique_ptr<flanker::audio_output> audio;
   auto const start_audio{[&]{

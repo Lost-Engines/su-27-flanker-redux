@@ -335,8 +335,9 @@ void flight_view::update_camera(flight::player_telemetry const &p, int32_t const
       command(3);
       c.put<uint32_t>(followed + 0x87, flags);
       crash_camera = false;
-    } else if(camera_changed) {
-      c.initialise(address, command);
+    } else if(camera_changed || opening_follow.controller == address) {
+      auto const subject{world && opening_follow.controller == address ? world->find(opening_follow.subject_id) : 0U};
+      c.initialise(address, command, subject && (world->get<uint32_t>(subject + 0x87) & 0x8010) == 0x8010 ? subject : 0U);
     } else if(cycle_subject) {
       c.next(address, command);
     }
@@ -359,6 +360,7 @@ void flight_view::update_camera(flight::player_telemetry const &p, int32_t const
     if(watching != previous) world->reference(0x51afdc, watching);
   }
   c.put(0x462da0, 0);
+  opening_follow = {};
   camera_changed = false;
   cycle_subject = false;
   if(outside_camera()) {

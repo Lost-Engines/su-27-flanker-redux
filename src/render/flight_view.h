@@ -25,6 +25,19 @@ enum class flight_camera {
   launch_clock
 };
 
+struct follow_selector {
+  unsigned function_key{0};                                                    // Zero selects from all camera subjects.
+  size_t number{0};                                                            // One-based.
+};
+follow_selector parse_follow_selector(std::string_view text);
+
+struct camera_subject {
+  int16_t id;
+  unsigned function_key;
+  std::string name;
+  std::string_view side;
+};
+
 class flight_view {
 public:
   explicit flight_view(game_data const &data, palette_source palette = palette_source::automatic);
@@ -37,6 +50,8 @@ public:
   flight_camera selected() const;
   void event(simulation::runtime_event const &event);
   void click(simulation::mission_runtime &mission, int x, int y);
+  std::vector<camera_subject> opening_subjects(simulation::mission_runtime const &mission, unsigned function_key = 0) const;
+  void follow(simulation::mission_runtime &mission, camera_subject const &subject);
   std::array<rgb, 256> const &palette() const;
   void draw(framebuffer &target, flight::player_telemetry const &player, int32_t tick, unsigned sub_tick = 0);
   void draw(framebuffer &target, simulation::mission_runtime &mission);
@@ -53,6 +68,10 @@ private:
   bool crash_camera{false};
   bool cycle_subject{false};
   uint32_t selection_modifiers{0};
+  struct {
+    uint32_t controller{0};
+    int16_t subject_id{0};
+  } opening_follow;
   bool outside_camera() const;
   bool chase_camera() const;
   std::vector<std::pair<int, uint32_t>> camera_keys;

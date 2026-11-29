@@ -45,6 +45,22 @@ Reopen the dialog with **File → Open Mission** (Ctrl+O).
 `--mission FILE` launches directly; `--replay FILE` plays a supplied demo or saved
 recording. `--no-sound` disables audio output.
 
+To choose an opening camera in an observer mission, list its units, then pass a
+number from the first column. The list includes every active object marked
+viewable by the mission, including aircraft, ground units and ships. Both options
+use the mission file's random seed so the numbers agree across launches.
+
+```sh
+./build/flanker --mission general6.mis --list-follow
+./build/flanker --mission general6.mis --follow 14
+./build/flanker --mission general6.mis --follow F6:3
+```
+
+A view prefix uses that key's own cycle order, counting from 1. F2 and F6
+select aircraft, F4 ground units, and F8 ships. F5 and F7 track weapons and
+their launching units. Each aircraft in a formation has its own number. You can change views normally
+after launch. Units that spawn later join the live camera cycles.
+
 ## Graphics settings
 
 By default the 3D view uses every pixel of the window, follows resizing and

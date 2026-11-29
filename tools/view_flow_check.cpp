@@ -91,6 +91,42 @@ int main(int argc, char **argv) {
       press(0x3b);
       check(outside.selected() == flight_camera::outside && !observer.player_present(), "observer F1 entered a cockpit");
     }
+    {
+      auto const general{decode_mission(read_file(std::filesystem::path{argv[1]} / "mission/general6.mis"))};
+      for(unsigned const key : {2U, 4U, 5U, 6U, 7U, 8U}) {
+        flanker::simulation::mission_runtime manual{data, general};
+        flight_view view{data};
+        auto const candidates{view.opening_subjects(manual, key)};
+        auto const roster{view.opening_subjects(manual)};
+        check(candidates.size() >= 4 && candidates.size() < roster.size(), "GENERAL6 camera subjects missing from opening roster");
+        auto const render{[&](flight_view &camera, flanker::simulation::mission_runtime &mission){
+          for(auto const &event : mission.take_events()) camera.event(event);
+          camera.draw(frame, mission);
+          auto const &memory{flight_view_probe::state(camera)};
+          auto const actor{memory.get<uint32_t>(mission.world().get<uint32_t>(0x465970) + 8)};
+          return actor ? memory.get<int16_t>(actor + 16) : int16_t{0};
+        }};
+        auto const press{[&](flanker::simulation::mission_runtime &mission){
+          mission.key(0x3a + key);
+          mission.key((0x3a + key) | 0x80);
+        }};
+        view.draw(frame, manual);
+        for(size_t i{0}; i < candidates.size(); ++i) {
+          press(manual);
+          check(render(view, manual) == candidates[i].id, "opening view numbers differ from the live camera cycle");
+        }
+        press(manual);
+        check(render(view, manual) == candidates.front().id, "opening roster missed a camera subject");
+        auto const unit{std::ranges::find(roster, candidates[2].id, &flanker::camera_subject::id)};
+        check(unit != roster.end(), "view-specific subject missing from complete roster");
+        flanker::simulation::mission_runtime direct{data, general};
+        flight_view selected{data};
+        selected.follow(direct, unit->function_key == key ? *unit : candidates[2]);
+        check(render(selected, direct) == candidates[2].id, "opening camera selected the wrong individual unit");
+        press(direct);
+        check(render(selected, direct) == candidates[3].id, "manual camera cycle did not continue from --follow");
+      }
+    }
     auto const events{[&]{
       for(auto const &event : run.take_events()) {
         view.event(event);

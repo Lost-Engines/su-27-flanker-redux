@@ -131,7 +131,7 @@ add_library(flanker_core
   src/simulation/mission_scene.cpp
   src/simulation/mission_input.cpp
   src/render/actors.cpp src/render/actors.h
-  src/render/flight_view.cpp src/render/flight_view.h
+  src/render/flight_view.cpp src/render/flight_view.h src/render/observer.cpp
   src/render/mission_clock.cpp
   src/render/detail/special_views.cpp
   src/render/tactical_map.cpp src/render/tactical_map.h
