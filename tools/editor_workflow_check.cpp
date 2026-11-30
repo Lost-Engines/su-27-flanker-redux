@@ -336,7 +336,7 @@ auto main(int const argc, char const *const *const argv)->int {
     require(settings.units[2] == 1, "altitude units did not change");
     cancel();
     require(settings.units[2] == 0, "Cancel did not restore preferences");
-    require(settings.smooth && settings.mirrors && settings.detail_distance == 12.0, "new settings should use Smooth, mirrors and 12x detail");
+    require(!settings.smooth && settings.mirrors && settings.detail_distance == 12.0, "new settings should use Flat, mirrors and 12x detail");
     editor.command(32841);
     capture("graphics");
     editor.active_dialog()->set_focus(1510);

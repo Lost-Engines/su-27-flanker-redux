@@ -119,9 +119,9 @@ Menus and the tactical map retain their original layout, centred and scaled to
 fit. Both Flat and Smooth render the outside world at the selected resolution.
 
 **File → Program Setup → Preferences** controls sound, mirrors, ground detail,
-rendering mode and the editor's units and colours. The default Smooth renderer
-interpolates model, terrain and sky colours through OpenGL. Flat software
-rendering can be faster at high resolutions. Rear-view mirrors are enabled by default.
+rendering mode and the editor's units and colours. Flat software rendering is
+the default and can be faster at high resolutions. Smooth uses OpenGL to
+interpolate model, terrain and sky colours. Rear-view mirrors are enabled by default.
 `--renderer flat` or `--renderer smooth` overrides the saved choice for a launch.
 Rendering changes apply to the next flight.
 

@@ -146,7 +146,7 @@ int main(int const argc, char const *const *const argv) {
     ("renderer", boost::program_options::value<std::string>()->value_name("MODE")->notifier([&](std::string const &name){
       if(name != "flat" && name != "smooth") throw std::invalid_argument{"renderer must be flat or smooth"};
       smooth = name == "smooth";
-    }), "Use smooth (OpenGL, default) or flat (software) shading")
+    }), "Use flat (software, default) or smooth (OpenGL) shading")
     ("detail-distance", boost::program_options::value<std::string>()->value_name("N")->notifier([&](std::string const &s){video.detail_distance = flanker::parse_detail_distance(s);}),
       "Multiply visibility range, 0.25..16 (default 12)")
     ("resolution", boost::program_options::value<std::string>()->value_name("WxH")->notifier([&](std::string const &s){video.resolution = flanker::parse_resolution(s);}),
