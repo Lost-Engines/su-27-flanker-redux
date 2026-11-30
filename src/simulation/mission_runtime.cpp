@@ -17,13 +17,8 @@ using flanker::simulation::detail::place_surface;
 using flanker::simulation::detail::surface_unit;
 
 namespace {
-// Redux tracks use length-prefixed FM records. 'WS' holds the waypoint steering
-// mode. Older Redux tracks with an empty 'AC' record used extra terrain clearance.
+// Redux tracks store waypoint steering in a length-prefixed 'WS' record.
 constexpr uint16_t waypoint_steering_record{0x5357};
-constexpr uint16_t legacy_clearance_record{0x4341};
-bool is_clearance_record(mission_record const &r) {
-  return r.kind == legacy_clearance_record && r.payload.empty();
-}
 std::optional<flight::waypoint_steering> recorded_steering(mission const &source) {
   auto const r{std::ranges::find(source.records, waypoint_steering_record, &mission_record::kind)};
   if(r == source.records.end()) return std::nullopt;
@@ -76,7 +71,6 @@ mission_runtime::implementation::implementation(game_data const &data, mission c
   if(!e.steering_override) {
     e.steering_override = replay ? recorded_steering(scenario) : flight::waypoint_steering::dos;
   }
-  e.terrain_relative_routes = replay && scenario.showcase == demo_edition::none && std::ranges::any_of(scenario.records, is_clearance_record);
   ground_detail = detail & 3;
   auto const raw{data.image.read(0x462658, angles.size() * 2)};
   for(size_t i{0}; i < angles.size(); ++i) {
@@ -527,8 +521,7 @@ mission mission_runtime::recorded_mission() const {
       result.network_slot = state->online->slot;
     }
   }
-  std::erase_if(result.records, [](mission_record const &r){return r.kind == waypoint_steering_record || is_clearance_record(r);});
-  if(state->e.terrain_relative_routes) result.records.push_back({legacy_clearance_record, {}});
+  std::erase_if(result.records, [](mission_record const &r){return r.kind == waypoint_steering_record;});
   if(auto const steering = state->e.steering_override) {
     result.records.push_back({waypoint_steering_record, {static_cast<uint8_t>(*steering)}});
   }

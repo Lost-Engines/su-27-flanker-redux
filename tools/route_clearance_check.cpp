@@ -107,20 +107,11 @@ int main(int argc, char **argv) {
   check_windows_route(windows_replay, ids);
   if(position(windows, wing.id) != position(windows_replay, wing.id)) throw flanker::format_error{"Windows track diverged"};
 
-  auto old_track{flanker::simulation::prepare_live_mission(scenario, data.trigonometry)};
-  old_track.recording = track.recording;
-  mission_runtime original{data, old_track, true};
-  check_windows_route(original, ids);
-
-  old_track.records.push_back({0x4341, {}});                                   // Older Redux recording with the 45 m adjustment.
-  mission_runtime old_redux{data, old_track, true};
-  advance_to(old_redux, 224 * 16);
-  if(position(old_redux, ids[0])[1] < 260 * 32) throw flanker::format_error{"old Redux track lost its higher flight path"};
-  mission_runtime fresh{data, old_track};
-  auto const restarted{fresh.recorded_mission()};
-  if(fresh.world().terrain_relative_routes || std::ranges::any_of(restarted.records, [](auto const &r){return r.kind == 0x4341;})) {
-    throw flanker::format_error{"fresh flight inherited the old recording's clearance"};
-  }
+  auto retail_track{flanker::simulation::prepare_live_mission(scenario, data.trigonometry)};
+  retail_track.recording = track.recording;
+  mission_runtime retail_replay{data, retail_track, true};
+  check_windows_route(retail_replay, ids);
+  if(position(retail_replay, wing.id) != position(windows, wing.id)) throw flanker::format_error{"FM15 track diverged from Windows steering"};
 
   auto overridden{track};
   overridden.steering_override = waypoint_steering::windows;

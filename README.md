@@ -264,8 +264,7 @@ command runs the General 6 comparison with those rules.
 ```
 
 Both modes use the original terrain-height calculation. Redux recordings store
-the steering mode. Original tracks use the rules for their recorded version,
-and tracks made by the earlier Redux build retain their recorded 45 m clearance.
+the steering mode. Original tracks use the rules for their recorded version.
 An explicit `--waypoint-steering` choice also applies during playback.
 
 F saves your own flight recording from the pause menu. Find it under

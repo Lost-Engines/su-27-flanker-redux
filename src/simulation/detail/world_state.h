@@ -20,7 +20,6 @@ public:
   explicit world_state(data_tables const &image);
   demo_edition showcase{demo_edition::none};
   std::optional<flight::waypoint_steering> steering_override;
-  bool terrain_relative_routes{false};                                         // Playback of older Redux tracks marked 'AC'.
   flight::waypoint_steering waypoint_steering_mode() const {
     if(steering_override) return *steering_override;
     // The original engine retained DOS steering for recordings through FM11.

@@ -91,7 +91,7 @@ public:
   int32_t land(flight::terrain_queries const &terrain);
   void landing_alignment();
   preparation prepare(flight::terrain_queries const &terrain);
-  std::pair<int32_t, int32_t> terrain_following(flight::terrain_queries const &terrain, int32_t climb_limit, int32_t held_altitude, int32_t minimum_altitude, int32_t terrain_clearance = 0) const;
+  std::pair<int32_t, int32_t> terrain_following(flight::terrain_queries const &terrain, int32_t climb_limit, int32_t held_altitude, int32_t minimum_altitude) const;
   int32_t bank_to_up();
   int32_t level_attitude();
   int32_t altitude(int32_t target, int32_t limit = 0);
