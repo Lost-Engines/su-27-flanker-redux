@@ -11,8 +11,10 @@ Miniaudio comes from a checksum-verified source archive. Linux and Windows use
 their toolchain's Boost.Program_options package. macOS builds that component
 from a pinned Boost release with the game's GCC and C++ runtime.
 
-The Debug stage builds the `flanker_test_binaries` target. It runs the format,
-arithmetic, network and save-file tests, exercises the mission editor, decodes
+The Debug stage builds the `flanker_test_binaries` target with `-g -Og` for
+C++. This keeps debug symbols and assertions enabled and makes the full-length
+mission and replay tests practical in CI. The suite runs the format, arithmetic,
+network and save-file tests, exercises the mission editor, decodes
 the bundled resources, checks automatic resource discovery and runs a short
 flight. Analysis comparison tools are not built in CI. Linux also runs the OpenGL compositing test on a temporary virtual display. CI uses
 the checked-in assets; it does not download installation media or native
@@ -43,7 +45,7 @@ To run the tests locally:
 
 ```sh
 cmake -S . -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug \
-  -DCMAKE_CXX_COMPILER=g++ -DBUILD_TESTING=ON
+  -DCMAKE_CXX_COMPILER=g++ -DCMAKE_CXX_FLAGS_DEBUG="-g -Og" -DBUILD_TESTING=ON
 cmake --build build-debug --target flanker_test_binaries --parallel
 ctest --test-dir build-debug --output-on-failure --parallel
 ```

@@ -141,7 +141,7 @@ jobs:
         run: |
           common=(-DBUILD_SHARED_LIBS=OFF -DFLANKER_STATIC_RUNTIME=ON
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
-          debug_extra=()
+          debug_extra=("-DCMAKE_CXX_FLAGS_DEBUG=-g -Og")
           release_extra=()
           if [[ "$RUNNER_OS" == Linux ]]; then
             debug_extra+=(-DFLANKER_TEST_OPENGL=ON)

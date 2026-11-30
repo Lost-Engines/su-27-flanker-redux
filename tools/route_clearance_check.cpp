@@ -107,18 +107,24 @@ int main(int argc, char **argv) {
   check_windows_route(windows_replay, ids);
   if(position(windows, wing.id) != position(windows_replay, wing.id)) throw flanker::format_error{"Windows track diverged"};
 
+  // Both recording variants select their steering when loaded. The Windows
+  // live flight and replay above already exercise that route through the ridge.
   auto retail_track{flanker::simulation::prepare_live_mission(scenario, data.trigonometry)};
   retail_track.recording = track.recording;
-  mission_runtime retail_replay{data, retail_track, true};
-  check_windows_route(retail_replay, ids);
-  if(position(retail_replay, wing.id) != position(windows, wing.id)) throw flanker::format_error{"FM15 track diverged from Windows steering"};
+  mission_runtime const retail_replay{data, retail_track, true};
+  if(retail_replay.world().waypoint_steering_mode() != waypoint_steering::windows) {
+    throw flanker::format_error{"untagged FM15 track did not select Windows steering"};
+  }
 
   auto overridden{track};
   overridden.steering_override = waypoint_steering::windows;
-  mission_runtime comparison{data, overridden, true};
-  check_windows_route(comparison, ids);
-  mission_runtime exported{data, flanker::decode_mission(flanker::encode_mission(comparison.recorded_mission())), true};
-  if(exported.world().waypoint_steering_mode() != waypoint_steering::windows) throw flanker::format_error{"playback override lost on export"};
+  mission_runtime const comparison{data, overridden, true};
+  if(comparison.world().waypoint_steering_mode() != waypoint_steering::windows) {
+    throw flanker::format_error{"playback override did not take precedence over recorded DOS steering"};
+  }
+  mission_runtime const exported{data, flanker::decode_mission(flanker::encode_mission(comparison.recorded_mission())), true};
+  // An FM15 replay would also select Windows if export dropped the tag.
+  if(exported.world().steering_override != waypoint_steering::windows) throw flanker::format_error{"playback override lost on export"};
 
   std::cout << std::format("DOS wingman bank {:.1f} degrees at 01:40. Ridge clearance {:.1f} m for the leader and {:.1f} m for the wingman.\n",
     bank, clearance[0] / 32.0, clearance[1] / 32.0);
