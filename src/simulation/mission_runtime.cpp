@@ -17,13 +17,20 @@ using flanker::simulation::detail::place_surface;
 using flanker::simulation::detail::surface_unit;
 
 namespace {
-// FM mission records are length-prefixed. An empty 'AC' record marks tracks
-// recorded with terrain-relative aircraft clearance. Original tracks omit it.
-constexpr uint16_t aircraft_clearance_record{0x4341};
-bool records_aircraft_clearance(mission const &source) {
-  return std::ranges::any_of(source.records, [](mission_record const &r) {
-    return r.kind == aircraft_clearance_record && r.payload.empty();
-  });
+// Redux tracks use length-prefixed FM records. 'WS' holds the waypoint steering
+// mode. Older Redux tracks with an empty 'AC' record used extra terrain clearance.
+constexpr uint16_t waypoint_steering_record{0x5357};
+constexpr uint16_t legacy_clearance_record{0x4341};
+bool is_clearance_record(mission_record const &r) {
+  return r.kind == legacy_clearance_record && r.payload.empty();
+}
+std::optional<flight::waypoint_steering> recorded_steering(mission const &source) {
+  auto const r{std::ranges::find(source.records, waypoint_steering_record, &mission_record::kind)};
+  if(r == source.records.end()) return std::nullopt;
+  if(r->payload.size() != 1 || r->payload.front() > static_cast<uint8_t>(flight::waypoint_steering::windows)) {
+    throw format_error{"invalid waypoint steering in recording"};
+  }
+  return static_cast<flight::waypoint_steering>(r->payload.front());
 }
 }
 
@@ -65,7 +72,11 @@ mission_runtime::implementation::implementation(game_data const &data, mission c
     throw format_error{"multiplayer requires the retail flight model"};
   }
   e.showcase = scenario.showcase;
-  e.terrain_relative_routes = scenario.showcase == demo_edition::none && (!replay || records_aircraft_clearance(scenario));
+  e.steering_override = scenario.steering_override;
+  if(!e.steering_override) {
+    e.steering_override = replay ? recorded_steering(scenario) : flight::waypoint_steering::dos;
+  }
+  e.terrain_relative_routes = replay && scenario.showcase == demo_edition::none && std::ranges::any_of(scenario.records, is_clearance_record);
   ground_detail = detail & 3;
   auto const raw{data.image.read(0x462658, angles.size() * 2)};
   for(size_t i{0}; i < angles.size(); ++i) {
@@ -512,13 +523,16 @@ mission mission_runtime::recorded_mission() const {
     result.format = "FM15";
     result.recording_source.clear();
     result.recording = state->recorder.finish();
-    if(state->e.terrain_relative_routes && !records_aircraft_clearance(result)) {
-      result.records.push_back({aircraft_clearance_record, {}});
-    }
     if(state->online) {
       result.network_slot = state->online->slot;
     }
   }
+  std::erase_if(result.records, [](mission_record const &r){return r.kind == waypoint_steering_record || is_clearance_record(r);});
+  if(state->e.terrain_relative_routes) result.records.push_back({legacy_clearance_record, {}});
+  if(auto const steering = state->e.steering_override) {
+    result.records.push_back({waypoint_steering_record, {static_cast<uint8_t>(*steering)}});
+  }
+  result.steering_override.reset();
   return result;
 }
 void mission_runtime::step() {

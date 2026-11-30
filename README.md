@@ -254,9 +254,19 @@ choice overrides the flight dynamics in either showcase. The September model has
 different thrust and aerodynamic curves, stronger pitch stabilization, and the
 original 16 Hz movement. These options apply to single-player flight.
 
-In live missions, AI aircraft on terrain-following routes aim for at least 45 m
-above the terrain ahead. New Redux recordings use this rule on playback. Older
-recordings and the bundled showcases use the original altitude calculation.
+Live missions default to `--waypoint-steering dos`. AI aircraft bank towards
+their waypoints with the DOS 1.1 rules. The Windows 1.2/1.5 rules allow small
+heading corrections without banking and can skip nearby waypoints. This
+command runs the General 6 comparison with those rules.
+
+```sh
+./build/flanker --mission general6.mis --follow F6:3 --waypoint-steering windows
+```
+
+Both modes use the original terrain-height calculation. Redux recordings store
+the steering mode. Original tracks use the rules for their recorded version,
+and tracks made by the earlier Redux build retain their recorded 45 m clearance.
+An explicit `--waypoint-steering` choice also applies during playback.
 
 F saves your own flight recording from the pause menu. Find it under
 **Recordings** in the Open Mission folder selector, then choose **Run** or

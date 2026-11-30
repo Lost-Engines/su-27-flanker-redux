@@ -64,6 +64,7 @@ int main(int const argc, char const *const *const argv) {
   bool mission_option{false};
   bool inspector_option{false};
   std::optional<flanker::flight::model> flight_model;
+  std::optional<flanker::flight::waypoint_steering> waypoint_steering;
   auto palette{flanker::palette_source::automatic};
   std::string mission_name{"t_freef.mis"};
   std::optional<flanker::follow_selector> follow;
@@ -122,6 +123,11 @@ int main(int const argc, char const *const *const argv) {
       if(name != "retail" && name != "dos-demo") throw std::invalid_argument{"flight model must be retail or dos-demo"};
       flight_model = name == "dos-demo" ? flanker::flight::model::dos_demo : flanker::flight::model::retail;
     }), "Override the mission flight model with retail or dos-demo")
+    ("waypoint-steering", boost::program_options::value<std::string>()->value_name("dos|windows")->notifier([&](std::string const &name){
+      if(name == "dos") waypoint_steering = flanker::flight::waypoint_steering::dos;
+      else if(name == "windows") waypoint_steering = flanker::flight::waypoint_steering::windows;
+      else throw std::invalid_argument{"waypoint steering must be dos or windows"};
+    }), "Select AI waypoint steering (defaults to dos in live missions and recorded rules in replays)")
     ("flight", boost::program_options::bool_switch(&flight_mode), "Fly the selected mission with live cockpit instruments")
     ("inspect", boost::program_options::bool_switch()->notifier([&](bool){inspector_option = true; flight_mode = false;}),
       "Browse the scenery without simulation")
@@ -213,6 +219,7 @@ int main(int const argc, char const *const *const argv) {
   // spawn in the same order when the user follows one in a separate run.
   auto const launch_mission{[&](bool playback, bool use_file_seed = false){
     auto result{mission};
+    result.steering_override = waypoint_steering;
     if(flight_model) {
       result.flight_model = *flight_model;
     }

@@ -41,6 +41,7 @@ struct mission_record {
 struct mission {
   flight::model flight_model{flight::model::retail};
   demo_edition showcase{demo_edition::none};
+  std::optional<flight::waypoint_steering> steering_override;                  // Explicit launch option.
   std::string format;
   std::string recording_source;
   std::optional<uint8_t> network_slot;                                         // F=12 network recording wrapper.

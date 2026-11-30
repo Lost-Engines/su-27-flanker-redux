@@ -1,6 +1,7 @@
 #pragma once
 #include <functional>
 #include <optional>
+#include "flight/model.h"
 #include "io/address_space.h"
 #include "resources/demo_edition.h"
 
@@ -18,7 +19,13 @@ class world_state : public address_space {
 public:
   explicit world_state(data_tables const &image);
   demo_edition showcase{demo_edition::none};
-  bool terrain_relative_routes{false};
+  std::optional<flight::waypoint_steering> steering_override;
+  bool terrain_relative_routes{false};                                         // Playback of older Redux tracks marked 'AC'.
+  flight::waypoint_steering waypoint_steering_mode() const {
+    if(steering_override) return *steering_override;
+    // The original engine retained DOS steering for recordings through FM11.
+    return get<uint32_t>(0x4643f8) <= 0x31314d46 ? flight::waypoint_steering::dos : flight::waypoint_steering::windows;
+  }
   bool dos_demo() const { return showcase == demo_edition::dos; }
   bool early_aircraft_motion() const { return showcase != demo_edition::none; }
   std::function<uint32_t(size_t)> allocate;

@@ -165,7 +165,7 @@ int32_t ai_aircraft::toward_waypoint(vector3i const &waypoint) {
     int32_t bank{e.get(definition + 0x13)};
     vector3s const side{narrow16(-forward[2]), 0, forward[0]};
     vector3s up;
-    if(e.get<uint32_t>(0x4643f8) < 0x31314d47) {
+    if(e.waypoint_steering_mode() == flight::waypoint_steering::dos) {
       up = {narrow16(-forward[2]), narrow16(bank), forward[0]};
       if(dot14(wanted, side) < 0) {
         up = {forward[2], narrow16(bank), narrow16(-forward[0])};
