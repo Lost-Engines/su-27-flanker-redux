@@ -91,9 +91,9 @@ void flight_view::select(flight_camera const camera) {
   if(camera_mode == camera) {
     cycle_subject = true;
   } else {
-    if(data.uses_dos_demo_assets()) {
-      // DOS 0x2a2a7 drops the two temporary tracking references. Each
-      // external view retains its own subject while the cockpit is active.
+    if(data.selected_demo() != demo_edition::none) {
+      // DOS 0x2a2a7 and October 0x405360 release temporary tracking
+      // references. The controller keeps its own subject for the next visit.
       cameras.reference(0x51afd8, 0);
       cameras.reference(0x51afdc, 0);
     } else if(outside_camera()) {
@@ -467,23 +467,33 @@ void flight_view::status_strip(framebuffer &target, int32_t const tick, simulati
   int climb{0};
   if(subject && (c.get<uint32_t>(subject + 0x87) & 0x8000)) {
     auto const model{c.get<uint16_t>(subject + 0x7f)};
-    if(model < catalogue.objects.size()) {
+    if(!state && model < catalogue.objects.size()) {
       name = catalogue.objects[model].name;
     }
-    if(demo) {
-      // The DOS camera asks the actor for its display name (0x16066).
+    if(state) {
+      // DOS 0x16066, October 0x403be5 and retail 0x44bc3f ask the actor
+      // for its display name. The base actor (including a pilot) returns a space.
       auto const type{c.actor_class(subject)};
-      uint32_t label_address{0};
-      if(type == 0x3005 || type == 0x3006) {
-        label_address = c.get<uint32_t>(subject + 0xfb) + 8;
-      } else if(type == 0x3007) {
-        label_address = c.get<uint32_t>(subject + 0xc6) + 5;
-      } else if((type >= 0x3009 && type <= 0x300b) || (type >= 0x3011 && type <= 0x3015)) {
-        label_address = c.get<uint32_t>(subject + 0xbf) + 2;
+      auto const definition_text{[&](uint32_t field, uint32_t offset) {
+        auto const record{c.get<uint32_t>(subject + field)};
+        return record ? record + offset : 0U;
+      }};
+      uint32_t address{};
+      if(type == 0x3002 || type == 0x3005 || type == 0x3006) {
+        if(state->showcase == demo_edition::none) address = c.get<uint32_t>(subject + 0x17d);
+        if(!address) address = definition_text(0xfb, 8);
+      } else if(type == 0x3007 || type == 0x3008 || type == 0x300f) {
+        auto const field{type == 0x3007 ? 0xc6U : type == 0x3008 ? 0xb2U : 0xb6U};
+        address = definition_text(field, demo ? 5U : 17U);
+      } else if(type == 0x3003 || (type >= 0x3009 && type <= 0x300b) || (type >= 0x3011 && type <= 0x3015)) {
+        address = definition_text(0xbf, 2);
       }
-      if(label_address) {
-        auto const bytes{state->read_bytes(label_address, 8)};
-        name.assign(bytes.begin(), std::find(bytes.begin(), bytes.end(), 0));
+      if(address) {
+        for(unsigned i{0}; i < (demo ? 8U : 10U); ++i) {
+          auto const ch{state->get<uint8_t>(address + i)};
+          if(!ch) break;
+          name += static_cast<char>(ch);
+        }
       }
     }
     if(subject == subject_address) {

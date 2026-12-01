@@ -143,7 +143,9 @@ int camera_state::initialise(uint32_t const c, std::function<void(int)> const &c
   reference(0x482344, 0);
   if(subject) {
     reference(c + 8, subject);
-  } else if(!data.uses_dos_demo_assets()) {
+  } else if(data.selected_demo() == demo_edition::none) {
+    // Retail reselects the requested observer. October 0x405044, like DOS,
+    // tests the controller's saved subject and cycles only when it is gone.
     auto const target{lookup(get<uint8_t>(0x4cfe4b) & 4 ? h(0x4cfe5c) : 0)};
     if(target && accepts_subject(c, u(target + 0x87))) {
       reference(c + 8, target);

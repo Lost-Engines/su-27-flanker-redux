@@ -101,7 +101,7 @@ int main(int argc, char const *const *argv) {
       view.event(event);
       if(event.type == flanker::simulation::runtime_event::kind::camera_input) cut = true;
     }
-    if((cut && tick <= 25368) || tick == 7888 || tick == 7954 || tick == 8032 || tick == 8784) view.draw(frame, run);
+    if(cut || tick == 7888 || tick == 7954 || tick == 8032 || tick == 8784) view.draw(frame, run);
     if(tick == 1024 || tick == 6208) {
       flanker::framebuffer hd{1920, 1440};
       view.draw(hd, run);
@@ -202,6 +202,10 @@ int main(int argc, char const *const *argv) {
       check(opponent && world.get(opponent + 0x83) == (tick == 11511 ? 40 : -10), "11:59 F-15 kill moved from its original tick");
     } else if(tick == 11888) {
       check(!world.find(10) && world.get(0x481dd3) == 446, "12:23 F-15 gun pass returned");
+    } else if(tick == 13264 || tick == 15216 || tick == 15232) {
+      auto const expected{tick == 15232 ? player : world.find(2)};
+      check(view.selected() == flanker::flight_camera::outside && flanker::flight_view_probe::subject(view) == expected,
+        "Outside view should retain the wingmate at 13:49 and 15:51, then cycle back to the player");
     } else if(tick == 21056) {
       view.draw(frame, run);
       check(colour_pixels(frame, 330, 210, 362, 231, 9) == 0 && colour_pixels(frame, 396, 200, 634, 230, 9) > 100
@@ -210,6 +214,11 @@ int main(int argc, char const *const *argv) {
       view.draw(frame, run);
       check(colour_pixels(frame, 315, 90, 348, 215, 12) > 100 && colour_pixels(frame, 334, 222, 350, 247, 12) == 0,
         "26:23 red smoke should disappear behind the climbing aircraft");
+    } else if(tick == 30152) {
+      view.draw(frame, run);
+      check(view.selected() == flanker::flight_camera::tower && world.get<uint16_t>(world.get<uint32_t>(0x51ae7c) + 0x7f) == 17
+        && colour_pixels(frame, 82, 464, 162, 479, 0) == 0 && colour_pixels(frame, 170, 464, 218, 479, 0) > 30,
+        "31:24 parachutist should have a blank object name and visible Friend label");
     }
     flanker::demo_reference::hash_word(damage_history, world.get<uint32_t>(0x481dd3));
     for(uint32_t i{0}; i < 15; ++i) {
