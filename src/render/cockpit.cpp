@@ -81,7 +81,7 @@ cockpit_renderer::cockpit_renderer(game_data const &data, bool const demo_palett
     demo_palette{demo_palette},
     values{data.image},
     scenery{data},
-    small_font{data.cockpit_resources.at("font8x8.fnt")},
+    small_font{data.small_flight_font()},
     large_font{data.cockpit_resources.at("font8x16.fnt")} {
   auto const raw{data.image.read(0x462658, 514)};
   for(size_t i{0}; i < atans.size(); ++i) {

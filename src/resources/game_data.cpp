@@ -15,6 +15,7 @@ game_data::game_data(std::filesystem::path const &directory, bool const legacy_t
     model_resources{directory / "models"},
     terrain_resources{directory / (legacy_terrain ? "terrain_legacy" : "terrain")},
     cockpit_resources{directory / "cockpit"},
+    windows_demo_small_font{read_file(directory / "demo_win/font8x8.fnt")},
     asset_root{directory},
     legacy_terrain{legacy_terrain},
     alternate_terrain{alternate_terrain} {
@@ -98,6 +99,10 @@ game_data::game_data(std::filesystem::path const &directory, bool const legacy_t
   for(size_t i{0}; i < 76; ++i) {
     map_colours[160 + i] = {map_rgb[i * 3], map_rgb[i * 3 + 1], map_rgb[i * 3 + 2]};
   }
+}
+
+bytes const &game_data::small_flight_font() const {
+  return showcase == demo_edition::windows ? windows_demo_small_font : cockpit_resources.at("font8x8.fnt");
 }
 
 void game_data::load_terrain(resource_bank const &bank, bool const alternate) {

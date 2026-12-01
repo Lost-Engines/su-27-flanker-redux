@@ -2218,6 +2218,15 @@
       "source_sha256": "2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089"
     },
     {
+      "path": "demo_win/font8x8.fnt",
+      "bytes": 2051,
+      "sha256": "07a022b99ddf4a8bd8e344c85dfec3114b58f0b04f421efa44ad51976386e82f",
+      "source": "demo_win/FS.LBB",
+      "operation": "extract member",
+      "member": "font8x8.fnt",
+      "source_sha256": "2b98f9269f06d708e2381aa92b0af4d5d8167eb3d3f8188bb549de6b1ca71089"
+    },
+    {
       "path": "demo_win/inputs.bin",
       "bytes": 181551,
       "sha256": "cbaf12816f17252f1c821595c2470ad0c816ffbb79980c4f12b1b1bb9d187ef4",

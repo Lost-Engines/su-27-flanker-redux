@@ -40,6 +40,9 @@ def collect(source: Path, windows_demo: Path, add, members, retail_models, retai
     if hashlib.sha256(library).hexdigest() != windows_hash:
         raise ValueError('expected the Windows demo FS.LBB')
     for name, content in members(library):
+        if name == 'font8x8.fnt':
+            add('demo_win/' + name, content, 'demo_win/FS.LBB',
+                'extract member', member=name, source_sha256=windows_hash)
         if len(name) == 9 and name[0] == 'c' and name[1:5].isdigit() and name.endswith('.bin'):
             add('demo_win/colours/' + name, content, 'demo_win/FS.LBB',
                 'extract member', member=name, source_sha256=windows_hash)

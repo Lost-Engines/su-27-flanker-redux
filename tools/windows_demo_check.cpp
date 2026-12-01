@@ -40,6 +40,16 @@ uint32_t launched(flanker::simulation::detail::world_state const &world, uint32_
   return 0;
 }
 
+bool small_digit(flanker::framebuffer const &frame, int x, int y, std::array<uint8_t, 8> glyph) {
+  for(int row{0}; row < 8; ++row) {
+    for(int column{0}; column < 8; ++column) {
+      bool const lit{frame.pixels[static_cast<size_t>((y + row) * frame.width + x + column)] == 10};
+      if(lit != bool(glyph[static_cast<size_t>(row)] & (0x80 >> column))) return false;
+    }
+  }
+  return true;
+}
+
 int colour_pixels(flanker::framebuffer const &frame, int x0, int y0, int x1, int y1, uint8_t ink) {
   int count{};
   for(int y{y0}; y < y1; ++y) {
@@ -161,6 +171,11 @@ int main(int argc, char const *const *argv) {
         && near(world, world.find(16), {212609, 138253, -2060289}, 0), "09:09 aircraft positions differ from October");
       check(colour_pixels(frame, 495, 433, 504, 440, 10) == 16 && colour_pixels(frame, 548, 392, 566, 407, 10) == 23,
         "09:09 radar contacts moved from their original screen positions");
+      // Native 09:09 framebuffer, including the blank cells around each digit.
+      constexpr std::array<uint8_t, 8> two{0x70, 0x88, 0x08, 0x10, 0x20, 0x40, 0xf8, 0};
+      constexpr std::array<uint8_t, 8> three{0xf8, 0x10, 0x30, 0x08, 0x08, 0x88, 0x70, 0};
+      check(small_digit(frame, 342, 75, two) && small_digit(frame, 371, 276, three) && small_digit(frame, 598, 455, two),
+        "October heading tape, lower HUD or radar range used the wrong small digits");
     } else if(tick == 8896) {
       auto const opponent{world.find(16)};
       check(world.get<uint32_t>(0x481420) == opponent && world.get<int16_t>(0x4631a0) == 104

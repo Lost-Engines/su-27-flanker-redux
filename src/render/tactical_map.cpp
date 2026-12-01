@@ -23,7 +23,7 @@ tactical_map_renderer::tactical_map_renderer(game_data const &data)
   : data{data},
     terrain{data},
     clock{data},
-    font{data.cockpit_resources.at("font8x8.fnt")} {
+    font{data.small_flight_font()} {
   for(uint32_t j{0}; j < atans.size(); ++j) {
     atans[j] = binary_view{data.image.read(0x462658 + j * 2, 2)}.read<uint16_t>(0);
   }

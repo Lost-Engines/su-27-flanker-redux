@@ -21,7 +21,7 @@ flight_view::flight_view(game_data const &data, palette_source const source)
     animation{data},
     cameras{data},
     catalogue{data.editor_image},
-    status_font{data.cockpit_resources.at("font8x16.fnt")},
+    status_font{data.cockpit_resources.at(data.selected_demo() == demo_edition::none ? "fint8x16.fnt" : "font8x16.fnt")},
     time_of_day{data, source},
     cockpit{data, time_of_day.uses_demo_inks()},
     lighting{data},

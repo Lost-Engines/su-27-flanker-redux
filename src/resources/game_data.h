@@ -20,6 +20,7 @@ class game_data {
 public:
   explicit game_data(std::filesystem::path const &directory, bool legacy_terrain = false, bool alternate_terrain = false);
   void select_terrain(bool legacy, bool alternate = false, demo_edition edition = demo_edition::none);
+  bytes const &small_flight_font() const;
   bool uses_legacy_terrain() const {
     return legacy_terrain;
   }
@@ -62,6 +63,7 @@ public:
   std::array<rgb, 256> map_colours;
 private:
   void load_terrain(resource_bank const &bank, bool alternate);
+  bytes windows_demo_small_font;
   std::filesystem::path asset_root;
   bool legacy_terrain{false};
   bool alternate_terrain{false};
