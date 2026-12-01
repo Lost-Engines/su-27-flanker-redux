@@ -27,13 +27,14 @@ enum class actor_drawing {
 
 struct actor_projection {
   actor_drawing kind{actor_drawing::model};
-  int16_t depth{0};
+  double depth{0};
   int16_t distance{0};
   model_transform transform;
   point2s point{};
   uint8_t colour{8};
 };
 
+double scene_sort_depth(vector3i const &position, view_context const &view);
 std::optional<actor_projection> project_actor(actor_view const &actor,
   game_data::model_metadata const &metadata, view_context const &view,
   model_transform const &camera, uint8_t detail_shift = 0, uint8_t palette_base = 0);

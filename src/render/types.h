@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <vector>
 #include "math/fixed.h"
+#include "resources/demo_edition.h"
 
 namespace flanker {
 
@@ -40,7 +41,7 @@ struct view_context {
   vector3i shadow_position{};
   bool smooth{false};
   std::array<double, 4> ground_plane{0, 1, 0, 0};
-  bool dos_demo{false};
+  demo_edition showcase{demo_edition::none};
 };
 
 struct prepared_model {

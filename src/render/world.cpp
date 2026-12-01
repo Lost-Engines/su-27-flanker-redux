@@ -468,7 +468,7 @@ void world_renderer::material_selector(uint32_t const address) {
   selected_materials = address;
 }
 
-void world_renderer::polygon(std::vector<point2s> points, int16_t const depth, uint8_t const mode, uint8_t const colour, uint8_t const background, uint8_t const edge, uint16_t const pattern) {
+void world_renderer::polygon(std::vector<point2s> points, double const depth, uint8_t const mode, uint8_t const colour, uint8_t const background, uint8_t const edge, uint16_t const pattern) {
   queued_item item;
   item.depth = depth;
   if(colour != 255) {
@@ -493,7 +493,7 @@ void world_renderer::polygon(std::vector<point2s> points, int16_t const depth, u
   queue.push_back(std::move(item));
 }
 
-void world_renderer::marks(std::vector<point2s> points, int16_t const depth, uint8_t const colour, uint32_t const bitmap) {
+void world_renderer::marks(std::vector<point2s> points, double const depth, uint8_t const colour, uint32_t const bitmap) {
   draw_command command;
   command.kind = bitmap ? drawing_kind::sprite : drawing_kind::point;
   command.points = std::move(points);
@@ -941,7 +941,7 @@ void world_renderer::draw(view_context view, model_transform const &camera, fram
   queue.clear();
   live_scene = scene;
   view.smooth = view.smooth || target.backend != nullptr;
-  view.dos_demo = data.uses_dos_demo_assets();
+  view.showcase = data.selected_demo();
   model_renderer renderer{data, std::move(view)};
   renderer.globals = parameters;
   renderer.material_mapping(mapping, shade_gains);
@@ -954,7 +954,7 @@ void world_renderer::draw(view_context view, model_transform const &camera, fram
   }
   glare = 0;
   if(sun_enabled) {
-    auto const sun{project_sun(renderer.view, clouds.active(), clouds.height(), sun_strength, renderer.view.dos_demo)};
+    auto const sun{project_sun(renderer.view, clouds.active(), clouds.height(), sun_strength, renderer.view.showcase == demo_edition::dos)};
     glare = sun.glare;
     if(sun.point) {
       queued_item item;
@@ -992,7 +992,7 @@ void world_renderer::draw(view_context view, model_transform const &camera, fram
   double const trail_width{std::max(1., std::min(size[0] / 640., size[1] / 480.))};
   auto const draw_trail{[&](smoke_trail &trail){
     for(auto &p : render_trail(trail, renderer.view, camera, colours, indices, trail_width).polygons) {
-      polygon(std::move(p.points), p.depth, 2, p.colour, 255, 255, static_cast<uint16_t>(p.pattern));
+      polygon(std::move(p.points), scene_sort_depth(p.midpoint, renderer.view), 2, p.colour, 255, 255, static_cast<uint16_t>(p.pattern));
     }
   }};
   for(auto &trail : trails) {

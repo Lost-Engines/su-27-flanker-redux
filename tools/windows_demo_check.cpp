@@ -101,7 +101,7 @@ int main(int argc, char const *const *argv) {
       view.event(event);
       if(event.type == flanker::simulation::runtime_event::kind::camera_input) cut = true;
     }
-    if((cut && tick <= 8896) || tick == 7888 || tick == 7954 || tick == 8032 || tick == 8784) view.draw(frame, run);
+    if((cut && tick <= 25368) || tick == 7888 || tick == 7954 || tick == 8032 || tick == 8784) view.draw(frame, run);
     if(tick == 1024 || tick == 6208) {
       flanker::framebuffer hd{1920, 1440};
       view.draw(hd, run);
@@ -202,6 +202,14 @@ int main(int argc, char const *const *argv) {
       check(opponent && world.get(opponent + 0x83) == (tick == 11511 ? 40 : -10), "11:59 F-15 kill moved from its original tick");
     } else if(tick == 11888) {
       check(!world.find(10) && world.get(0x481dd3) == 446, "12:23 F-15 gun pass returned");
+    } else if(tick == 21056) {
+      view.draw(frame, run);
+      check(colour_pixels(frame, 330, 210, 362, 231, 9) == 0 && colour_pixels(frame, 396, 200, 634, 230, 9) > 100
+        && colour_pixels(frame, 405, 227, 634, 270, 12) > 100, "21:56 blue smoke should pass behind the fins with both trails visible aft");
+    } else if(tick == 25368) {
+      view.draw(frame, run);
+      check(colour_pixels(frame, 315, 90, 348, 215, 12) > 100 && colour_pixels(frame, 334, 222, 350, 247, 12) == 0,
+        "26:23 red smoke should disappear behind the climbing aircraft");
     }
     flanker::demo_reference::hash_word(damage_history, world.get<uint32_t>(0x481dd3));
     for(uint32_t i{0}; i < 15; ++i) {

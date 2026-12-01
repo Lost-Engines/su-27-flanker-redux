@@ -199,8 +199,8 @@ void trail_actor::initialise(uint32_t const parent, uint8_t const colour, uint8_
     }
     e.set_vector(a + 0xa5, p);
   }
-  put<int16_t>(0xbb, trail_history_size(e.dos_demo()) - 1);
-  put<int16_t>(0xbd, trail_history_size(e.dos_demo()) - 1);
+  put<int16_t>(0xbb, trail_history_size(e.showcase) - 1);
+  put<int16_t>(0xbd, trail_history_size(e.showcase) - 1);
   put<uint32_t>(0x87, 0xa000);
   put(0xab, 65534);
   put(0xaf, 0);
@@ -225,7 +225,7 @@ void trail_actor::rebase() {
   }
   auto const first{get<int16_t>(0xbb)};
   auto const end{get<int16_t>(0xbd)};
-  int const count{trail_history_size(e.dos_demo())};
+  int const count{trail_history_size(e.showcase)};
   if(first < 0 || first >= count || end < 0 || end >= count) {
     throw format_error{"trail history index outside ring"};
   }
@@ -274,7 +274,7 @@ int32_t trail_actor::tick() {
     }
   }
   put(0xab, active);
-  int const last_slot{trail_history_size(e.dos_demo()) - 1};
+  int const last_slot{trail_history_size(e.showcase) - 1};
   if(!(get(0xab) & 3)) {
     if(!get<int16_t>(0xbb)) {
       rebase();

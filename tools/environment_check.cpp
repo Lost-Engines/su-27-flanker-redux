@@ -116,7 +116,7 @@ int main(int const argc, char const *const *const argv) {
         auto const result{valid && allocation ? project_actor(object, metadata, v, camera, static_cast<uint8_t>(shift), static_cast<uint8_t>(palette)) : std::nullopt};
         w.put<uint32_t>(result ? static_cast<uint32_t>(result->kind) + 1 : 0);
         if(result) {
-          w.put<int32_t>(result->depth);
+          w.put(static_cast<int32_t>(result->depth));
           if(result->kind == actor_drawing::model) {
             w.put(result->transform.projection_mode);
             w.put(result->distance);

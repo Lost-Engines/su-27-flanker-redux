@@ -38,16 +38,6 @@ void widen_strip(std::vector<point2s> &outline, double width) {
   auto const cross{[](point2s a, point2s b, point2s c){
     return int64_t{b[0] - a[0]} * (c[1] - a[1]) - int64_t{b[1] - a[1]} * (c[0] - a[0]);
   }};
-  int64_t area{0};
-  for(size_t i{2}; i < outline.size(); ++i) area += cross(outline[0], outline[i - 1], outline[i]);
-  if(area) {
-    // The native clipper can visit a screen corner and double back on the
-    // same edge. That zero-area detour is outside the painted silhouette.
-    for(size_t i{outline.size()}; i-- && outline.size() > 3;) {
-      auto const prev{(i + outline.size() - 1) % outline.size()}, next{(i + 1) % outline.size()};
-      if(cross(outline[prev], outline[i], outline[next]) == 0) outline.erase(outline.begin() + static_cast<ptrdiff_t>(i));
-    }
-  }
   auto a{outline.front()}, b{a};
   int64_t longest{0};
   for(size_t i{0}; i < outline.size(); ++i) {
@@ -135,9 +125,8 @@ trail_drawing render_trail(smoke_trail &a, view_context const &view, model_trans
     }
   }
   auto context{prepare(model, view, 3)};
-  // September's trail drawer copies the stored palette index straight into
-  // the polygon (0x27009). Retail introduced ambient shading on these strips.
-  uint8_t const colour{view.dos_demo ? a.material : retail_trail_colour(a.material, colours, view.ambient)};
+  // Both demos copy the palette index (DOS 0x27009, Windows 0x41b874).
+  uint8_t const colour{view.showcase == demo_edition::none ? retail_trail_colour(a.material, colours, view.ambient) : a.material};
   vector3s half;
   vector3i toward;
   uint32_t maximum{0};
@@ -191,7 +180,7 @@ trail_drawing render_trail(smoke_trail &a, view_context const &view, model_trans
       }
       points[i] = projected[j * 2 + indices[i]];
     }
-    auto xy{clip_project(points, view.centre, true)};
+    auto xy{minimum_width > 0 ? clip_project_quad(points, view.centre) : clip_project(points, view.centre, true)};
     if(minimum_width > 0) {
       widen_strip(xy, minimum_width);
     }
@@ -200,7 +189,13 @@ trail_drawing render_trail(smoke_trail &a, view_context const &view, model_trans
       if((a.flags & 2) && pattern < 1) {
         break;
       }
-      result.polygons.push_back({std::move(xy), colour, pattern, effect_sort_depth(projected[j * 2][2], context.scaled_shift, view.detail_distance)});
+      // History coordinates use eight world units. Sort each segment where its
+      // centre actually lies so the far wing's trail passes behind the aircraft.
+      auto const &head{a.history[(static_cast<size_t>(a.first) + j) % static_cast<size_t>(a.history_size)]};
+      auto const &tail{a.history[(static_cast<size_t>(a.first) + j + 1) % static_cast<size_t>(a.history_size)]};
+      vector3i midpoint;
+      for(size_t i{0}; i < 3; ++i) midpoint[i] = narrow32(int64_t{a.position[i]} + 4 * (head[i] + tail[i]));
+      result.polygons.push_back({std::move(xy), colour, pattern, effect_sort_depth(projected[j * 2][2], context.scaled_shift, view.detail_distance), midpoint});
     }
     age = narrow16(age + (j == 0 ? (a.active & 3) + 1 : 4));
   }

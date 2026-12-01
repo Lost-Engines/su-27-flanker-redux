@@ -1,6 +1,8 @@
 #include "clip.h"
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
+#include "vectorstorm/vector/vector3.h"
 #include "render/geometry.h"
 
 namespace flanker {
@@ -60,6 +62,50 @@ std::pair<clip_point, int32_t> intersect(clip_point const &a, clip_point const &
 }
 
 } // anonymous namespace
+
+std::vector<point2s> clip_project_quad(std::array<clip_point, 4> const &points, point2s const scales) {
+  int32_t outside{0}, common{31};
+  for(auto const &p : points) {
+    outside |= p[3];
+    common &= p[3];
+  }
+  if(common) return {};
+  if(!outside) return clip_project(points, scales, true);
+
+  // Clip in homogeneous coordinates before the perspective divide. The
+  // original edge walk may visit a screen corner and double back along the
+  // border. Rasterising that path cancels the detour; widening it does not.
+  std::vector<vector3d> polygon, clipped;
+  for(auto const &p : points) polygon.emplace_back(p[0], p[1], p[2]);
+  auto const clip{[&](int bit, auto distance){
+    if(!(outside & bit) || polygon.empty()) return;
+    clipped.clear();
+    auto previous{polygon.back()};
+    double from{distance(previous)};
+    for(auto const &current : polygon) {
+      double const to{distance(current)};
+      if((from < 0 && to > 0) || (from > 0 && to < 0)) {
+        clipped.push_back(previous + (current - previous) * (from / (from - to)));
+      }
+      if(to >= 0) clipped.push_back(current);
+      previous = current;
+      from = to;
+    }
+    polygon.swap(clipped);
+  }};
+  clip(16, [](vector3d const &p){return p.z - 1;});
+  clip(1, [](vector3d const &p){return p.z + p.x;});
+  clip(2, [](vector3d const &p){return p.z - p.x;});
+  clip(4, [](vector3d const &p){return p.z + p.y;});
+  clip(8, [](vector3d const &p){return p.z - p.y;});
+
+  std::vector<point2s> result;
+  for(auto const &p : polygon) {
+    result.push_back({static_cast<int16_t>(std::clamp(p.x / p.z, -1., 1.) * scales[0]),
+                      static_cast<int16_t>(std::clamp(p.y / p.z, -1., 1.) * scales[1])});
+  }
+  return result;
+}
 
 std::vector<point2s> clip_project(std::span<clip_point const> const points, point2s const scales, bool const closed) {
   /// Walk the original boundary and reuse its scratch endpoint across near-plane bridges.

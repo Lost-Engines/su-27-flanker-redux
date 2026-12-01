@@ -5,19 +5,24 @@
 
 namespace flanker {
 
+double scene_sort_depth(vector3i const &position, view_context const &view) {
+  vector3i difference;
+  for(size_t i{0}; i < 3; ++i) {
+    difference[i] = narrow32(int64_t{view.camera_position[i]} - position[i]);
+  }
+  double const physical_distance{static_cast<double>(approximate_distance(difference)) / static_cast<double>(uint64_t{1} << (view.detail_shift & 31))};
+  return std::min(32767.0, physical_distance / view.detail_distance);
+}
+
 std::optional<actor_projection> project_actor(actor_view const &actor,
   game_data::model_metadata const &metadata, view_context const &view,
   model_transform const &camera, uint8_t const detail_shift, uint8_t const palette_base) {
-  vector3i difference;
-  for(size_t i{0}; i < 3; ++i) {
-    difference[i] = narrow32(int64_t{view.camera_position[i]} - actor.pose.position[i]);
-  }
-  double const physical_distance{static_cast<double>(approximate_distance(difference)) / static_cast<double>(uint64_t{1} << (view.detail_shift & 31))};
-  int32_t const depth{static_cast<int32_t>(std::min(32767.0, physical_distance / view.detail_distance))};
+  double const sort_depth{scene_sort_depth(actor.pose.position, view)};
+  int32_t const depth{static_cast<int32_t>(sort_depth)};
   int32_t const maximum{metadata.maximum_distance};
   // The September actor drawer (0x2cc07 and 0x2cc56) tests the same half-depth
   // twice. Every actor inside that limit reaches the model drawing path.
-  if((view.dos_demo ? depth >> 1 : depth) > maximum) {
+  if((view.showcase == demo_edition::dos ? depth >> 1 : depth) > maximum) {
     return {};
   }
   auto p{transform_position(camera, actor.pose.position)};
@@ -31,8 +36,8 @@ std::optional<actor_projection> project_actor(actor_view const &actor,
     return {};
   }
   actor_projection result;
-  result.depth = narrow16(depth);
-  if(actor.model == damage_chip_model && p[2] > 0) {
+  result.depth = sort_depth;
+  if(actor.type == 0x3010 && actor.model == damage_chip_model && p[2] > 0) {
     // The fully open PATCHS mesh spans about two metres (64 world units).
     double const pixel{std::max(1., std::min(view.viewport_size[0] / 640., view.viewport_size[1] / 480.))};
     if(64. * view.centre[1] * view.scales[1] / 16384. <= p[2] * pixel) {
@@ -42,7 +47,7 @@ std::optional<actor_projection> project_actor(actor_view const &actor,
       return result;
     }
   }
-  if(!view.dos_demo && maximum < 20000 && (maximum >> 1) < depth) {
+  if(view.showcase != demo_edition::dos && maximum < 20000 && (maximum >> 1) < depth) {
     if(!(actor.flags & 0x10000) && actor.type != 0x3007) {
       return {};
     }

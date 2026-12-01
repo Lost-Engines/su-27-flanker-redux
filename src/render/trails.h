@@ -3,7 +3,7 @@
 
 namespace flanker {
 
-constexpr int trail_history_size(bool dos_demo) { return dos_demo ? 60 : 40; }
+constexpr int trail_history_size(demo_edition edition) { return edition == demo_edition::none ? 40 : 60; }
 
 struct smoke_trail {
   vector3i position{};
@@ -15,15 +15,16 @@ struct smoke_trail {
   int32_t age_offset{0};
   int16_t first{0};
   int16_t last{0};
-  int history_size{trail_history_size(false)};
-  std::array<vector3s, trail_history_size(true)> history{};
+  int history_size{trail_history_size(demo_edition::none)};
+  std::array<vector3s, trail_history_size(demo_edition::dos)> history{};
 };
 
 struct trail_polygon {
   std::vector<point2s> points;
   uint8_t colour{0};
   int16_t pattern{0};
-  int16_t depth{0};
+  int16_t depth{0}; // Original projected depth. The world queue sorts against actors at the segment midpoint.
+  vector3i midpoint{};
 };
 
 struct trail_drawing {

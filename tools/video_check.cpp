@@ -122,17 +122,17 @@ void check_effect_ranges(flanker::game_data const &data) {
   for(int metres : {5522, 6901}) {
     puff_actor.pose.position[2] = metres * 32;
     view.detail_distance = 1;
-    view.dos_demo = false;
+    view.showcase = demo_edition::none;
     check(!project_actor(puff_actor, metadata, view, camera), "retail 1x breakup puff range changed");
     view.detail_distance = default_detail_distance;
     auto const retail{project_actor(puff_actor, metadata, view, camera)};
     view.detail_distance = 1;
-    view.dos_demo = true;
+    view.showcase = demo_edition::dos;
     auto const demo{project_actor(puff_actor, metadata, view, camera)};
     check(retail && demo && retail->kind == actor_drawing::model && demo->kind == actor_drawing::model,
       "a puff from the 3:36 breakup missed its model draw at gameplay range or at September 1x");
   }
-  view.dos_demo = false;
+  view.showcase = demo_edition::none;
   smoke_trail trail;
   trail.active = 1;
   trail.age = 96;
@@ -184,6 +184,20 @@ void check_effect_ranges(flanker::game_data const &data) {
     thin.age = 112;
     thin.width_shift = 0;
     check(strip_at_width(0).points == strip_at_width(scale).points, "nearby smoke was inflated by the distant width floor");
+
+    // A collapsed strip crosses the side and near planes in the October chase.
+    set_projection(sight, sight.viewport_size, {16384, 16384, 16384});
+    thin.position = {};
+    thin.age = 0;
+    thin.width_shift = 4;
+    for(int side : {-1, 1}) {
+      thin.history[0] = {narrow16(side * 37), 1, 73};
+      thin.history[1] = {narrow16(side * 37), -8, -3};
+      auto const clipped{strip_at_width(scale)};
+      check(std::ranges::any_of(clipped.points, [&](point2s p){return side * p[0] >= sight.centre[0] - scale;})
+        && std::ranges::all_of(clipped.points, [&](point2s p){return std::abs(p[1]) < sight.centre[1] / 5;}),
+        "widening a clipped trail painted the screen corner");
+    }
   }
   for(double range : {0.25, 1., 2.5, 6., 16.}) {
     view.detail_distance = range;

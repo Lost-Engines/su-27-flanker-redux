@@ -33,7 +33,7 @@ public:
 private:
   friend struct world_renderer_probe;
   struct queued_item {
-    int16_t depth{0};
+    double depth{0};
     std::vector<draw_command> commands;
     uint16_t model{0};
     model_transform transform;
@@ -49,8 +49,8 @@ private:
   void flat(terrain_node const &node, prepared_model const &context, view_context const &view);
   void mesh(terrain_node const &node, prepared_model context, view_context const &view);
   void scenery(terrain_node const &node, prepared_model const &context, view_context const &view);
-  void marks(std::vector<point2s> points, int16_t depth, uint8_t colour, uint32_t bitmap);
-  void polygon(std::vector<point2s> points, int16_t depth, uint8_t mode, uint8_t colour, uint8_t background, uint8_t edge, uint16_t pattern);
+  void marks(std::vector<point2s> points, double depth, uint8_t colour, uint32_t bitmap);
+  void polygon(std::vector<point2s> points, double depth, uint8_t mode, uint8_t colour, uint8_t background, uint8_t edge, uint16_t pattern);
   world_scene *live_scene{nullptr};
   game_data const &data;
   std::vector<queued_item> queue;
