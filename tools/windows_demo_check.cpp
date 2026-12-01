@@ -202,8 +202,9 @@ int main(int argc, char const *const *argv) {
       check(opponent && world.get(opponent + 0x83) == (tick == 11511 ? 40 : -10), "11:59 F-15 kill moved from its original tick");
     } else if(tick == 11888) {
       check(!world.find(10) && world.get(0x481dd3) == 446, "12:23 F-15 gun pass returned");
-    } else if(tick == 13264 || tick == 15216 || tick == 15232) {
-      auto const expected{tick == 15232 ? player : world.find(2)};
+    } else if(tick == 13264 || tick == 15219 || tick == 15220 || tick == 15232) {
+      // The October capture returns to Me on the 12:15:51.250 frame.
+      auto const expected{tick >= 15220 ? player : world.find(2)};
       check(view.selected() == flanker::flight_camera::outside && flanker::flight_view_probe::subject(view) == expected,
         "Outside view should retain the wingmate at 13:49 and 15:51, then cycle back to the player");
     } else if(tick == 21056) {
