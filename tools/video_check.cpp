@@ -107,6 +107,36 @@ void check_damage_fragments(flanker::game_data const &data) {
   check(draw(wreckage).empty(), "wreckage fell through a hillside above sea level");
 }
 
+void check_brake_chute_flutter(flanker::game_data const &data) {
+  using namespace flanker;
+  auto const &nodes{data.models.at("su27").nodes};
+  auto const chutes{std::ranges::find_if(nodes, [](auto const &entry){return entry.second.name == "SubParO";})};
+  check(chutes != nodes.end(), "Su-27 brake chutes missing from the model");
+  view_context view;
+  perspective(view, {1920, 1440});
+  model_renderer renderer{data, view};
+  model_transform camera{identity_basis(), {0, 0, 2000}, 0};
+  rotate(camera.basis, 1, 1400, data.trigonometry);
+  auto const pose{[&](uint32_t substep, uint32_t aircraft) {
+    renderer.commands.clear();
+    renderer.animation_substep = substep;
+    renderer.draw("su27", camera, {}, chutes->first, true, 0, aircraft);
+    std::vector<std::vector<point2s>> geometry;
+    for(auto const &c : renderer.commands) geometry.push_back(c.points);
+    return geometry;
+  }};
+  auto const start{pose(80, 1)}, middle{pose(84, 1)}, end{pose(88, 1)};
+  check(!start.empty() && start != middle && middle != end && start != end,
+    "chutes skipped the intermediate pose between mission ticks");
+  check(pose(84, 2) != middle, "two aircraft share a brake-chute pose");
+  renderer.random_state(863);
+  for(uint32_t at{80}; at <= 88; ++at) {
+    pose(at, 2);
+    if(at == 84) check(pose(at, 1) == middle, "a second view or a faster refresh changed chute geometry");
+  }
+  check(pose(88, 1) == end && renderer.random_state() == 863, "draw count affected the flutter or the visual random stream");
+}
+
 void check_effect_ranges(flanker::game_data const &data) {
   using namespace flanker;
   view_context view;
@@ -562,6 +592,7 @@ int main(int argc, char **argv) {
   check(output.pixels[0] == 7 && output.pixels[2 * 8 + 2] == 0 && output.pixels[2 * 8 + 4] == 2, "transparent layer lost opaque black or horizontal lines");
   game_data data{argv[1]};
   check_damage_fragments(data);
+  check_brake_chute_flutter(data);
   check_effect_ranges(data);
   check_tile_ranges(data);
   // Moving the same actor N times farther away at multiplier N must preserve

@@ -40,6 +40,7 @@ private:
     int16_t distance{0};
     bool effect{false};
     std::vector<int16_t> parameters;
+    uint32_t animation_id{};
     std::optional<uint32_t> random_seed{};
   };
   void actor(actor_view const &actor, view_context const &view, model_transform const &camera);

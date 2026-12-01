@@ -705,6 +705,13 @@ void world_renderer::scenery(terrain_node const &node, prepared_model const &con
     } else {
       item.model = model;
       item.distance = depth;
+      item.animation_id = placement.live_actor;
+      if(!item.animation_id) {
+        item.animation_id = model;
+        for(auto coordinate : placement.position) {
+          item.animation_id = item.animation_id * 16777619U ^ static_cast<uint16_t>(coordinate);
+        }
+      }
       item.transform.projection_mode = static_cast<int16_t>(clipping);
       auto const &basis{context.source.basis};
       item.transform.basis = {basis[1], basis[2], basis[0]};
@@ -930,6 +937,7 @@ void world_renderer::actor(actor_view const &a, view_context const &view, model_
   item.transform = p.transform;
   item.distance = p.distance;
   item.parameters = a.parameters;
+  item.animation_id = a.address ? a.address : a.model;
   item.random_seed = a.random_seed;
   if(a.compose) {
     a.compose(item.transform, item.parameters);
@@ -1063,8 +1071,10 @@ void world_renderer::draw(view_context view, model_transform const &camera, fram
       renderer.flags = 1;
       renderer.distance_key = static_cast<uint16_t>(item.distance);
       auto const scene_seed{renderer.random_state()};
+      // Cosmetic chips already have a fixed orientation and a simulated spin.
+      renderer.animation_substep = scene && !item.random_seed ? scene->animation_substep : std::nullopt;
       if(item.random_seed) renderer.random_state(*item.random_seed);
-      renderer.draw(data.registry.at(item.model), item.transform, item.parameters, 0, true);
+      renderer.draw(data.registry.at(item.model), item.transform, item.parameters, 0, true, 0, item.animation_id);
       if(item.random_seed) renderer.random_state(scene_seed);
     } else {
       renderer.commands.insert(renderer.commands.end(), std::make_move_iterator(item.commands.begin()), std::make_move_iterator(item.commands.end()));

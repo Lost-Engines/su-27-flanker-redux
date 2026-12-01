@@ -15,6 +15,23 @@ struct parameter_error : format_error {
   using format_error::format_error;
 };
 
+// Random SSH transforms choose one target per 16 Hz mission tick. The key
+// identifies the object, attachment path and instruction across every view.
+int animated_random(uint32_t key, uint32_t substep, uint16_t limit, bool rotation) {
+  auto const sample{[=](uint32_t tick) {
+    uint32_t bits{key + tick * 0x9e3779b9U};
+    // MurmurHash3's 32-bit finalizer decorrelates neighbouring ticks and joints.
+    bits = (bits ^ (bits >> 16)) * 0x85ebca6bU;
+    bits = (bits ^ (bits >> 13)) * 0xc2b2ae35U;
+    return static_cast<int>((uint64_t{bits ^ (bits >> 16)} * limit) >> 32);
+  }};
+  uint32_t const tick{substep / 8};
+  int const start{sample(tick)};
+  int delta{sample(tick + 1) - start};
+  if(rotation && limit == 16384) delta = ((delta + 8192) & 16383) - 8192;
+  return start + delta * static_cast<int>(substep % 8) / 8;
+}
+
 int16_t parameter(std::span<int16_t const> const values, size_t const index) {
   if(index >= values.size()) {
     throw parameter_error{std::format("read parameter {} from a window of {} words", index, values.size())};
@@ -114,7 +131,9 @@ void model_renderer::command(drawing_kind const kind, std::vector<point2s> point
   commands.push_back(std::move(item));
 }
 
-void model_renderer::child(std::string const &name, model_transform const &transform, std::span<int16_t const> parameters, shape_node const &node, shape_surface const &surface, size_t const depth) {
+void model_renderer::child(std::string const &name, model_transform const &transform, std::span<int16_t const> parameters, shape_node const &node, size_t const surface_index, size_t const depth, uint32_t const instance) {
+  auto const &surface{node.surfaces[surface_index]};
+  uint32_t const path{instance * 16777619U ^ static_cast<uint32_t>(surface_index + 1)};
   if(surface.reference == 0) {
     return;
   }
@@ -138,7 +157,8 @@ void model_renderer::child(std::string const &name, model_transform const &trans
   }
   translate(transformed.basis, transformed.position, offset);
   int32_t value{0};
-  for(auto const &command : surface.commands) {
+  for(size_t index{0}; index < surface.commands.size(); ++index) {
+    auto const &command{surface.commands[index]};
     uint16_t const argument{command.argument};
     unsigned const op{command.word & 31U};
     switch(command.word & 0x700) {
@@ -159,12 +179,16 @@ void model_renderer::child(std::string const &name, model_transform const &trans
       break;
     }
     case 0x300:
-      value = random.next(argument);
+      if(animation_substep) {
+        value = animated_random(path * 16777619U ^ static_cast<uint32_t>(index), *animation_substep, argument, op == 10 || op == 18 || op == 26);
+      } else {
+        value = random.next(argument);
+      }
       break;
     case 0x400:
       if((argument & 63U) > parameters.size()) {
         throw parameter_error{std::format("surface {} advances the parameter window by {} words with {} remaining",
-          &surface - node.surfaces.data(), argument & 63U, parameters.size())};
+          surface_index, argument & 63U, parameters.size())};
       }
       parameters = parameters.subspan(argument & 63);
       break;
@@ -232,17 +256,17 @@ void model_renderer::child(std::string const &name, model_transform const &trans
     }
   }
   if(surface.kind == 16) {
-    draw(name, transformed, parameters, surface.reference - 4, false, depth + 1);
+    draw(name, transformed, parameters, surface.reference - 4, false, depth + 1, path);
   } else {
     auto const reference{surface.kind == 17 ? surface.reference : static_cast<uint16_t>(parameter(parameters, surface.reference & 255))};
     if(reference > 0 && reference < 363 && data.registry.contains(reference)) {
-      draw(data.registry.at(reference), transformed, surface.kind == 17 ? parameters : std::span<int16_t const>{}, 0, true, depth + 1);
+      draw(data.registry.at(reference), transformed, surface.kind == 17 ? parameters : std::span<int16_t const>{}, 0, true, depth + 1, path);
     }
   }
   flags = saved & ~3;
 }
 
-void model_renderer::shadow(std::string const &name, model_transform const &transform, std::span<int16_t const> const parameters, shape_node const &node, size_t const depth) {
+void model_renderer::shadow(std::string const &name, model_transform const &transform, std::span<int16_t const> const parameters, shape_node const &node, size_t const depth, uint32_t const instance) {
   auto const saved{flags};
   auto const &shadow{*node.shadow};
   model_transform projected_context;
@@ -275,13 +299,13 @@ void model_renderer::shadow(std::string const &name, model_transform const &tran
       }
     } else if(surface.kind >= 16 && surface.kind <= 18) {
       flags |= 2;
-      child(name, projected_context, parameters, node, surface, depth);
+      child(name, projected_context, parameters, node, index, depth, instance);
       flags = saved;
     }
   }
 }
 
-void model_renderer::draw(std::string const &name, model_transform transform, std::span<int16_t const> parameters, size_t const node_offset, bool const force, size_t const depth) try {
+void model_renderer::draw(std::string const &name, model_transform transform, std::span<int16_t const> parameters, size_t const node_offset, bool const force, size_t const depth, uint32_t const instance) try {
   if(depth > 48) {
     throw format_error{"shape reference recursion"};
   }
@@ -305,7 +329,7 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
   }
   if(node.shadow && (flags & 3) && view.shadows) {
     if(distance_key <= node.shadow->threshold) {
-      shadow(name, transform, parameters, node, depth);
+      shadow(name, transform, parameters, node, depth, instance);
     }
     if(flags & 2) {
       return;
@@ -393,7 +417,7 @@ void model_renderer::draw(std::string const &name, model_transform transform, st
     }
     auto const &surface{node.surfaces[index]};
     if(surface.kind >= 16 && surface.kind <= 18) {
-      child(name, transform, parameters, node, surface, depth);
+      child(name, transform, parameters, node, index, depth, instance);
       continue;
     }
     auto const first_command{commands.size()};
