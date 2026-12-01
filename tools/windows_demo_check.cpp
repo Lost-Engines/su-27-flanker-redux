@@ -76,6 +76,7 @@ int main(int argc, char const *const *argv) {
   flanker::framebuffer frame{640, 480};
   uint32_t first_shot{}, second_shot{};
   int health_before{};
+  uint64_t damage_history{flanker::demo_reference::initial_hash};
   uint64_t aircraft_paths{flanker::demo_reference::initial_hash};
   uint64_t friendly_path{flanker::demo_reference::initial_hash};
   uint64_t opponent_path{flanker::demo_reference::initial_hash}, head_angles{flanker::demo_reference::initial_hash};
@@ -172,6 +173,24 @@ int main(int argc, char const *const *argv) {
       health_before = world.get(0x481dd3);
     } else if(tick == 8936) {
       check(health_before - world.get(0x481dd3) == 57, "incoming hits did not register their October damage");
+    } else if(tick == 9157) {
+      auto const leader{world.find(9)};
+      check(leader && !world.get<uint32_t>(leader + 0x24a), "09:32 F-15 leader took an unassigned contact");
+    } else if(tick == 10753) {
+      auto const opponent{world.find(10)};
+      check(opponent && world.get<uint32_t>(opponent + 0x24a) == player, "11:12 F-15 missed its leader's target handoff");
+    } else if(tick == 11440) {
+      auto const wingman{world.find(2)}, opponent{world.find(10)};
+      check(wingman && opponent && launched(world, wingman, opponent, 171), "11:55 wingman missed its R-77 launch at the F-15");
+    } else if(tick == 11511 || tick == 11512) {
+      auto const opponent{world.find(10)};
+      check(opponent && world.get(opponent + 0x83) == (tick == 11511 ? 40 : -10), "11:59 F-15 kill moved from its original tick");
+    } else if(tick == 11888) {
+      check(!world.find(10) && world.get(0x481dd3) == 446, "12:23 F-15 gun pass returned");
+    }
+    flanker::demo_reference::hash_word(damage_history, world.get<uint32_t>(0x481dd3));
+    for(uint32_t i{0}; i < 15; ++i) {
+      flanker::demo_reference::hash_word(damage_history, world.get<uint16_t>(0x463830 + i * 2));
     }
     if(tick <= 7888) {
       flanker::demo_reference::hash_word(aircraft_paths, static_cast<uint32_t>(tick));
@@ -201,6 +220,7 @@ int main(int argc, char const *const *argv) {
   check(run.replay_finished() && run.telemetry().speed == 0, "October showcase did not finish parked");
   check(trajectory == flanker::demo_reference::windows_trajectory && attitude_mass == 0x0e857ae3e557d3fcULL,
     "flight differs from the trace of October's SU27.EXE");
+  check(damage_history == 0x1fee85a87ca31e90ULL, "player or subsystem damage differs from October during the replay");
   check(aircraft_paths == 0x3484f329354a030cULL, "AI aircraft identities or positions differ from October through 08:13");
   check(friendly_path == 0x3679177fdf4079b1ULL, "friendly Su-27 path differs from October between 02:46 and 09:16");
   check(opponent_path == 0x4b650a267635669fULL, "F-15 path differs from October between 09:09 and 10:24");
@@ -215,5 +235,5 @@ int main(int argc, char const *const *argv) {
   auto const position{takeover.telemetry().position};
   takeover.take_control();
   check(!takeover.replaying() && takeover.telemetry().position == position, "takeover reset the October flight");
-  std::cout << "Windows showcase passed all 30,631 player states, the eight- and nine-minute encounters and takeover\n";
+  std::cout << "Windows showcase passed all 30,631 player flight and damage states, the combat encounters and takeover\n";
 }

@@ -158,8 +158,9 @@ int32_t ai_aircraft::air_combat(flight::terrain_queries const &terrain) {
     if(get(0x21e) < 1) {
       auto const target{acquire_air_target()};
       if(target) {
+        // October checks the formation flag and available stores before assigning the contact (0x435daf).
         auto const engage{[&]{
-          if(e.early_aircraft_motion() || select_payload(0x410)) {
+          if(e.dos_demo() || select_payload(0x410)) {
             put(0x1e4, int64_t{get(0x1e4)} + 1);
             e.reference(a + 0x24a, target);
             put<uint32_t>(0x216, get<uint32_t>(0x216) & ~64U);
@@ -171,10 +172,10 @@ int32_t ai_aircraft::air_combat(flight::terrain_queries const &terrain) {
           auto b{formation_tail(e, a)};
           for(size_t count{0}; b; ++count) {
             check_chain(count);
-            if(!e.get<int16_t>(b + 0x179) && (e.early_aircraft_motion() || (e.get<uint8_t>(b + 0x17b) & 2) || (e.get<uint32_t>(0x4643f8) != 0x30314d46 && b == a))) {
+            if(!e.get<int16_t>(b + 0x179) && (e.dos_demo() || (e.get<uint8_t>(b + 0x17b) & 2) || (e.get<uint32_t>(0x4643f8) != 0x30314d46 && b == a))) {
               if(b == a) {
                 engage();
-              } else if(e.early_aircraft_motion() || select_payload(0x410, b)) {
+              } else if(e.dos_demo() || select_payload(0x410, b)) {
                 send(b, 14, e.get<int16_t>(target + 0x10));
                 break;
               }
@@ -222,7 +223,8 @@ int32_t ai_aircraft::air_combat(flight::terrain_queries const &terrain) {
             fire_missile();
           }
         }
-        if(!e.early_aircraft_motion() && (e.get(0x462b70) & 127) == 0 && get(0x1ac) < 1250 && !get<uint32_t>(0x171) && get<int16_t>(0x177)) {
+        // October also sends this order to a free wingman every eight seconds (0x43604d).
+        if(!e.dos_demo() && (e.get(0x462b70) & 127) == 0 && get(0x1ac) < 1250 && !get<uint32_t>(0x171) && get<int16_t>(0x177)) {
           int32_t limit{384000};
           uint32_t best{0};
           auto b{formation_tail(e, a)};

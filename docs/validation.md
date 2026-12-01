@@ -164,6 +164,14 @@ pitch match all 1,201 ticks from 09:09 through 10:24. The check also compares
 the positions of both incoming missiles at 09:16 and the damage they cause.
 These reference values come from the October executable.
 
+At 09:32 the F-15 leader (aircraft 9) stays on course while its wingmen are
+occupied. At 11:12 aircraft 16 orders its wingman (aircraft 10) to engage the
+player. The player's Su-27 wingman fires an R-77 at aircraft 10 at 11:55 and
+destroys it at 11:59.5. The 12:23 tower view follows the player with 446 of
+640 damage points remaining. The regression checks both formation decisions,
+the launch and the hit. It also compares the player's total and all 15
+subsystem damage pools with the original at every tick through landing.
+
 `flanker_render_dos_demo ASSETS --demo-win --resolution 1920x1440 --audio-u8 FILE`
 writes four Redux frames per 16 Hz mission tick, using the normal capture
 settings and mission mixer. The original Windows capture has one frame per
