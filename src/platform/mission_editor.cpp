@@ -238,7 +238,7 @@ void mission_editor::form() {
         a.fuel = catalogue.aircraft[a.type].fuel_capacity;
         a.sortie = 0;
         a.payloads.clear();
-        if(a.type > 0 && a.type < 14 && a.skills[0] == 4) {
+        if(!player_flyable(a.type) && a.skills[0] == 4) {
           a.skills[0] = 2;
         }
         editor::validate_route(a, catalogue.aircraft[a.type].limits, airports);
@@ -255,7 +255,7 @@ void mission_editor::form() {
       }, all || (own && allowed(0x800)));
       for(size_t j{0}; j < 4; ++j) {
         auto labels{skills};
-        if(j || (a.type > 0 && a.type < 14)) {
+        if(j || !player_flyable(a.type)) {
           labels.pop_back();
         }
         choices(j ? "Wingman " + std::to_string(j) : "Leader", a.skills[j], labels, [this, &a, j](int v){

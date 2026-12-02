@@ -232,9 +232,7 @@ void mission_editor::show_dialog(int const id) {
       d.get(3142).items.push_back(std::format("{} {}", quantity, item.terminated_string(0)));
       weight += int64_t{item.read<int16_t>(16)} * quantity;
     }
-    auto const &tables{data.editor_tables(scenario.mig29_mod)};
-    uint32_t const definition{binary_view{tables.read(0x45c670 + uint32_t{a.type} * 4, 4)}.read<uint32_t>(0)};
-    int32_t const empty{binary_view{tables.read(definition + 26, 4)}.read<int32_t>(0)};
+    auto const empty{catalogue.aircraft[a.type].empty_mass};
     auto mass{[&](int64_t kg){
       bool const pounds{settings && settings->units[1]};
       return std::to_string(static_cast<int64_t>(static_cast<double>(kg) * (pounds ? 2.20462262 : 1))) + (pounds ? " lb" : " kg");
@@ -337,12 +335,9 @@ void mission_editor::show_dialog(int const id) {
       average += average & 1;
     }
     d.get(3057).value = std::to_string(average) + std::array<std::string, 5>{" m/sec", " km/h", " ikm/h", " knots", " iknots"}.at(static_cast<size_t>(unit));
-    auto const &tables{data.editor_tables(scenario.mig29_mod)};
-    auto const definition{binary_view{tables.read(0x45c670 + uint32_t{a.type} * 4, 4)}.read<uint32_t>(0)};
-    auto const raw{tables.read(definition + 26, 12)};
-    binary_view const specs{raw};
-    int64_t const empty{specs.read<int32_t>(0)};
-    int64_t const range{int64_t{specs.read<int32_t>(8)} * 3200};
+    auto const &specs{catalogue.aircraft[a.type]};
+    int64_t const empty{specs.empty_mass};
+    int64_t const range{int64_t{specs.range} * 3200};
     int64_t weapons{0};
     for(auto const &[quantity, weapon] : a.payloads) {
       if(quantity && weapon) {

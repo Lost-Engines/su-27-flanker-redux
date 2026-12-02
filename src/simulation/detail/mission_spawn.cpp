@@ -105,7 +105,9 @@ void mission_spawner::prepare(uint32_t const task, aircraft_definition const &fl
   e.put<int16_t>(task + 0x18, e.get<uint32_t>(0x4643f8) >= 0x35314d46 ? flight.initial_waypoint : 1);
   bool const interceptor{(uint32_t{1} << (flight.sortie & 31) & 16) != 0};
   e.put<uint8_t>(task + 0x16, interceptor ? std::min(2, flight.wing_size_index + 1) : flight.wing_size_index + 1);
-  if(flight.flags & 64) {
+  // An F-15 explicitly assigned to the player must survive the optional AI roll.
+  bool const player_f15{flight.type == f15_aircraft_type && flight.skills[0] == 4};
+  if((flight.flags & 64) && !player_f15) {
     if(!random(8)) {
       e.put<uint8_t>(task + 0x16, 0);
     }
@@ -164,7 +166,7 @@ void mission_spawner::prepare(uint32_t const task, aircraft_definition const &fl
     e.put<uint32_t>(0x464418, descriptor);
     e.put<uint32_t>(0x46441c, route);
   }
-  if((flight.type == 0 || flight.type > 13) && original_skill == 4 && !e.get<uint32_t>(0x462428)) {
+  if(player_flyable(flight.type) && original_skill == 4 && !e.get<uint32_t>(0x462428)) {
     e.put<uint16_t>(0x4643fc, flight.side);
     e.put<uint8_t>(0x48236a, flight.side);
     e.put<uint8_t>(descriptor + 8, 4);

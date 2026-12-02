@@ -35,6 +35,7 @@ public:
   std::function<int32_t(player_state const &)> landing_surface;
   std::function<int32_t(player_state const &)> terrain_bound;
   int32_t home_distance{0};
+  int32_t refuelling_limit{9000 * 1024};
 
   template<typename value_type = int32_t>
   value_type get(uint32_t const address) const {
@@ -61,6 +62,7 @@ public:
   }
 
   void select_model(model variant, std::span<uint8_t const> tables);
+  void configure_f15(data_tables const &editor_tables, int32_t standing_height);
   int32_t impact();
 };
 

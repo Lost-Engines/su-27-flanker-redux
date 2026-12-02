@@ -12,6 +12,12 @@
 
 namespace flanker {
 
+inline constexpr uint8_t f15_aircraft_type{3};
+
+constexpr bool player_flyable(uint8_t type) {
+  return type == 0 || type == f15_aircraft_type || (type >= 14 && type < 40);
+}
+
 struct waypoint {
   std::array<int32_t, 3> position{};
   int16_t speed{0};

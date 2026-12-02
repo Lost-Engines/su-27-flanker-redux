@@ -1,4 +1,5 @@
 #include "environment.h"
+#include "resources/editor_catalog.h"
 
 namespace flanker::flight::detail {
 
@@ -54,6 +55,17 @@ void environment::select_model(model const variant, std::span<uint8_t const> raw
   for(uint32_t i{0}; i < 12; ++i) {
     put(0x463868 + i * 4, reader.read<int32_t>());
   }
+}
+
+void environment::configure_f15(data_tables const &editor_tables, int32_t standing_height) {
+  auto const aircraft{read_editor_aircraft(editor_tables, f15_aircraft_type)};
+  put(0x463b70, int64_t{aircraft.empty_mass} * 1024);
+  refuelling_limit = static_cast<int32_t>(aircraft.fuel_capacity * 1024);
+  motion.mig29_mod = false;
+  motion.ground_height = standing_height;
+  motion.wheel_offset[1] = narrow16(motion.ground_origin - standing_height);
+  put(0x463b84, motion.ground_height);
+  put<int16_t>(0x463b8e, motion.wheel_offset[1]);
 }
 
 int32_t environment::impact() {

@@ -30,6 +30,7 @@
 #include "resources/font.h"
 #include "resources/mission.h"
 #include "resources/validation.h"
+#include "simulation/mission_preparation.h"
 
 namespace {
 int usage_error(std::string_view message) {
@@ -54,6 +55,7 @@ int main(int const argc, char const *const *const argv) {
   bool mirrors{false};
   bool replay{false};
   bool mig29_mod{false};
+  bool f15{false};
   auto showcase{flanker::demo_edition::none};
   auto const select_demo{[&](flanker::demo_edition edition){
     if(showcase != flanker::demo_edition::none && showcase != edition) {
@@ -99,6 +101,7 @@ int main(int const argc, char const *const *const argv) {
     ("mission", boost::program_options::value<std::string>()->value_name("FILE")->notifier(select_mission),
       "Launch a mission directly")
     ("mig-29", boost::program_options::bool_switch(&mig29_mod), "Use Vladimir Kazakov's MiG-29 conversion for retail missions and recordings")
+    ("f-15", boost::program_options::bool_switch(&f15), "Fly an F-15 in the selected mission (default: free flight)")
     ("follow", boost::program_options::value<std::string>()->value_name("[VIEW:]N")->notifier([&](std::string const &s){
       follow = flanker::parse_follow_selector(s);
       direct_mission = true;
@@ -180,6 +183,8 @@ int main(int const argc, char const *const *const argv) {
     return EXIT_SUCCESS;
   }
   bool const bundled_demo{showcase != flanker::demo_edition::none};
+  if(f15 && (replay || inspector_option)) return usage_error("--f-15 requires a live mission");
+  if(f15) direct_mission = true;
   if(bundled_demo && (mission_option || inspector_option)) {
     return usage_error("a bundled demo cannot be combined with another mission or inspector");
   }
@@ -217,6 +222,9 @@ int main(int const argc, char const *const *const argv) {
   }
   auto mission{bundled_demo ? flanker::load_demo(directory, showcase) : flanker::decode_mission(flanker::read_file(mission_path))};
   if(!bundled_demo && mig29_mod) mission.mig29_mod = true;
+  if(f15 && !flanker::simulation::select_f15_flight(mission, data.editor_tables(mission.mig29_mod))) {
+    return usage_error("this mission has no player flight or F-15 formation to take over");
+  }
   // The native live loader takes its seed from GetTickCount.
   // A numbered observer launch uses the file seed so the listed units
   // spawn in the same order when the user follows one in a separate run.
@@ -323,7 +331,7 @@ int main(int const argc, char const *const *const argv) {
     editor = std::make_unique<flanker::mission_editor>(data, mission, !direct_mission, directory, mig29_mod);
     editor->configure(&settings);
     if(direct_mission && !bundled_demo) {
-      editor->open(mission_path);
+      editor->open(mission_path, mission);
     } else if(!direct_mission) {
       editor->command(57601);
     }

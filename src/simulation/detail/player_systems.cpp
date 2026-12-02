@@ -356,7 +356,7 @@ int32_t player_aircraft::systems_tick() {
       if(e.get<uint8_t>(0x481e58) & 2) {
         if(!e.get(0x481f28)) {
           if(!e.get(address + 0x91)) {
-            e.put(0x463c80, std::min(0x8ca000, narrow32(int64_t{e.get(0x463c80)} + 12800)));
+            e.put(0x463c80, std::min(environment.refuelling_limit, narrow32(int64_t{e.get(0x463c80)} + 12800)));
             e.put<uint16_t>(0x463820, e.get<uint16_t>(0x463820) & ~16384U);
           }
         } else {

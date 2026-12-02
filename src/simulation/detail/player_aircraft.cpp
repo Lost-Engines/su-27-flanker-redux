@@ -2,6 +2,7 @@
 #include <algorithm>
 #include "flight/actuators.h"
 #include "flight/detail/navigation.h"
+#include "resources/mission.h"
 
 namespace flanker::simulation::detail {
 
@@ -92,6 +93,12 @@ void player_aircraft::initialise(vector3i const &position, int16_t const heading
     e.put<uint8_t>(address + 0x182 + j, descriptor_bytes[20 + j]);
   }
   initialise_aircraft(e, address, position, heading, definition, descriptor_bytes, route, waypoint, leader, data, weapons);
+  bool const f15{descriptor_bytes[3] == f15_aircraft_type};
+  if(f15) {
+    // The preallocated player actor starts with the Su-27 exterior.
+    e.put<uint32_t>(address + 0x7f, e.get<uint32_t>(definition));
+    environment.configure_f15(data.editor_image, e.get(definition + 0x3b));
+  }
   std::vector<flight::detail::payload_load> payloads;
   if(descriptor_bytes[7] > 12) {
     throw format_error{"too many player payloads"};
@@ -116,7 +123,7 @@ void player_aircraft::initialise(vector3i const &position, int16_t const heading
   radio_member(0);
   e.put(0x462428, 1);
   e.put<uint16_t>(0x463820, (e.get<uint16_t>(0x463820) & 0x7fff) | 0x800);
-  if(e.get<uint16_t>(0x464414) && !e.get(0x463ce0)) {
+  if(!f15 && e.get<uint16_t>(0x464414) && !e.get(0x463ce0)) {
     e.put<uint32_t>(address + 0x7f, 255);
   }
 }

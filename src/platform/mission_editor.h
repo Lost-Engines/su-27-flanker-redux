@@ -29,6 +29,7 @@ public:
   auto palette() const->std::array<rgb, 256>;
   void command(int id);
   void open(std::filesystem::path const &path);
+  void open(std::filesystem::path const &path, mission source);
   void configure(game_settings *settings);
   auto active_dialog()->gui::dialog * {
     return dialog ? &*dialog : nullptr;
@@ -124,7 +125,6 @@ private:
   void finish_placement();
   void select_player();
   void new_mission();
-  void open(std::filesystem::path const &path, mission source);
   void set_mission(mission source);
   std::vector<int> joystick_devices;
   void joystick_options(bool save);

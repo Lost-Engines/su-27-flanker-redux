@@ -338,7 +338,15 @@ auto main(int const argc, char const *const *const argv)->int {
     cancel();
     require(editor.value().aircraft.front().wing_size_index == 2, "wing-size combo did not update the mission");
     editor.command(32715);
+    auto &airframe{editor.active_dialog()->get(901)};
+    airframe.selection = flanker::f15_aircraft_type;
+    airframe.modified = true;
+    cancel();
+    require(editor.value().aircraft.front().skills[0] == 4, "changing to an F-15 removed the player");
+    editor.command(32715);
     auto *d{editor.active_dialog()};
+    require(d->get(901).selection == flanker::f15_aircraft_type && d->get(905).items.back() == "Me"
+      && d->get(906).items.back() != "Me", "F-15 player assignment missing in the planner");
     auto const payload_button{d->rect(d->get(632))};
     click.x = payload_button.x + 5;
     click.y = payload_button.y + 5;

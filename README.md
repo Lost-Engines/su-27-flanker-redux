@@ -59,6 +59,22 @@ landings. Redux saves the conversion choice in missions, situations and tracks.
 ./build/flanker --mig-29 --mission air1.mis
 ```
 
+Use `--f-15` for a quick F-15 flight. With `--mission`, it converts the player's
+formation, keeps the fuel percentage, and selects the F-15's gun-only or armed
+loadout according to whether the original flight carried external stores. In an
+observer mission it puts you in the earliest scheduled F-15 formation with its
+authored fuel and stores. In the planner, choose **F-15** as the aircraft and
+**Me** as the leader to fly a particular formation.
+
+```sh
+./build/flanker --f-15
+./build/flanker --f-15 --mission general6.mis
+```
+
+The F-15 uses its original exterior, eight external stations, 13,000 kg empty
+mass and 6,000 kg fuel capacity. It shares the Su-27 cockpit, avionics, engine
+and aerodynamic model. Saved missions and recordings retain the F-15 selection.
+
 To choose an opening camera in an observer mission, list its units, then pass a
 number from the first column. The list includes every active object marked
 viewable by the mission, including aircraft, ground units and ships. Both options

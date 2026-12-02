@@ -198,6 +198,9 @@ player::player(game_data const &data, mission const &mission) : state{std::make_
     throw format_error{"unrecognised aircraft type"};
   }
   auto const definition{image.read(0x4663e0 + static_cast<uint32_t>(aircraft->type < 14 ? aircraft->type : 0) * 99, 99)};
+  if(aircraft->type == f15_aircraft_type) {
+    e.configure_f15(data.editor_image, binary_view{definition}.read<int32_t>(0x3b));
+  }
   s.model = aircraft->type < 14 ? static_cast<uint16_t>(binary_view{definition}.read<uint32_t>(0)) : static_cast<uint16_t>(aircraft->type + 0x141);
   auto position{aircraft->route.front().position};
   bool const ground{position[1] < 320};

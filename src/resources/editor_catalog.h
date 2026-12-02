@@ -22,9 +22,12 @@ struct editor_aircraft {
   std::string name;
   aircraft_limits limits;
   uint16_t sorties{0};
+  uint32_t empty_mass{0};
   uint32_t fuel_capacity{0};
+  uint32_t range{0};
   std::vector<payload_preset> presets;
 };
+editor_aircraft read_editor_aircraft(data_tables const &image, uint8_t type);
 struct editor_object {
   uint16_t type{0};
   uint16_t symbol{0};
