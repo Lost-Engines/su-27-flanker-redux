@@ -12,12 +12,12 @@
 namespace flanker::flight {
 
 struct player::implementation {
-  explicit implementation(game_data const &data)
+  implementation(game_data const &data, data_tables const &image)
     : data{data},
-      environment{data.image},
-      guidance{data.image},
+      environment{image},
+      guidance{image},
       terrain{data.terrain},
-      airfields{data.image} {
+      airfields{image} {
   }
   game_data const &data;
   detail::player_state aircraft;
@@ -151,10 +151,12 @@ struct player::implementation {
   }
 };
 
-player::player(game_data const &data, mission const &mission) : state{std::make_unique<implementation>(data)} {
+player::player(game_data const &data, mission const &mission) : state{std::make_unique<implementation>(data, data.flight_tables(mission.mig29_mod))} {
   auto &s{*state};
   auto &p{s.aircraft};
   auto &e{s.environment};
+  auto const &image{data.flight_tables(mission.mig29_mod)};
+  e.motion.mig29_mod = mission.mig29_mod;
   auto const aircraft{std::ranges::find_if(mission.aircraft, [](aircraft_definition const &a){
     return std::ranges::find(a.skills, uint8_t{4}) != a.skills.end() && !a.route.empty();
   })};
@@ -182,8 +184,8 @@ player::player(game_data const &data, mission const &mission) : state{std::make_
   for(size_t i{0}; i < weather.size(); ++i) {
     e.put<int16_t>(0x465770 + static_cast<uint32_t>(i * 2), weather[i]);
   }
-  auto const limits{data.image.read(0x465948, 14)};
-  auto const coefficients{data.image.read(0x463868, 48)};
+  auto const limits{image.read(0x465948, 14)};
+  auto const coefficients{image.read(0x463868, 48)};
   for(size_t i{0}; i < 7; ++i) {
     s.limits[i] = binary_view{limits}.read<int16_t>(i * 2);
   }
@@ -195,7 +197,7 @@ player::player(game_data const &data, mission const &mission) : state{std::make_
   if(aircraft->type >= 40) {
     throw format_error{"unrecognised aircraft type"};
   }
-  auto const definition{data.image.read(0x4663e0 + static_cast<uint32_t>(aircraft->type < 14 ? aircraft->type : 0) * 99, 99)};
+  auto const definition{image.read(0x4663e0 + static_cast<uint32_t>(aircraft->type < 14 ? aircraft->type : 0) * 99, 99)};
   s.model = aircraft->type < 14 ? static_cast<uint16_t>(binary_view{definition}.read<uint32_t>(0)) : static_cast<uint16_t>(aircraft->type + 0x141);
   auto position{aircraft->route.front().position};
   bool const ground{position[1] < 320};
@@ -238,9 +240,9 @@ player::player(game_data const &data, mission const &mission) : state{std::make_
   p.put<int16_t>(0xef, p.get(0x91));
   s.animation = actuators::initialise(ground ? 1 : 0, 0, s.limits);
   s.apply_actuators();
-  simulation::weapon_catalogue const weapons{data.image};
+  simulation::weapon_catalogue const weapons{image};
   auto const loadout{simulation::payloads::load(aircraft->payloads, weapons)};
-  auto const layout{data.image.read(binary_view{definition}.read<uint32_t>(0x5b), 2)};
+  auto const layout{image.read(binary_view{definition}.read<uint32_t>(0x5b), 2)};
   s.stores = loadout.visible_models(weapons, binary_view{layout}.read<uint16_t>(0));
   std::vector<detail::payload_load> payloads;
   for(auto const &[quantity, id] : aircraft->payloads) {
@@ -275,8 +277,8 @@ player::player(game_data const &data, mission const &mission) : state{std::make_
   n.blocks.clear();
   n.blocks.emplace(0x481b58, bytes(0x5a8));
   n.blocks.emplace(0x462a00, bytes(0x60));
-  n.blocks.emplace(0x462b48, data.image.read(0x462b48, 0x28));
-  n.blocks.emplace(0x463388, data.image.read(0x463388, 0x398));
+  n.blocks.emplace(0x462b48, image.read(0x462b48, 0x28));
+  n.blocks.emplace(0x463388, image.read(0x463388, 0x398));
   n.blocks.emplace(0x51afec, bytes(8));
   n.blocks.emplace(s.route_address, bytes(s.route.size() * 18));
   for(size_t i{0}; i < s.route.size(); ++i) {

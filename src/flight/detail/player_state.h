@@ -24,6 +24,8 @@ public:
     }
   }
 
+  bool gear_down() const { return (get<uint16_t>(0x107) & 1) != 0; }
+
   template<typename value_type = int16_t>
   std::array<value_type, 3> vector(size_t const offset) const {
     return {get<value_type>(offset), get<value_type>(offset + sizeof(value_type)), get<value_type>(offset + sizeof(value_type) * 2)};

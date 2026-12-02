@@ -167,6 +167,34 @@ void map_checks(flanker::game_data const &data, std::filesystem::path const &ass
   std::cout << "DOS map placement and waypoint interactions passed\n";
 }
 
+void mig29_planner_checks(flanker::game_data const &data, std::filesystem::path const &assets) {
+  auto const path{assets / "mission/t_ftoff.mis"};
+  auto saved{flanker::decode_mission(flanker::read_file(path))};
+  saved.mig29_mod = true;
+  flanker::mission_editor editor{data, saved, false, assets};
+  auto const waypoint_title{[](flanker::mission_editor &planner){
+    flanker::gui::input click;
+    click.x = 322;
+    click.y = 325;
+    click.down = click.clicked = true;
+    click.time = 3;
+    planner.update(click);
+    click.down = click.clicked = false;
+    planner.update(click);
+    auto const *dialog{planner.active_dialog()};
+    require(dialog && dialog->id == 113, "MiG planner check could not open the waypoint");
+    return dialog->definition.title;
+  }};
+  require(waypoint_title(editor) == "Waypoint 1: MiG-29", "saved mission did not open with the MiG catalogue");
+  editor.open(path);
+  require(waypoint_title(editor) == "Waypoint 1: Su-27", "opening a stock mission retained the MiG catalogue");
+
+  flanker::mission_editor mod{data, {}, true, assets, true};
+  require(mod.value().mig29_mod, "new planner mission lost the command-line conversion");
+  mod.open(path);
+  require(waypoint_title(mod) == "Waypoint 1: MiG-29", "command-line conversion was lost when opening a mission");
+}
+
 void recording_checks(flanker::game_data const &data, std::filesystem::path const &assets) {
   using flanker::decode_mission;
   using flanker::encode_mission;
@@ -224,6 +252,7 @@ auto main(int const argc, char const *const *const argv)->int {
     }
     flanker::game_data const data{argv[1]};
     recording_checks(data, std::filesystem::absolute(argv[1]));
+    mig29_planner_checks(data, argv[1]);
     map_checks(data, argv[1], argc == 3 ? std::filesystem::path{argv[2]} : std::filesystem::path{});
     flanker::mission empty;
     flanker::mission_editor editor{data, empty, true, argv[1]};

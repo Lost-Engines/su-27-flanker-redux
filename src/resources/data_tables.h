@@ -11,6 +11,7 @@ public:
   explicit data_tables(std::filesystem::path const &path);
   explicit data_tables(bytes contents);
   bytes read(uint32_t address, size_t count) const;
+  void write(uint32_t address, bytes const &values);
 
 private:
   struct section {

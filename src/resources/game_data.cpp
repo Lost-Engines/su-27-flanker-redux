@@ -3,6 +3,38 @@
 #include <sstream>
 
 namespace flanker {
+namespace {
+// Vladimir Kazakov's retail 1.5 conversion. Both patched aircraft definitions
+// are byte-for-byte copies of the existing MiG-29 row in their respective tables.
+void apply_mig29_mod(data_tables &flight, data_tables &editor) {
+  flight.write(0x4663e0, flight.read(0x466443, 99));
+  editor.write(0x458560, editor.read(0x459358, 44));
+  for(uint32_t address : {0x452860U, 0x452870U, 0x452880U, 0x452890U}) {
+    editor.write(address, {'M', 'i', 'G', '2', '9'});
+  }
+
+  // Two editor presets are edited in place, including the one shared with AI MiGs.
+  editor.write(0x4585da, {'2', '3', 'r', 0, 0, 0, 0, 0});
+  editor.write(0x4585ec, {0x58, 0, 0x18, 0, 0x04, 0x01, 0x2e});
+  editor.write(0x4585f6, {2});
+  editor.write(0x4585fa, {2});
+  editor.write(0x4593d4, {',', 'R', '-', '6', '0'});
+  editor.write(0x4593fe, {2});
+  editor.write(0x459402, {2});
+
+  // HUD mode abbreviations in the original CP866 font.
+  flight.write(0x462918, {0xad, 0xa0, 0xa2, 0});
+  flight.write(0x462921, {0xa2});
+  flight.write(0x462929, {0xa2});
+  flight.write(0x462938, {0xe4, 0xa8});
+  flight.write(0x462940, {0xe8, 0xab, 0xa5, 0xac});
+  flight.write(0x462948, {0xad, 0xa0, 0xa2});
+  flight.write(0x462950, {0xac, 0xa0, 0xe0, 0xe8});
+  flight.write(0x462958, {0xa2, 0xae, 0xa7, 0xa2});
+  flight.write(0x462960, {0xaf, 0xae, 0xe1});
+}
+}
+
 game_data::game_data(std::filesystem::path const &directory, bool const legacy_terrain, bool const alternate_terrain)
   : demo_flight_model{read_file(directory / "demo_dos/flight.bin")},
     demo_world_tables{read_file(directory / "demo_dos/world.bin")},
@@ -15,10 +47,13 @@ game_data::game_data(std::filesystem::path const &directory, bool const legacy_t
     model_resources{directory / "models"},
     terrain_resources{directory / (legacy_terrain ? "terrain_legacy" : "terrain")},
     cockpit_resources{directory / "cockpit"},
+    mig29_flight{image},
+    mig29_editor{editor_image},
     windows_demo_small_font{read_file(directory / "demo_win/font8x8.fnt")},
     asset_root{directory},
     legacy_terrain{legacy_terrain},
     alternate_terrain{alternate_terrain} {
+  apply_mig29_mod(mig29_flight, mig29_editor);
   auto const text{read_file(directory / "editor/tech.dat")};
   std::istringstream information{std::string{text.begin(), text.end()}};
   std::string line;

@@ -5,12 +5,10 @@
 #include "math/attitude.h"
 #include "platform/user_files.h"
 #include "editor/aircraft_rules.h"
-#include "editor/defaults.h"
 #include "mission_editor.h"
 #include "render/geometry.h"
 #include "render/models.h"
 #include "resources/recording.h"
-#include "simulation/mission_preparation.h"
 
 namespace flanker {
 namespace {
@@ -138,9 +136,10 @@ void mission_editor::select_player() {
   }
 }
 void mission_editor::open(std::filesystem::path const &file) {
-  auto const loaded{decode_mission(read_file(file))};
-  scenario = loaded.recording.empty() ? simulation::prepare_live_mission(loaded, data.trigonometry) : loaded;
-  original = scenario;
+  open(file, decode_mission(read_file(file)));
+}
+void mission_editor::open(std::filesystem::path const &file, mission source) {
+  set_mission(std::move(source));
   path = file;
   panels.clear();
   dialog.reset();
@@ -270,11 +269,7 @@ void mission_editor::command(int const id) {
   switch(id) {
   case 57600:
     panels.clear();
-    scenario = {};
-    scenario.format = "FM15";
-    scenario.header = editor::default_header();
-    scenario.records.push_back(editor::default_weather(data.trigonometry));
-    original = scenario;
+    new_mission();
     path.clear();
     history.clear();
     dirty = false;

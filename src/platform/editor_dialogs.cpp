@@ -6,7 +6,6 @@
 #include "editor/defaults.h"
 #include "editor/mission_rules.h"
 #include "mission_editor.h"
-#include "simulation/mission_preparation.h"
 
 namespace flanker {
 namespace {
@@ -233,8 +232,9 @@ void mission_editor::show_dialog(int const id) {
       d.get(3142).items.push_back(std::format("{} {}", quantity, item.terminated_string(0)));
       weight += int64_t{item.read<int16_t>(16)} * quantity;
     }
-    uint32_t const definition{binary_view{data.editor_image.read(0x45c670 + uint32_t{a.type} * 4, 4)}.read<uint32_t>(0)};
-    int32_t const empty{binary_view{data.editor_image.read(definition + 26, 4)}.read<int32_t>(0)};
+    auto const &tables{data.editor_tables(scenario.mig29_mod)};
+    uint32_t const definition{binary_view{tables.read(0x45c670 + uint32_t{a.type} * 4, 4)}.read<uint32_t>(0)};
+    int32_t const empty{binary_view{tables.read(definition + 26, 4)}.read<int32_t>(0)};
     auto mass{[&](int64_t kg){
       bool const pounds{settings && settings->units[1]};
       return std::to_string(static_cast<int64_t>(static_cast<double>(kg) * (pounds ? 2.20462262 : 1))) + (pounds ? " lb" : " kg");
@@ -337,8 +337,9 @@ void mission_editor::show_dialog(int const id) {
       average += average & 1;
     }
     d.get(3057).value = std::to_string(average) + std::array<std::string, 5>{" m/sec", " km/h", " ikm/h", " knots", " iknots"}.at(static_cast<size_t>(unit));
-    auto const definition{binary_view{data.editor_image.read(0x45c670 + uint32_t{a.type} * 4, 4)}.read<uint32_t>(0)};
-    auto const raw{data.editor_image.read(definition + 26, 12)};
+    auto const &tables{data.editor_tables(scenario.mig29_mod)};
+    auto const definition{binary_view{tables.read(0x45c670 + uint32_t{a.type} * 4, 4)}.read<uint32_t>(0)};
+    auto const raw{tables.read(definition + 26, 12)};
     binary_view const specs{raw};
     int64_t const empty{specs.read<int32_t>(0)};
     int64_t const range{int64_t{specs.read<int32_t>(8)} * 3200};
@@ -619,15 +620,7 @@ void mission_editor::handle_dialog(gui::dialog_event const e) {
         } catch(format_error const &) {}
         auto loaded{decode_mission(bytes)};
         close_dialog(false);
-        panels.clear();
-        scenario = loaded.recording.empty() ? simulation::prepare_live_mission(loaded, data.trigonometry) : loaded;
-        original = scenario;
-        path = selected;
-        dirty = false;
-        aircraft = waypoint_index = object = 0;
-        history.clear();
-        select_player();
-        form();
+        open(selected, std::move(loaded));
         if(e.activated == 561) {
           command(32720);
         }

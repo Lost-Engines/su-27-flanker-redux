@@ -25,12 +25,12 @@ template<typename T, typename B> void put(B &bytes, size_t at, T value) {
 }
 
 } // anonymous namespace
-mission_editor::mission_editor(game_data const &data, mission source, bool const fresh, std::filesystem::path directory)
+mission_editor::mission_editor(game_data const &data, mission source, bool const fresh, std::filesystem::path directory, bool const default_mig29_mod)
   : data{data},
+    default_mig29_mod{default_mig29_mod},
     catalogue{data.editor_image},
     font{data.cockpit_resources.at("font6x8.fnt")},
     terrain{data},
-    scenario{source.recording.empty() ? simulation::prepare_live_mission(source, data.trigonometry) : std::move(source)},
     directory{std::move(directory)},
     menus{data.editor_ui} {
   flight::airports const airfields{data.image};
@@ -38,19 +38,32 @@ mission_editor::mission_editor(game_data const &data, mission source, bool const
     airports[j] = airfields.entries[j].centre;
   }
   if(fresh) {
-    scenario = {};
-    scenario.format = "FM15";
-    scenario.header = editor::default_header();
-    scenario.records.push_back(editor::default_weather(data.trigonometry));
+    new_mission();
+  } else {
+    set_mission(std::move(source));
   }
   side_hidden.fill(hidden);
   terrain.editor_map = true;
-  original = scenario;
   menus.enabled = [this](int id){return enabled(id);};
   menus.checked = [this](int id){
     return id == 59392 ? planning_toolbar : id == 32717 ? standard_toolbar : id == 59393 ? status_bar : false;
   };
   form();
+}
+void mission_editor::new_mission() {
+  mission empty;
+  empty.format = "FM15";
+  empty.header = editor::default_header();
+  empty.records.push_back(editor::default_weather(data.trigonometry));
+  set_mission(std::move(empty));
+}
+void mission_editor::set_mission(mission source) {
+  if(default_mig29_mod && source.showcase == demo_edition::none) source.mig29_mod = true;
+  if(source.mig29_mod != scenario.mig29_mod) {
+    catalogue = editor_catalog{data.editor_tables(source.mig29_mod)};
+  }
+  scenario = source.recording.empty() ? simulation::prepare_live_mission(source, data.trigonometry) : std::move(source);
+  original = scenario;
 }
 auto mission_editor::palette() const->std::array<rgb, 256> {
   auto colours{detail::map_palette(data)};

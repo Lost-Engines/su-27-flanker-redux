@@ -9,6 +9,9 @@ namespace flanker::flight::detail {
 struct motion_environment {
   explicit motion_environment(data_tables const &image);
   model flight_model{model::retail};
+  bool mig29_mod{false};
+  bool on_belly(player_state const &p) const { return mig29_mod && !p.gear_down(); }
+  static constexpr int32_t belly_drop{64}; // Two metres below the wheel contact height.
   sine_table sine;
   angle_table atan;
   int32_t side_coefficient{-5916};

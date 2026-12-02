@@ -6,7 +6,7 @@
 namespace flanker::simulation::detail {
 
 player_aircraft::player_aircraft(world_state &world, game_data const &data, weapon_catalogue const &weapons)
-  : environment{data.image, world.blocks},
+  : environment{world.image, world.blocks},
     e{world},
     data{data},
     weapons{weapons} {

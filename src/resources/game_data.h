@@ -19,6 +19,8 @@ namespace flanker {
 class game_data {
 public:
   explicit game_data(std::filesystem::path const &directory, bool legacy_terrain = false, bool alternate_terrain = false);
+  data_tables const &flight_tables(bool mig29_mod) const { return mig29_mod ? mig29_flight : image; }
+  data_tables const &editor_tables(bool mig29_mod) const { return mig29_mod ? mig29_editor : editor_image; }
   void select_terrain(bool legacy, bool alternate = false, demo_edition edition = demo_edition::none);
   bytes const &small_flight_font() const;
   bool uses_legacy_terrain() const {
@@ -62,6 +64,8 @@ public:
   std::array<rgb, 256> palette;
   std::array<rgb, 256> map_colours;
 private:
+  data_tables mig29_flight;
+  data_tables mig29_editor;
   void load_terrain(resource_bank const &bank, bool alternate);
   bytes windows_demo_small_font;
   std::filesystem::path asset_root;

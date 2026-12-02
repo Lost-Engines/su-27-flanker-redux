@@ -33,8 +33,8 @@ mission_runtime::implementation::implementation(game_data const &data, mission c
   : data{data},
     scenario{replay ? scenario : prepare_live_mission(scenario, data.trigonometry)},
     input{input},
-    e{data.image},
-    weapons{data.image},
+    e{data.flight_tables(scenario.mig29_mod)},
+    weapons{e.image},
     online{std::move(online)},
     network_codec{e, data.trigonometry, angles},
     network_actors{e, network_codec, network_outbox},
@@ -43,7 +43,7 @@ mission_runtime::implementation::implementation(game_data const &data, mission c
     network_flow{e, network_codec, network_actors, network_commands, network_clock, network_outbox},
     network_actions{e, network_outbox},
     terrain{data.terrain},
-    airports{data.image},
+    airports{e.image},
     scenery{e, data, terrain},
     history{e, scenery, data.trigonometry},
     collision{e, terrain},
@@ -67,6 +67,7 @@ mission_runtime::implementation::implementation(game_data const &data, mission c
     throw format_error{"multiplayer requires the retail flight model"};
   }
   e.showcase = scenario.showcase;
+  player.environment.motion.mig29_mod = scenario.mig29_mod;
   e.steering_override = scenario.steering_override;
   if(!e.steering_override) {
     e.steering_override = replay ? recorded_steering(scenario) : flight::waypoint_steering::dos;
@@ -78,7 +79,7 @@ mission_runtime::implementation::implementation(game_data const &data, mission c
   }
   // Load original constants and zero-initialised globals as data, never machine code.
   e.blocks.clear();
-  e.blocks.emplace(0x462000, data.image.read(0x462000, 0xb9024));
+  e.blocks.emplace(0x462000, e.image.read(0x462000, 0xb9024));
   for(auto const &[model, name] : data.registry) {
     auto const &m{data.metadata.at(model)};
     auto const p{0x47e9a8 + model * 18U};

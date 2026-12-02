@@ -363,6 +363,13 @@ if(BUILD_TESTING)
   target_link_libraries(flanker_route_clearance_check PRIVATE flanker_core)
   add_test(NAME route_clearance COMMAND flanker_route_clearance_check "${PROJECT_SOURCE_DIR}/assets")
 
+  add_executable(flanker_mig29_mod_check tests/mig29_mod.cpp)
+  configure_first_party(flanker_mig29_mod_check)
+  target_link_libraries(flanker_mig29_mod_check PRIVATE flanker_core)
+  add_test(NAME mig29_mod COMMAND flanker_mig29_mod_check "${PROJECT_SOURCE_DIR}/assets")
+  add_test(NAME mig29_launcher COMMAND flanker --mig-29 --mission air1.mis --list-follow)
+  set_tests_properties(mig29_launcher PROPERTIES PASS_REGULAR_EXPRESSION "Me +MiG-29")
+
   add_executable(flanker_near_projection_check tools/near_projection_check.cpp)
   configure_first_party(flanker_near_projection_check)
   target_link_libraries(flanker_near_projection_check PRIVATE flanker_core)
@@ -402,7 +409,7 @@ if(BUILD_TESTING)
   # Build only the executables exercised by CTest, not the original-code
   # comparison tools whose fixtures live in the analysis repository.
   add_custom_target(flanker_test_binaries DEPENDS
-    flanker_video_check flanker_core_tests flanker_user_files_check flanker_editor_ui_check
+    flanker_video_check flanker_core_tests flanker_user_files_check flanker_editor_ui_check flanker_mig29_mod_check
     flanker_editor_workflow_check flanker_input_integration_check flanker_view_flow_check flanker_near_projection_check flanker_route_clearance_check
     flanker_network_socket_check flanker_data_check flanker_run_mission flanker_replay_check flanker_dos_demo_check flanker_windows_demo_check flanker_render_dos_demo flanker)
   if(FLANKER_TEST_OPENGL)

@@ -34,6 +34,7 @@ mission mission_runtime::saved_mission() {
   auto &e{s.e};
   mission result;
   result.format = "FM15";
+  result.mig29_mod = s.scenario.mig29_mod;
   std::ranges::copy(e.read_bytes(0x482360, 39), result.header.begin());
   auto const time{e.get<uint32_t>(0x462b70)};
   for(uint32_t j{0}; j < 4; ++j) {

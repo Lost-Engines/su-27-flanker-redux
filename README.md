@@ -45,6 +45,20 @@ Reopen the dialog with **File → Open Mission** (Ctrl+O).
 `--mission FILE` launches directly; `--replay FILE` plays a supplied demo or saved
 recording. `--no-sound` disables audio output.
 
+Use `--mig-29` to fly Vladimir Kazakov's MiG-29 conversion for Squadron
+Commander's Edition 1.5. It replaces the standard Su-27 slot, including
+wingmen that use that slot. The MiG exterior has six weapon stations. The planner
+offers the MiG's 4,000 kg fuel capacity and loadout presets. An existing mission
+keeps its authored fuel and stores. Missions that specify a special Su-27 exterior
+keep that model, including the Jupiter aircraft in `t_freef.mis`.
+The mod retains the Su-27 cockpit and airborne flight model and adds wheels-up
+landings. Redux saves the conversion choice in missions, situations and tracks.
+
+```sh
+./build/flanker --mig-29                    # Open the mission planner with the mod
+./build/flanker --mig-29 --mission air1.mis
+```
+
 To choose an opening camera in an observer mission, list its units, then pass a
 number from the first column. The list includes every active object marked
 viewable by the mission, including aircraft, ground units and ships. Both options

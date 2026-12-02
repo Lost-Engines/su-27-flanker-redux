@@ -49,4 +49,14 @@ bytes data_tables::read(uint32_t const address, size_t const count) const {
   throw format_error{"table lies outside the bundled data sections"};
 }
 
+void data_tables::write(uint32_t const address, bytes const &values) {
+  for(auto const &s : sections) {
+    if(address >= s.address && address - s.address <= s.stored && values.size() <= s.stored - (address - s.address)) {
+      std::ranges::copy(values, data.data() + s.offset + (address - s.address));
+      return;
+    }
+  }
+  throw format_error{"table edit lies outside the stored data"};
+}
+
 } // namespace flanker

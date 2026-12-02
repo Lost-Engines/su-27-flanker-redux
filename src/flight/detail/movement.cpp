@@ -62,6 +62,9 @@ void body_transform(player_state &p, motion_environment const &e) {
       offset[i] = narrow16(narrow32(sum) >> 14);
     }
     position = {narrow32(int64_t{p.get(0x22e)} - offset[0]), narrow32(int64_t{e.ground_origin} - offset[1]), narrow32(int64_t{p.get(0x236)} - offset[2])};
+    if(e.on_belly(p)) {
+      position[1] = narrow32(int64_t{position[1]} - e.belly_drop);
+    }
   } else {
     position = p.vector<int32_t>(0x22e);
   }
@@ -83,7 +86,7 @@ void movement(player_state &p, motion_environment const &e, bool const fine) {
   /// Called eight times per 16 Hz tick for SCE's fine movement path.
   int32_t const old_roll{std::abs(int{p.get<int16_t>(0xf3)})};
   if(p.get(0x1d8) == 0) {
-    p.put<int16_t>(0xf5, p.get(0x91) >= 8 ? divide(e.rudder * 2, p.get(0x91)) : 0);
+    p.put<int16_t>(0xf5, !e.on_belly(p) && p.get(0x91) >= 8 ? divide(e.rudder * 2, p.get(0x91)) : 0);
     p.put<int16_t>(0xf7, 0);
     p.put<int16_t>(0x2f8, 0);
   } else {

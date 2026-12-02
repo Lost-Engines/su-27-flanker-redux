@@ -53,6 +53,7 @@ int main(int const argc, char const *const *const argv) {
   bool direct_mission{false};
   bool mirrors{false};
   bool replay{false};
+  bool mig29_mod{false};
   auto showcase{flanker::demo_edition::none};
   auto const select_demo{[&](flanker::demo_edition edition){
     if(showcase != flanker::demo_edition::none && showcase != edition) {
@@ -97,6 +98,7 @@ int main(int const argc, char const *const *const argv) {
     ("check-data", boost::program_options::bool_switch(&check_data), "Validate bundled resources and exit")
     ("mission", boost::program_options::value<std::string>()->value_name("FILE")->notifier(select_mission),
       "Launch a mission directly")
+    ("mig-29", boost::program_options::bool_switch(&mig29_mod), "Use Vladimir Kazakov's MiG-29 conversion for retail missions and recordings")
     ("follow", boost::program_options::value<std::string>()->value_name("[VIEW:]N")->notifier([&](std::string const &s){
       follow = flanker::parse_follow_selector(s);
       direct_mission = true;
@@ -214,6 +216,7 @@ int main(int const argc, char const *const *const argv) {
     mission_path = flanker::find_file(directory / "mission" / mission_path.parent_path(), mission_path.filename().string());
   }
   auto mission{bundled_demo ? flanker::load_demo(directory, showcase) : flanker::decode_mission(flanker::read_file(mission_path))};
+  if(!bundled_demo && mig29_mod) mission.mig29_mod = true;
   // The native live loader takes its seed from GetTickCount.
   // A numbered observer launch uses the file seed so the listed units
   // spawn in the same order when the user follows one in a separate run.
@@ -317,7 +320,7 @@ int main(int const argc, char const *const *const argv) {
   double join_request_time{-10};
   std::unique_ptr<flanker::mission_editor> editor;
   if(flight_mode) {
-    editor = std::make_unique<flanker::mission_editor>(data, mission, !direct_mission, directory);
+    editor = std::make_unique<flanker::mission_editor>(data, mission, !direct_mission, directory, mig29_mod);
     editor->configure(&settings);
     if(direct_mission && !bundled_demo) {
       editor->open(mission_path);

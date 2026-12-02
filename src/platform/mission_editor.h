@@ -19,7 +19,7 @@ public:
     debrief,
     record
   };
-  mission_editor(game_data const &data, mission source, bool fresh = false, std::filesystem::path directory = {});
+  mission_editor(game_data const &data, mission source, bool fresh = false, std::filesystem::path directory = {}, bool default_mig29_mod = false);
   auto update(window const &input)->action;
   auto update(gui::input const &input)->action;
   void draw(framebuffer &target);
@@ -62,6 +62,7 @@ private:
     std::optional<debrief_log> debrief;
   };
   game_data const &data;
+  bool const default_mig29_mod;
   editor_catalog catalogue;
   std::array<vector3i, 6> airports;
   bitmap_font font;
@@ -122,6 +123,9 @@ private:
   bool placement_dirty{false};
   void finish_placement();
   void select_player();
+  void new_mission();
+  void open(std::filesystem::path const &path, mission source);
+  void set_mission(mission source);
   std::vector<int> joystick_devices;
   void joystick_options(bool save);
   void draw_joystick(gui::painter &paint);

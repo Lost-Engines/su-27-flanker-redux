@@ -3,6 +3,11 @@
 #include <utility>
 
 namespace flanker {
+namespace {
+// The original mod was selected by its executable. Redux saves the choice
+// in an empty, length-prefixed 'MG' record so a flight reopens with its aircraft.
+constexpr uint16_t mig29_mod_record{0x474d};
+}
 
 mission load_dos_demo(std::filesystem::path const &directory) {
   return load_demo(directory, demo_edition::dos);
@@ -94,6 +99,11 @@ mission decode_mission(std::span<uint8_t const> const data) {
     auto const raw{reader.take(length)};
     binary_reader record{binary_view{raw, "mission record"}};
     auto const kind{record.read<uint16_t>()};
+    if(kind == mig29_mod_record) {
+      record.done();
+      result.mig29_mod = true;
+      continue;
+    }
     result.records.push_back({kind, bytes{raw.begin() + 2, raw.end()}});
     if(kind == 1) {
       aircraft_definition aircraft;
@@ -250,6 +260,9 @@ bytes encode_mission(mission const &value) {
   }
   while(index < value.aircraft.size()) {
     aircraft(value.aircraft[index++]);
+  }
+  if(value.mig29_mod) {
+    record(mig29_mod_record, {});
   }
   scalar(out, uint16_t{0});
   out.insert(out.end(), value.recording.begin(), value.recording.end());

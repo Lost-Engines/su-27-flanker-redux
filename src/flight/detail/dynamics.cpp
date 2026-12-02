@@ -85,12 +85,13 @@ int32_t tail_slide(player_state &p, environment &e, int32_t const old_aoa_absolu
 int32_t touchdown(player_state &p, environment &e) {
   int32_t const ground{e.get(0x463b84)};
   int32_t const forward_y{p.get<int16_t>(0x15)};
-  if(p.get(0x232) + p.get<int16_t>(0x1fa) >= ground - (forward_y >> 7)) {
+  bool const belly{e.motion.on_belly(p)};
+  if(p.get(0x232) + p.get<int16_t>(0x1fa) >= ground - (forward_y >> 7) - (belly ? e.motion.belly_drop : 0)) {
     return 0;
   }
   int32_t const vertical_limit{e.get(0x464400) == 0 ? narrow16(4 - scaled(p.get(0x32c), 20, 14)) : -24};
   int32_t const pitch_limit{e.get(0x464400) == 0 ? 0 : -1427};
-  if(p.get<int16_t>(0x97) < vertical_limit || forward_y < pitch_limit || p.get<int16_t>(0x1b) < 15395 || !(p.get<uint16_t>(0x107) & 1)) {
+  if(p.get<int16_t>(0x97) < vertical_limit || forward_y < pitch_limit || p.get<int16_t>(0x1b) < 15395 || (!e.motion.mig29_mod && !p.gear_down())) {
     return e.impact();
   }
   e.put(0x465964, 3);
@@ -130,11 +131,15 @@ int32_t touchdown(player_state &p, environment &e) {
   p.set_vector(0xf3, vector3s{0, 0, 0});
   p.put(0x1d8, 0);
   e.events.push_back({event_kind::sound, 9, 0});
-  int32_t const surface{e.landing_surface(p)};
-  p.put(0x1e8, surface);
+  int32_t surface{e.landing_surface(p)};
+  if(belly && p.get<uint32_t>(0x91) < 199) {
+    surface = 0x463588; // Airfield record used by the mod for an off-runway slide.
+  }
   if(!surface) {
+    if(!e.motion.mig29_mod) p.put(0x1e8, 0);
     return e.impact();
   }
+  p.put(0x1e8, surface);
   e.events.push_back({event_kind::mission_event, 13, 0});
   return 0;
 }
@@ -275,7 +280,13 @@ int32_t ground(player_state &p, environment &e) {
   int16_t const vertical{narrow16(scaled(e.get(0x481d1c) + lift, load, 12) + force(p.get(0x314), p.get<int16_t>(0x2d8)))};
   p.put<int16_t>(0x2f6, vertical);
   int32_t const rolling{p.get(0x91) < 10 ? 614 : 122};
-  int32_t const brake{e.get(0x481d24) ? scaled(p.get(0x32c), e.get(0x481d24), 14) : 0};
+  int32_t brake_input{e.get(0x481d24)};
+  bool const belly{e.motion.on_belly(p)};
+  if(belly) {
+    // The mod replaces the high byte of the original brake input before mass scaling.
+    brake_input = (brake_input & ~0xff00) | 0x1800;
+  }
+  int32_t const brake{scaled(p.get(0x32c), brake_input, 14)};
   int32_t friction{mul(mul(128 - vertical, rolling + brake), 128) >> 19};
   int32_t const thrust{force(p.get(0x314), p.get<int16_t>(0x2d6))};
   if(p.get(0x91) == 0) {
@@ -313,7 +324,7 @@ int32_t ground(player_state &p, environment &e) {
   p.put(0x1ec, rate);
   p.put<int16_t>(0xeb, std::clamp(p.get<int16_t>(0xeb) + rate, -136, maximum));
   if(vertical < 129) {
-    if(e.ground_invalid(p)) {
+    if(!belly && e.ground_invalid(p)) {
       return e.impact();
     }
     p.put<int16_t>(0x2f6, 128);
