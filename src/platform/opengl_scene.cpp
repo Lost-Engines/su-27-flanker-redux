@@ -81,10 +81,8 @@ struct opengl_scene::implementation {
   struct restore {
     implementation &self;
     GLint previous{0};
-    GLint matrix{0};
     explicit restore(implementation &self) : self{self} {
       glGetIntegerv(framebuffer_binding, &previous);
-      glGetIntegerv(GL_MATRIX_MODE, &matrix);
       glPushAttrib(GL_ALL_ATTRIB_BITS);
       glPushClientAttrib(GL_CLIENT_PIXEL_STORE_BIT);
       glMatrixMode(GL_PROJECTION);
@@ -98,8 +96,8 @@ struct opengl_scene::implementation {
       glPopMatrix();
       glMatrixMode(GL_PROJECTION);
       glPopMatrix();
-      glMatrixMode(static_cast<GLenum>(matrix));
       glPopClientAttrib();
+      // GL_TRANSFORM_BIT restores the caller's matrix mode along with the other attributes.
       glPopAttrib();
     }
   };

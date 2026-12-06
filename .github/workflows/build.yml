@@ -110,7 +110,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends g++-14 ninja-build ccache libboost-program-options-dev \
             libgl-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
-            libwayland-dev libxkbcommon-dev wayland-protocols xvfb xauth libgl1-mesa-dri
+            libwayland-dev libxkbcommon-dev wayland-protocols xvfb xauth libgl1-mesa-dri mesa-vulkan-drivers
           echo CC=gcc-14 >> "$GITHUB_ENV"
           echo CXX=g++-14 >> "$GITHUB_ENV"
 
@@ -181,6 +181,19 @@ jobs:
           fi
           cmake -DPACKAGE_ROOT="$PWD/package" -DOUTPUT_DIR="$PWD/dist" \
             -DPLATFORM=${{ matrix.platform }} -P cmake/package.cmake
+      - name: Start a Smooth mission with threaded Mesa
+        if: runner.os == 'Linux'
+        env:
+          # Zink over software Vulkan exercises Mesa's threaded GL dispatch on the CI runner.
+          MESA_LOADER_DRIVER_OVERRIDE: zink
+          GALLIUM_DRIVER: zink
+          LIBGL_KOPPER_DRI2: 'true'
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          mesa_glthread: 'true'
+          XDG_SESSION_TYPE: x11
+        run: |
+          XDG_RUNTIME_DIR="$RUNNER_TEMP/flanker-xdg" xvfb-run -a package/su-27-flanker-redux/flanker \
+            --renderer smooth --mission t_freef.mis --resolution 640x480 --no-sound --frames 4
       - name: Upload package
         uses: actions/upload-artifact@v7
         with:

@@ -39,6 +39,33 @@ uint32_t rgba(uint8_t r, uint8_t g, uint8_t b) {
   return std::bit_cast<uint32_t>(std::array<uint8_t, 4>{r, g, b, 255});
 }
 
+void check_matrix_restore(flanker::opengl_scene &renderer) {
+  flanker::framebuffer frame{32, 32};
+  // Exercise the fresh context before anything explicitly selects a matrix.
+  renderer.draw(frame, {});
+  check(glGetError() == GL_NO_ERROR, "first Smooth draw left an OpenGL error");
+
+  glMatrixMode(GL_MODELVIEW);
+  glTranslatef(2, 0, 0);
+  glMatrixMode(GL_PROJECTION);
+  glTranslatef(3, 0, 0);
+  glMatrixMode(GL_TEXTURE);
+  renderer.draw(frame, {});
+  glTranslatef(4, 0, 0); // Must apply to the caller's texture matrix.
+  std::array<GLfloat, 16> matrix{};
+  glGetFloatv(GL_MODELVIEW_MATRIX, matrix.data());
+  check(matrix[12] == 2, "Smooth draw changed the modelview matrix");
+  glGetFloatv(GL_PROJECTION_MATRIX, matrix.data());
+  check(matrix[12] == 3, "Smooth draw changed the projection matrix");
+  glGetFloatv(GL_TEXTURE_MATRIX, matrix.data());
+  check(matrix[12] == 4, "Smooth draw did not restore the selected matrix");
+  check(glGetError() == GL_NO_ERROR, "restoring the caller's matrices raised an OpenGL error");
+  for(auto mode : {GL_TEXTURE, GL_PROJECTION, GL_MODELVIEW}) {
+    glMatrixMode(mode);
+    glLoadIdentity();
+  }
+}
+
 void check_fullscreen_shortcut(flanker::window &display) {
   auto *const host{display.get()};
   auto const key{glfwSetKeyCallback(host, nullptr)};
@@ -296,6 +323,7 @@ int main(int argc, char const *const *argv) {
     glfwSwapInterval(0);
     check_fullscreen_shortcut(display);
     opengl_scene renderer;
+    check_matrix_restore(renderer);
     for(auto size : {std::array<int, 2>{640, 480}, std::array<int, 2>{128, 96}, std::array<int, 2>{640, 480}}) {
       framebuffer frame{size[0], size[1]};
       frame.origin = {narrow16(size[0] / 2), narrow16(size[1] / 2)};
