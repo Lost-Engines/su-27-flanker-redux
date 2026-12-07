@@ -51,6 +51,7 @@ struct control {
   int selection{0};
   int scroll{0};
   bool checked{false};
+  bool mixed{false};
   bool enabled{true};
   bool visible{true};
   bool modified{false};

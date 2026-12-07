@@ -175,6 +175,11 @@ windows stay open together. Double-click an existing unit to edit it, or drag
 a selected waypoint or ground unit to move it. The map supports wheel zoom,
 right-drag panning and the original zoom/pan toolbar. Ctrl+Z undoes edits.
 
+Flight routes mark the airfields they use for takeoff and landing. To see all
+six runways, open **View → Hide Objects** (Ctrl+H), tick **Airfields** and click
+**Apply**. This setting carries over when you open or create another mission
+and starts unchecked the next time you launch the editor.
+
 Set the player flight's leader to **Me**. New flights otherwise use the
 original AI and half-fuel defaults. The aircraft window opens its route summary,
 waypoints and payload presets. **Flight → Briefing** (Ctrl+B) edits the title,

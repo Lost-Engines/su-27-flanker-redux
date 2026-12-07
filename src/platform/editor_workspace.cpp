@@ -6,6 +6,7 @@
 #include "platform/user_files.h"
 #include "editor/aircraft_rules.h"
 #include "mission_editor.h"
+#include "render/clip.h"
 #include "render/geometry.h"
 #include "render/models.h"
 #include "resources/recording.h"
@@ -37,6 +38,36 @@ int constexpr map_x{0}, map_y{16};
 // SU27.EXE 0x41b6b7 / 0x43ca42: map frustum and Q14 projection scales.
 vector3s constexpr map_frustum{16384, 11878, 31465};
 int constexpr map_scale_x{11878}, map_scale_y{16384}, map_scale_z{6184};
+void draw_route_segments(gui::painter &p, std::span<waypoint const> route, vector3i const &eye, uint8_t ink) {
+  if(route.size() < 2) {
+    return;
+  }
+  // The editor projects each polyline at a shared 14-bit scale. Its waypoint
+  // icons use the full coordinates, so a line can end one pixel off its icon.
+  std::vector<clip_point> vertices;
+  vertices.reserve(route.size());
+  uint8_t shift{0};
+  for(auto const &w : route) {
+    vector3i const v{
+      narrow32(((int64_t{w.position[2]} - eye[2]) * map_scale_x) >> 14),
+      narrow32(((int64_t{eye[0]} - w.position[0]) * map_scale_y) >> 14),
+      narrow32((int64_t{eye[1]} * map_scale_z) >> 14)
+    };
+    shift = std::max(shift, scale_shift(v));
+    vertices.push_back({v[0], v[1], v[2], 0});
+  }
+  for(auto &v : vertices) {
+    v[0] >>= shift;
+    v[1] >>= shift;
+    v[2] >>= shift;
+    v[3] = outcode(v[0], v[1], v[2]);
+  }
+  auto const points{clip_project(vertices, {321, 233}, false)};
+  for(size_t j{1}; j < points.size(); ++j) {
+    p.line(map_x + 320 + points[j - 1][0], map_y + 232 + points[j - 1][1],
+           map_x + 320 + points[j][0], map_y + 232 + points[j][1], ink);
+  }
+}
 auto map_coordinates(vector3i const position)->std::string {
   // 0x4190e7: the planner's local east/north origin and geographic conversion.
   int const north{(position[0] >> 5) + 0x4c5a03};
@@ -737,7 +768,7 @@ auto mission_editor::update(gui::input const &e)->action {
     bool hit{false};
     for(size_t i{0}; i < scenario.aircraft.size(); ++i) {
       auto const &a{scenario.aircraft[i]};
-      if((a.flags & 32) || side_hidden.at(std::min<size_t>(4, a.side))[0]) {
+      if((a.flags & 32) || unit_hidden(a.side, 0, a.flags)) {
         continue;
       }
       for(size_t j{0}; j < a.route.size(); ++j) {
@@ -800,27 +831,27 @@ auto mission_editor::update(gui::input const &e)->action {
   }
   return std::exchange(next, action::none);
 }
-auto mission_editor::hidden_object(mission_record const &r) const->bool {
-  if(r.kind == 12) {
-    return hidden[5];
-  }
-  if(r.kind != 2) {
-    return true;
-  }
-  binary_view const b{r.payload};
-  if(b.read<uint16_t>(0) & (32 | 128)) {
-    return true;
-  }
-  auto const &vis{side_hidden.at(std::min<size_t>(4, r.payload[2]))};
-  if(r.payload[3] == 255) {
-    return vis[4];
-  }
-  for(auto const &unit : catalogue.objects) {
-    if((unit.flags & 7) && unit.type == r.payload[3]) {
-      return vis[unit.flags & 1 ? 1U : unit.flags & 2 ? 2U : 3U];
+auto mission_editor::unit_hidden(uint8_t const side, size_t const group, uint16_t const flags) const->bool {
+  return side_hidden.at(std::min<size_t>(4, side))[group].value_or((flags & 1) != 0);
+}
+auto mission_editor::unit_filter(mission_record const &r) const->size_t {
+  if(r.payload[3] != 255) {
+    for(auto const &unit : catalogue.objects) {
+      if((unit.flags & 7) && unit.type == r.payload[3]) {
+        return unit.flags & 1 ? 1U : unit.flags & 2 ? 2U : 3U;
+      }
     }
   }
-  return vis[4];
+  return 4;
+}
+auto mission_editor::hidden_object(mission_record const &r) const->bool {
+  if(r.kind == 12) {
+    return !show_target_markers;
+  }
+  if(r.kind != 2 || (binary_view{r.payload}.read<uint16_t>(0) & (32 | 128))) {
+    return true;
+  }
+  return unit_hidden(r.payload[2], unit_filter(r), r.payload[0]);
 }
 void mission_editor::draw_map(framebuffer &target) {
   if(!cached) {
@@ -836,12 +867,6 @@ void mission_editor::draw_map(framebuffer &target) {
     target.copy_span(static_cast<size_t>((y + map_y) * 640 + map_x), map, static_cast<size_t>(y * map.width), static_cast<size_t>(map.width));
   }
   gui::painter p{target};
-  auto marker{[&](point2s point, uint8_t colour, int size){
-    if(point[0] < 6 || point[0] >= map.width - 6 || point[1] < 6 || point[1] >= map.height - 6) {
-      return;
-    }
-    p.fill({point[0] + map_x - size, point[1] + map_y - size, size * 2 + 1, size * 2 + 1}, colour);
-  }};
   if(grid) {
     int constexpr step{3200000};
     auto const nw{unproject(0, 0)};
@@ -857,11 +882,6 @@ void mission_editor::draw_map(framebuffer &target) {
       if(q[1] >= 0 && q[1] < map.height) {
         p.line(map_x, q[1] + map_y, map_x + map.width - 1, q[1] + map_y, gui::shadow);
       }
-    }
-  }
-  if(!hidden[6]) {
-    for(auto const &a : airports) {
-      marker(project(a), settings ? settings->side_colours[7] : 233, 2);
     }
   }
   // The monochrome resource masks replace black source pixels with the
@@ -886,30 +906,26 @@ void mission_editor::draw_map(framebuffer &target) {
     symbol(point, 194, gui::black);
     symbol(point, resource, gui::black);
   }};
+  if(show_airfields) {
+    for(auto const &airfield : airports) {
+      boxed_symbol(project(airfield), catalogue.map_bitmaps[2], settings ? settings->side_colours[7] : 233);
+    }
+  }
   auto draw_flight{[&](size_t i){
     auto const &a{scenario.aircraft[i]};
     if(placing_aircraft && !aircraft_placed && i == aircraft) {
       return;
     }
-    if((a.flags & 32) || side_hidden.at(std::min<size_t>(4, a.side))[0]) {
+    if((a.flags & 32) || unit_hidden(a.side, 0, a.flags)) {
       return;
     }
     bool const selected{selection_kind == 1 && i == aircraft};
     uint8_t const colour{static_cast<uint8_t>(settings ? settings->side_colours.at(a.skills[0] == 4 ? 5U : std::min<size_t>(4, a.side)) : 232)};
     uint8_t const route_colour{selected && settings ? settings->side_colours[6] : colour};
     size_t const initial{a.initial_waypoint > 0 && a.initial_waypoint < a.route.size() ? a.initial_waypoint : 1U};
-    for(size_t j{1}; j < a.route.size(); ++j) {
-      if(j == 1 && initial != 1) {
-        continue;
-      }
-      auto const from{project(a.route[j - 1].position)};
-      auto const to{project(a.route[j].position)};
-      p.line(from[0] + map_x, from[1] + map_y, to[0] + map_x, to[1] + map_y, route_colour);
-    }
-    if(initial > 1) {
-      auto const from{project(a.route.front().position)};
-      auto const to{project(a.route[initial].position)};
-      p.line(from[0] + map_x, from[1] + map_y, to[0] + map_x, to[1] + map_y, route_colour);
+    if(a.route.size() > 1) {
+      draw_route_segments(p, std::span{a.route}.subspan(1), eye, route_colour);
+      draw_route_segments(p, std::array{a.route.front(), a.route[initial]}, eye, route_colour);
     }
     auto waypoint{[&](size_t const j){
       auto const point{project(a.route[j].position)};
@@ -925,13 +941,16 @@ void mission_editor::draw_map(framebuffer &target) {
         symbol(point, action >= 3 && action <= 6 ? 174 : 173, ink);
       }
     }};
+    // The planner draws the current waypoint last, even on an unselected
+    // route. On opening a mission this puts takeoff above a coincident landing.
+    size_t const foreground{i == aircraft ? waypoint_index : 0};
     for(size_t j{0}; j < a.route.size(); ++j) {
-      if(!selected || j != waypoint_index) {
+      if(j != foreground) {
         waypoint(j);
       }
     }
-    if(selected && waypoint_index < a.route.size()) {
-      waypoint(waypoint_index);
+    if(foreground < a.route.size()) {
+      waypoint(foreground);
     }
   }};
   auto draw_object{[&](mission_record const &r, size_t j){
@@ -961,10 +980,9 @@ void mission_editor::draw_map(framebuffer &target) {
       return (u.flags & 7) && u.type == r.payload[3];
     })};
     if(unit != catalogue.objects.end()) {
-      auto const &vis{side_hidden[side]};
       for(int ring{0}; ring < 2; ++ring) {
         uint32_t const range{ring ? unit->threat : unit->detection};
-        if(!range || vis[static_cast<size_t>(7 + ring)]) {
+        if(!range || !show_range_rings[static_cast<size_t>(ring)]) {
           continue;
         }
         double const radius{static_cast<double>(range) * 32 * 321 / std::max(1, eye[1])};

@@ -26,6 +26,7 @@ private:
 
 // Symmetric form of the original 0x402d20 / 0x402e70 viewport setup.
 void set_projection(view_context &view, point2s viewport, vector3s frustum);
+uint8_t scale_shift(vector3i const &position);
 
 prepared_model prepare(model_transform const &model, view_context const &view, int16_t coordinate_shift);
 void fast_projection(prepared_model &model, view_context const &view);

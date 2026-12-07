@@ -33,6 +33,12 @@ auto mnemonic(std::string const &value)->int {
 auto interactive(control const &c)->bool {
   return c.visible && c.enabled && c.definition.id != 65535 && c.definition.type != "#130" && (c.definition.style & 15) != 7;
 }
+auto check_box(int const style)->bool {
+  return style == 2 || style == 3 || style == 5 || style == 6;
+}
+auto radio_button(int const style)->bool {
+  return style == 4 || style == 9;
+}
 using text_line = std::array<size_t, 2>;
 auto wrapped(std::string const &text, int const width)->std::vector<text_line> {
   std::vector<text_line> lines;
@@ -425,8 +431,9 @@ auto dialog::activate(int const index)->dialog_event {
     return {};
   }
   int const type{static_cast<int>(c.definition.style & 15)};
-  if(c.definition.type == "#128" && (type == 2 || type == 3 || type == 4 || type == 9)) {
-    c.checked = type == 4 || type == 9 ? true : !c.checked;
+  if(c.definition.type == "#128" && (check_box(type) || radio_button(type))) {
+    c.checked = radio_button(type) || (!c.mixed && !c.checked);
+    c.mixed = false;
     c.modified = true;
     return {0, c.definition.id};
   }
@@ -721,8 +728,14 @@ auto dialog::update(input const &e)->dialog_event {
     }
   }
   if(e.pressed(GLFW_KEY_ENTER)) {
-    if(c.definition.type == "#128") {
+    int const style{static_cast<int>(c.definition.style & 15)};
+    if(c.definition.type == "#128" && !check_box(style) && !radio_button(style)) {
       return activate(focus);
+    }
+    for(auto const &button : controls) {
+      if(button.visible && button.definition.type == "#128" && (button.definition.style & 15) == 1) {
+        return {button.enabled ? button.definition.id : 0, 0};
+      }
     }
     return {1, 0};
   }
@@ -766,9 +779,9 @@ void dialog::draw(painter &p) const {
       if(button_type == 7) {
         continue;
       }
-      if(button_type == 2 || button_type == 3 || button_type == 4 || button_type == 9) {
+      if(check_box(button_type) || radio_button(button_type)) {
         rectangle const box{r.x, r.y + (r.height - 12) / 2, 12, 12};
-        if(button_type == 4 || button_type == 9) {
+        if(radio_button(button_type)) {
           std::array<std::string_view, 12> constexpr ring{
             "....ssss....", "..ss####ss..", ".s##WWWW##W.", ".s#WWWWWW.W.",
             "s#WWWWWWWW.W", "s#WWWWWWWW.W", "s#WWWWWWWW.W", "s#WWWWWWWW.W",
@@ -788,7 +801,9 @@ void dialog::draw(painter &p) const {
         } else {
           p.fill(box, c.enabled ? white : face);
           inset(box);
-          if(c.checked) {
+          if(c.mixed) {
+            p.fill({box.x + 3, box.y + 4, 6, 4}, shadow);
+          } else if(c.checked) {
             p.line(box.x + 3, box.y + 3, box.x + 8, box.y + 8, colour);
             p.line(box.x + 3, box.y + 8, box.x + 8, box.y + 3, colour);
           }

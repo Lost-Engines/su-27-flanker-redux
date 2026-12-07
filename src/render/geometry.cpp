@@ -18,6 +18,8 @@ uint8_t shade_palette(int32_t const family, int32_t shade, uint8_t const base) {
   return static_cast<uint8_t>(index + base);
 }
 
+} // anonymous namespace
+
 uint8_t scale_shift(vector3i const &position) {
   uint32_t largest{0};
   for(auto const value : position) {
@@ -25,8 +27,6 @@ uint8_t scale_shift(vector3i const &position) {
   }
   return static_cast<uint8_t>(std::max(0, static_cast<int>(std::bit_width(largest)) - 14));
 }
-
-} // anonymous namespace
 
 materials::materials(data_tables const &image) {
   auto const map{image.read(0x4647e0, mapping.size())};

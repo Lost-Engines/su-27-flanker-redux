@@ -26,6 +26,9 @@ auto integer(std::string const &value, int const low, int const high)->int {
 std::array<int, 13> constexpr failures{0, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14};
 std::array<int, 13> constexpr failure_controls{2000, 2010, 2015, 2020, 2025, 2030, 2035, 2040, 2050, 2055, 2060, 2065, 2070};
 std::array<std::string_view, 5> constexpr sides{"Unknown", "Russia", "Ukraine", "USA", "Turkey"};
+std::array<int, 9> constexpr visibility_controls{3002, 3003, 3004, 3005, 3010, 3011, 3009, 3014, 3015};
+// The Side list starts with All and ends with Unknown (mission side 0).
+std::array<int, 6> constexpr visibility_sides{-1, 1, 2, 3, 4, 0};
 } // anonymous namespace
 void mission_editor::bind(int const id, int const source_page, std::string const &label) {
   page = source_page;
@@ -64,6 +67,49 @@ auto mission_editor::read_times(std::array<int, 4> const ids) const->uint32_t {
 }
 auto mission_editor::modeless(int const id)->bool {
   return id == 101 || id == 108 || id == 113 || id == 114 || id == 130 || id == 133;
+}
+void mission_editor::update_visibility_controls(bool const reload) {
+  auto &d{*dialog};
+  std::array<bool, 5> shown{}, hidden{};
+  int const side{visibility_sides.at(static_cast<size_t>(hidden_side))};
+  auto count_unit{[&](uint8_t country, size_t group, uint16_t flags){
+    size_t const index{std::min<size_t>(4, country)};
+    if(side < 0 || static_cast<size_t>(side) == index) {
+      (unit_hidden(country, group, flags) ? hidden : shown)[group] = true;
+    }
+  }};
+  for(auto const &a : scenario.aircraft) {
+    if(!(a.flags & 32)) {
+      count_unit(a.side, 0, a.flags);
+    }
+  }
+  bool targets{false};
+  for(auto const &r : scenario.records) {
+    if(r.kind == 2 && !(binary_view{r.payload}.read<uint16_t>(0) & (32 | 128))) {
+      count_unit(r.payload[2], unit_filter(r), r.payload[0]);
+    } else if(r.kind == 12) {
+      targets = true;
+    }
+  }
+  bool pending{false};
+  auto check{[&](int id, bool enabled, bool checked, bool mixed = false){
+    auto &c{d.get(id)};
+    if(reload) {
+      c.enabled = enabled;
+      c.checked = checked;
+      c.mixed = mixed;
+    }
+    c.modified = enabled && (c.checked != checked || c.mixed != mixed);
+    pending |= c.modified;
+  }};
+  for(size_t j{0}; j < shown.size(); ++j) {
+    check(visibility_controls[j], shown[j] || hidden[j], shown[j] && !hidden[j], shown[j] && hidden[j]);
+  }
+  check(3011, targets, targets && show_target_markers);
+  check(3009, true, show_airfields);
+  check(3014, true, show_range_rings[0]);
+  check(3015, true, show_range_rings[1]);
+  d.get(1071).enabled = pending;
 }
 void mission_editor::park_dialog() {
   if(!dialog || !modeless(dialog->id)) {
@@ -285,10 +331,7 @@ void mission_editor::show_dialog(int const id) {
   } else if(id == 104) {
     d.get(3000).items = {"All", "Russia", "Ukraine", "USA", "Turkey", "Unknown"};
     d.get(3000).selection = hidden_side;
-    std::array<int, 9> constexpr ids{3002, 3003, 3004, 3005, 3010, 3011, 3009, 3014, 3015};
-    for(size_t j{0}; j < ids.size(); ++j) {
-      d.get(ids[j]).checked = hidden_side == 0 ? !hidden[j] : !side_hidden.at(static_cast<size_t>(hidden_side == 5 ? 0 : hidden_side))[j];
-    }
+    update_visibility_controls(true);
   } else if(id == 130) {
     auto const list{objects()};
     if(object < list.size()) {
@@ -503,19 +546,6 @@ void mission_editor::apply_dialog() {
         scenario.records.push_back(std::move(r));
       }
     }
-    if(d.id == 104) {
-      std::array<int, 9> constexpr ids{3002, 3003, 3004, 3005, 3010, 3011, 3009, 3014, 3015};
-      for(size_t j{0}; j < ids.size(); ++j) {
-        if(!hidden_side) {
-          hidden[j] = !d.get(ids[j]).checked;
-          for(auto &side : side_hidden) {
-            side[j] = hidden[j];
-          }
-        } else {
-          side_hidden.at(static_cast<size_t>(hidden_side == 5 ? 0 : hidden_side))[j] = !d.get(ids[j]).checked;
-        }
-      }
-    }
     if(d.id == 130 && scenario.header[11] == 0) {
       scenario.records.at(objects().at(object)).payload[0] = d.get(3041).checked ? 1 : 0;
     }
@@ -671,23 +701,49 @@ void mission_editor::handle_dialog(gui::dialog_event const e) {
     dialog->get(3041).checked = e.changed == 3041;
   }
   if(id == 104) {
+    // The native Side selection carries the map-wide overlays into the new view.
+    if(e.changed == 3000 || e.activated == 1071) {
+      show_airfields = dialog->get(3009).checked;
+      show_range_rings = {dialog->get(3014).checked, dialog->get(3015).checked};
+    }
     if(e.changed == 3000) {
-      int const side{dialog->get(3000).selection};
-      apply_dialog();
-      hidden_side = side;
-      show_dialog(104);
+      hidden_side = dialog->get(3000).selection;
+      update_visibility_controls(true);
       return;
     }
     if(e.activated == 3007 || e.activated == 3013) {
-      for(auto &c : dialog->controls) {
-        if(c.definition.type == "#128" && (c.definition.style & 15) == 3) {
+      for(int const control : visibility_controls) {
+        auto &c{dialog->get(control)};
+        if(c.enabled) {
           c.checked = e.activated == 3007;
+          c.mixed = false;
         }
       }
     }
-    if(e.activated == 1071) {
-      apply_dialog();
+    if(e.activated == 2) {
+      close_dialog(false);
+    } else if(e.activated == 1071) {
+      int const side{visibility_sides.at(static_cast<size_t>(hidden_side))};
+      for(size_t j{0}; j < side_hidden.front().size(); ++j) {
+        auto const &c{dialog->get(visibility_controls[j])};
+        if(c.modified) {
+          if(side < 0) {
+            for(auto &country : side_hidden) {
+              country[j] = !c.checked;
+            }
+          } else {
+            side_hidden.at(static_cast<size_t>(side))[j] = !c.checked;
+          }
+        }
+      }
+      if(dialog->get(3011).enabled) {
+        show_target_markers = dialog->get(3011).checked;
+      }
+      update_visibility_controls(true);
+    } else if(e.changed || e.activated) {
+      update_visibility_controls(false);
     }
+    return;
   }
   if(id == 107 && e.activated == 1040) {
     auto const before{dialog_before};
@@ -863,8 +919,7 @@ void mission_editor::handle_dialog(gui::dialog_event const e) {
     }
   }
   if(e.activated == 1 || e.activated == 2) {
-    bool const modeless{id == 101 || id == 108 || id == 113 || id == 114 || id == 130 || id == 133 || id == 104};
-    if(e.activated == 1 || modeless) {
+    if(e.activated == 1 || modeless(id)) {
       apply_dialog();
       close_dialog(false);
     } else {

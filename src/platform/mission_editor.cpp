@@ -42,7 +42,6 @@ mission_editor::mission_editor(game_data const &data, mission source, bool const
   } else {
     set_mission(std::move(source));
   }
-  side_hidden.fill(hidden);
   terrain.editor_map = true;
   menus.enabled = [this](int id){return enabled(id);};
   menus.checked = [this](int id){
@@ -63,6 +62,8 @@ void mission_editor::set_mission(mission source) {
     catalogue = editor_catalog{data.editor_tables(source.mig29_mod)};
   }
   scenario = source.recording.empty() ? simulation::prepare_live_mission(source, data.trigonometry) : std::move(source);
+  side_hidden = {};
+  show_target_markers = true;
   original = scenario;
 }
 auto mission_editor::palette() const->std::array<rgb, 256> {

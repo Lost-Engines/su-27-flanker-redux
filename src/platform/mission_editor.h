@@ -99,9 +99,14 @@ private:
   bool planning_toolbar{true};
   bool standard_toolbar{true};
   bool status_bar{true};
-  std::array<bool, 9> hidden{false, false, false, false, false, false, true, true, true};
-  std::array<std::array<bool, 9>, 5> side_hidden{};
+  std::array<std::array<std::optional<bool>, 5>, 5> side_hidden{};
+  bool show_target_markers{true};
+  bool show_airfields{false};
+  std::array<bool, 2> show_range_rings{};
+  auto unit_filter(mission_record const &record) const->size_t;
+  auto unit_hidden(uint8_t side, size_t group, uint16_t flags) const->bool;
   auto hidden_object(mission_record const &record) const->bool;
+  void update_visibility_controls(bool reload);
   std::optional<std::array<int, 2>> pan_from;
   std::optional<std::array<int, 2>> map_cursor;
   std::optional<std::array<int, 2>> drag_from;
